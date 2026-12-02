@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue · Thread summary</title><style>
+:root{color-scheme:dark;--bg:#191918;--paper:#252524;--line:#393937;--soft:#aba9a2;--ink:#efeee9;--gold:#e4c687;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}button,select,input{font:inherit;color:inherit}button,select,summary{cursor:pointer}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}.lab{display:flex;align-items:center;gap:12px;padding:12px max(16px,4vw);border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}.lab>span{color:var(--soft);margin-right:auto}.lab label{display:flex;gap:6px;align-items:center;color:var(--soft)}select,.lab button,.send{border:1px solid #444440;background:#292928;border-radius:6px;padding:4px 8px}.lab button{min-width:76px}.chat{max-width:760px;margin:42px auto 110px;padding:0 24px}h1{font-size:24px;letter-spacing:-.7px;font-weight:600;margin:0 0 25px}.bubble{max-width:86%;width:fit-content;margin:0 0 26px auto;background:#242423;padding:13px 17px 15px;border-radius:12px}.author{display:flex;gap:8px;align-items:center;font-size:13px;font-weight:620}.author time{font-weight:400}.bubble p{margin:4px 0 0}time,.meta{font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}.logo{width:16px;height:16px;object-fit:contain;vertical-align:middle}.chip{display:inline-flex;align-items:center;gap:4px;line-height:1.28;font-size:.86em;font-weight:600;color:#dda489;background:#29231f;border:1px solid #675347;border-radius:4px;padding-right:4px;vertical-align:.03em}.chip .logo{box-sizing:content-box;height:12px;width:13px;object-fit:contain;padding:2px;border-right:1px solid #675347}.chip.codex,.chip.gemini{color:#acccc4;background:#222928;border-color:#485e59}.chip.gemini{color:#b4c6ee}.chip.codex .logo,.chip.gemini .logo{border-color:inherit}details{border-block:1px solid var(--line)}summary{display:flex;align-items:center;gap:9px;min-height:44px;font-size:13px;font-weight:550;list-style:none}summary::-webkit-details-marker{display:none}.logos{display:flex;align-items:center;gap:3px}.logos .logo{width:14px;height:14px}.count{margin-left:auto;color:var(--soft);font-size:12px;white-space:nowrap}summary:after{content:'';border:solid var(--soft);border-width:0 1.4px 1.4px 0;transform:rotate(45deg);width:6px;height:6px;margin:0 3px 4px}details[open] summary:after{transform:rotate(225deg);margin-bottom:-3px}.history{margin:2px 0 13px;padding:0;list-style:none}.history li{display:grid;grid-template-columns:52px 115px minmax(0,1fr);align-items:baseline;gap:7px;padding:4px 0;font-size:13px}.history .by{color:#c4c1b9;display:flex;align-items:center;gap:6px}.history .by .logo{width:13px;height:13px}.feed{margin-top:24px}.reply+.reply{margin-top:24px}.reply p{margin:6px 0 0 24px}.question{margin:6px 0 0 24px;max-width:540px}.question h2{margin:0;font-size:17px;font-weight:590;letter-spacing:-.25px}.question .hint{color:var(--soft);font-size:14px;margin:4px 0 13px}.options{display:grid;gap:2px}.options label{display:flex;gap:9px;align-items:baseline;width:fit-content;padding:4px 0;font-size:14px;cursor:pointer}input[type=radio]{accent-color:var(--gold);margin:0}.free{width:100%;border:1px solid var(--line);background:#222221;border-radius:5px;padding:6px 9px;margin:4px 0 6px}.send{margin-top:10px;font-size:13px;padding:4px 11px}.send:enabled{border-color:#7c704e}.send:disabled{opacity:.42}.note{margin:8px 0 0 24px;color:var(--soft);font-size:13px}.wait{margin-top:16px;font-size:14px;display:flex;align-items:center;gap:7px;color:var(--soft)}.wait svg{width:15px;height:15px}.deliveries{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 0 22px;color:var(--soft);font-size:13px}.deliveries span{display:inline-flex;align-items:center;gap:5px}.deliveries .logo{width:12px;height:12px}.answer{border-left:2px solid #565246;padding-left:9px;color:#c7c4ba;margin-bottom:12px}.reply{animation:appear .18s ease-out}code{font:.92em ui-monospace,SFMono-Regular,monospace}@keyframes appear{from{opacity:0;transform:translateY(2px)}}@media(max-width:600px){.chat{margin-top:24px;padding:0 15px}.lab{gap:7px}.lab>span{display:none}.bubble{max-width:96%}.history li{grid-template-columns:41px minmax(0,1fr)}.history .by{grid-column:2}.history .action{grid-column:2}.question{margin-left:0}.count{font-size:11px}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+
+
+[hidden]{display:none!important}
+@media(max-width:460px){.proto-picker-item{padding-inline:7px!important;font-size:12px!important}}@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+.logo{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="agent-messages" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" /><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" /></symbol><symbol id="agent-terminal-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 9l3 3l-3 3" /><path d="M13 15l3 0" /><path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /></symbol><symbol id="agent-layers-intersect" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 4m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" /><path d="M4 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" /></symbol></defs></svg>
+<header class="lab"><b>Cue</b><span>Mockups · Thread summary</span><label id="instruction">Instruction <select id="rule"><option value="open">Rule needs clarification</option><option value="given">Rule already provided</option></select></label><label id="sources" hidden>Prerequisites <select id="number"><option value="1">1 reply</option><option value="2" selected>2 replies</option></select></label><label>State <select id="phase"></select></label><button id="play">▶ Play</button></header>
+<main class="chat"><h1 id="title"></h1><article class="bubble"><div class="author">You <time>14:32</time></div><p id="request"></p></article><details id="band"><summary><span class="logos" id="logos"></span><span id="status"></span><span class="count" id="count"></span></summary><ol id="history" class="history"></ol></details><div id="feed" class="feed" aria-live="polite"></div></main>
+<nav class="proto-picker" aria-label="Progress in the thread"><span class="proto-picker-highlight" aria-hidden="true"></span><button class="proto-picker-item" data-active aria-current="true">One agent</button><button class="proto-picker-item">Two agents</button><button class="proto-picker-item">Dependencies</button></nav>
+<script>
+const $=id=>document.getElementById(id);
+const agents={claude:['Claude Code','messages'],codex:['Codex','terminal-2'],gemini:['Gemini','layers-intersect']};
+const img=id=>'<svg class="logo" aria-hidden="true"><use href="#agent-'+agents[id][1]+'"></use></svg>';
+const chip=id=>'<span class="chip '+id+'">'+img(id)+(id==='claude'?'Claude':agents[id][0])+'</span>';
+const author=id=>'<div class="author">'+img(id)+agents[id][0]+'</div>';
+const reply=(id,text)=>'<article class="reply">'+author(id)+text+'</article>';
+let variant=0, step=0, timer=0, answer='', custom=false;
+const escapeText=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const normal=["In progress","Clarification requested","Resume","Complete"];
+const choices=["Skip the value and continue","Reject the entire batch","Other instruction"];
+function question(){return "<form class=\"question\"><h2>If one row contains “abc”, what happens to the rest of the batch?</h2><p class=\"hint\">Both behaviors are possible. Your choice determines which test to write.</p><div class=\"options\">"+choices.map((x,i)=>'<label><input type="radio" name="choice" value="'+i+'">'+x+'</label>').join('')+"</div><input hidden id=\"free\" class=\"free\" aria-label=\"Other instruction\" placeholder=\"Describe the expected behavior…\" maxlength=\"400\"><button type=\"submit\" class=\"send\" disabled>Reply to Codex</button></form>"}
+function data(){
+ const rows=[], add=(at,id,action)=>rows.push([at,id,action]);let text='',status='',feed='';
+ if(variant<2){
+ const duo=variant===1, explicit=$('rule').value==='given';
+ text=duo?chip('claude')+" review the conversion. "+chip('codex')+" finishes the invalid-row tests.":chip('codex')+" finishes the invalid-row tests.";
+ if(explicit)text+=" Skip invalid rows and keep the rest.";
+ if(duo)add('14:32:01','claude',"Reading Importer.swift");
+ add('14:32:02','codex',"Opening ImporterTests.swift");add('14:32:03','codex',"Searching for conversion tests");add('14:32:04','codex',"Reading the empty-string case");add('14:32:06','codex',"Running the existing tests");add('14:32:08','codex',"3 tests passed");
+ if(duo && step>=1){add('14:32:09','claude',"Review complete");feed+=reply('claude',"<p>The conversion returns <code>nil</code> for “abc”. How the batch behaves then depends on the import rule.</p>")}
+ if(!explicit&&step>=1)add('14:32:10','codex',"Question about batch processing");
+ if(!explicit&&step===1)feed+=reply('codex',question());
+ if(step>=2){
+ let selected=answer||choices[0];
+ if(!explicit)add('14:33:00','codex',"Instruction received · "+selected);add('14:33:02','codex',explicit?"Adding the invalid-row test case":"Resuming import tests");
+ let detail=custom?"I resumed testing with your instruction.":selected===choices[0]?"The test checks that valid rows in the batch are kept.":"The test checks that the entire batch is rejected.";
+ if(step===3){add('14:33:05','codex',"Running ImporterTests");add('14:33:08','codex',"4 tests passed");}
+ feed+=reply('codex',(explicit?'':"<div class=\"note answer\">Your reply · "+escapeText(selected)+'</div>')+'<p>'+(step===3?detail+" All four tests pass.":explicit?"I’m checking the invalid-row case.":"I’ll continue with that rule.")+'</p>');
+ }
+ status=[duo?"Claude and Codex are working":"Codex is checking the tests","Codex is waiting for your answer",explicit?"Codex is checking the invalid case":"Codex is resuming the tests",duo?"Two assignments complete":"Tests complete"][step];
+ return {ids:duo?['claude','codex']:['codex'],text,rows,feed,status,title:"Import IDs"};
+ }
+ const two=$('number').value==='2', src=two?['codex','gemini']:['codex'];
+ const failed=step===4, first=step>=1,ready=step>=2&&!failed;
+ text=chip('codex')+" check the tests. "+(two?chip('gemini')+" review the edge cases. ":'')+chip('claude')+" wait for "+(two?"both replies":"Codex’s reply")+" before writing the summary.";
+ add('14:32:00','codex',"Starting parser tests");if(two)add('14:32:01','gemini',"Reading the edge cases");
+ if(first && (two||ready))add('14:32:06','codex',"Result published · 3 tests passed");
+ if(first && !two && !ready && !failed)add('14:32:06','codex',"Tests running");
+ if(ready){if(two)add('14:32:10','gemini',"Result published · empty string untested");add('14:32:11','claude',"Receiving the requested results");add('14:32:12','claude',"Starting the summary")}
+ if(failed)add('14:32:10',two?'gemini':'codex',"Task interrupted · result unavailable");
+ if(step===3)add('14:32:16','claude',"Summary published");
+ if(first&&(two||ready))feed+=reply('codex',"<p>All three parser tests pass.</p>");
+ if(two&&ready)feed+=reply('gemini',"<p>The empty string still needs a test.</p>");
+ if(step===3)feed+=reply('claude','<p>'+ (two?"All three tests pass. We still need an empty-string case.":"All three parser tests pass.")+'</p>');
+ if(!ready){const pending=two&&first?"Gemini’s reply":two?"the replies from Codex and Gemini":"Codex’s reply";feed+='<div class="wait">'+img('claude')+"Claude is waiting "+pending+'.</div><div class="deliveries">'+src.map((id,i)=>'<span>'+img(id)+agents[id][0]+' · '+(two&&i===0&&first?"received":failed?"interrupted":"waiting")+'</span>').join('')+'</div>'}
+ status=failed?"Summary waiting · missing result":step===3?"Summary complete":ready?"Claude is preparing the summary":"Claude waiting · "+(two&&first?"1 of 2":two?"0 of 2":"0 of 1")+" received";
+ return {ids:[...src,'claude'],text,rows,feed,status,title:"Swift review summary"}
+}
+function render(){
+ const d=data();$('instruction').hidden=variant===2;$('sources').hidden=variant!==2;$('title').textContent=d.title;$('request').innerHTML=d.text;$('logos').innerHTML=d.ids.map(img).join('');$('status').textContent=d.status;$('count').textContent=d.rows.length+" steps";$('history').innerHTML=d.rows.map(([at,id,t])=>'<li><time>'+at+'</time><span class="by">'+img(id)+agents[id][0]+'</span><span class="action">'+escapeText(t)+'</span></li>').join('');
+ $('feed').innerHTML=d.feed;$('phase').value=step;const form=document.querySelector('form.question');if(form){
+ function changed(){const option=form.querySelector('input:checked')?.value;$('free').hidden=option!=='2';form.querySelector('.send').disabled=option===undefined||(option==='2'&&!$('free').value.trim())}
+ form.onchange=changed;form.oninput=changed;form.onsubmit=e=>{e.preventDefault();const option=form.querySelector('input:checked');if(!option||form.querySelector('.send').disabled)return;custom=option.value==='2';answer=custom?$('free').value.trim():choices[Number(option.value)];step=2;render();$('status').parentElement.focus()}
+ }}
+function stop(){clearInterval(timer);timer=0;$('play').textContent="▶ Play"}
+function start(){if(timer){stop();return}if(step>=3)step=0;if(variant<2&&step===1)step=0;render();$('play').textContent='Ⅱ Pause';timer=setInterval(()=>{step++;if(variant<2&&$('rule').value==='given'&&step===1)step=2;if((variant<2&&step===1)||step===3)stop();render()},2200)}
+function scenario(i){stop();variant=i;step=(i===2||$('rule').value==='open')?1:0;answer='';custom=false;$('band').open=false;
+ const names=i<2?normal:["Waiting","Prerequisite in progress","Summary in progress","Complete","Prerequisite interrupted"];$('phase').replaceChildren(...names.map((s,i)=>new Option(s,String(i))));
+ if(i<2&&$('rule').value==='given'){$('phase').options[1].remove();$('phase').options[1].text="Verification";}
+ const items=[...document.querySelectorAll('.proto-picker-item')];items.forEach((b,j)=>{b.toggleAttribute('data-active',i===j);b.setAttribute('aria-pressed',String(i===j))});highlight();const url=new URL(location);url.searchParams.set('v',i+1);history.replaceState(null,'',url);render()}
+function highlight(){const el=document.querySelectorAll('.proto-picker-item')[variant],pill=document.querySelector('.proto-picker-highlight');pill.style.width=el.offsetWidth+'px';pill.style.transform='translateX('+el.offsetLeft+'px)'}
+$('phase').onchange=()=>{stop();step=Number($('phase').value);if(step<2){answer='';custom=false}render()};$('rule').onchange=()=>scenario(variant);$('number').onchange=()=>scenario(2);$('play').onclick=start;
+document.querySelectorAll('.proto-picker-item').forEach((b,i)=>b.onclick=()=>scenario(i));window.addEventListener('resize',highlight);
+const initial=Number(new URLSearchParams(location.search).get('v'));scenario([1,2,3].includes(initial)?initial-1:0);
+</script></body></html>

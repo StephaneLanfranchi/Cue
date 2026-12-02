@@ -1,0 +1,36 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+build/
+*.xcarchive/
+*.dSYM/
+__pycache__/
+*.py[cod]
+
+# Private configuration and local signing material.
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+
+# Local state created when running the relay from source.
+/Relay/*.json
+/Relay/*.sqlite3*
+/Relay/*.lock
+
+# Local working archives and screenshots of conversations and accounts.
+/Documentation/Audit-visuel-2026-12-02/
+/Documentation/Tests-communication-2026-12-02/
+/Documentation/Audit-notifications.md
+/Documentation/Mockups/*
+!/Documentation/Mockups/*.html
+
+# Optional simulator executables prepared on the development Mac.
+/Cue/Vendor/FBSimulatorVideo/sim-video
+/Cue/Vendor/FBSimulatorVideo/CueSurface.xpc/

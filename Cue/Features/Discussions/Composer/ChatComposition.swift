@@ -1,0 +1,28 @@
+import SwiftUI
+
+@MainActor @Observable final class ChatComposition {
+    var drafts: [Location: AddressedDraft] = [:]
+    var sending = Set<Location>()
+    var pins = Set(UserDefaults.standard.stringArray(forKey: "mail.pins") ?? []) {
+        didSet { UserDefaults.standard.set(Array(pins), forKey: "mail.pins") }
+    }
+
+    private let draftKey = "cue.recentDrafts"
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: draftKey),
+           let saved = try? PropertyListDecoder().decode([String: AddressedDraft].self, from: data) {
+            for (key, draft) in saved { drafts[.recent(key)] = draft }
+        }
+    }
+
+    func saveRecentDrafts(in inbox: Inbox) {
+        var saved: [String: AddressedDraft] = [:]
+        for (location, draft) in drafts {
+            guard case .recent(let key) = location, !inbox.isRemoved(location),
+                  !draft.messageBody.isEmpty || !(draft.references ?? []).isEmpty else { continue }
+            saved[key] = draft
+        }
+        if let data = try? PropertyListEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: draftKey) }
+    }
+}

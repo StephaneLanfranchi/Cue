@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Installed extensions · Cue</title>
+<style>
+*{box-sizing:border-box}html{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;color-scheme:dark;--ground:#171715;--frame:#272725;--panel:#232321;--list:#1e1e1c;--selected:#36342e;--hover:#2c2b28;--line:#45443e;--rule:#383732;--text:#f0efe9;--body:#d1cec6;--muted:#b3b0a7;--faint:#a19e94;--accent:#f5cf76;--on:#24231f;--code:#191918;--good:#9cb7a5;--bad:#ffa59a;--tile:#403d33;--tileInk:#ddcdaa;--vest:#2c2b27;--shadow:rgba(0,0,0,.32);--focus:#84bafa}
+html[data-theme=light]{color-scheme:light;--ground:#ebe9e3;--frame:#f5f4ef;--panel:#faf9f6;--list:#f2f1ed;--selected:#e5e1d6;--hover:#eae7df;--line:#d5d1c8;--rule:#dfdcd4;--text:#24231f;--body:#45433d;--muted:#605d54;--faint:#68645b;--accent:#795607;--on:#faf9f6;--code:#eeece5;--good:#38694a;--bad:#9d3e35;--tile:#ded8c8;--tileInk:#66583a;--vest:#e8e4da;--shadow:rgba(64,54,34,.10);--focus:#1769ad}
+body{margin:0;background:var(--ground);color:var(--text);min-height:100vh;padding:0 clamp(14px,4.7vw,80px) 90px}
+button,input,textarea,select{font:inherit;color:inherit}button,a,input,select,textarea{outline-offset:3px} :focus-visible{outline:2px solid var(--focus)}button{cursor:pointer;background:transparent;border:0}button:active:not(:disabled){filter:brightness(.91)}button:disabled{opacity:.42;cursor:default}
+a{color:inherit;text-decoration:none}.icon{width:18px;height:18px;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.labbar{margin:auto;min-height:70px;max-width:1312px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--rule);font-size:13px;color:var(--muted)}.crumb{display:flex;align-items:center;gap:10px;font-weight:580}.cuebrand{color:var(--accent);font-size:22px;font-weight:760;letter-spacing:-1.6px}.slash{color:var(--faint)}.labnav{display:flex;align-items:center;gap:6px;margin-left:auto}.labnav a,.labnav button{padding:7px 10px;border-radius:6px}.labnav [aria-current=page]{color:var(--text);background:var(--hover)}.labnav :hover{color:var(--text)}.labnav button{margin-left:7px;display:flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--line)}.theme-glyph{display:inline-block;width:13px;height:13px;border:1.4px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.stage{margin:clamp(22px,6vh,68px) auto 0;max-width:1080px}.window{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--panel);box-shadow:0 24px 70px var(--shadow),0 3px 12px var(--shadow)}.windowbar{background:var(--frame);min-height:42px;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:0 18px;font-size:12px;color:var(--muted)}.traffic{display:flex;gap:7px}.traffic i{width:11px;height:11px;border-radius:50%;background:#df7069}.traffic i:nth-child(2){background:#dcb961}.traffic i:last-child{background:#80ab7b}.barTitle{display:flex;align-items:center;gap:7px;font-weight:580}.barTitle .icon{width:15px;height:15px}.project{justify-self:end;display:flex;align-items:center;gap:6px}.project .icon{width:15px;height:15px}
+.heading{display:flex;align-items:center;gap:16px;justify-content:space-between;padding:27px 28px 21px}.heading h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1.35px;line-height:1.1;margin:0;font-weight:600}.heading p{color:var(--muted);font-size:13px;margin:6px 0 0}.btn,.quiet,.smallbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:6px 12px;border-radius:7px;font-size:13px;font-weight:500;line-height:1.4}.btn,.smallbtn{border:1px solid var(--line);background:var(--vest)}.btn:hover,.smallbtn:hover,.quiet:hover{background:var(--hover)}.smallbtn{font-size:12px;min-height:29px;padding:5px 9px}.btn .icon,.smallbtn .icon,.quiet .icon{width:15px;height:15px}.primary,.primary:hover{color:var(--on);background:var(--accent);border:1px solid transparent;font-weight:630}.quiet{color:var(--muted);padding:5px 8px}.danger{color:var(--bad)}.filters{background:var(--panel);display:flex;align-items:center;gap:9px;padding:0 28px 20px;border-bottom:1px solid var(--rule)}.search{display:flex;align-items:center;gap:9px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--list);min-height:34px;flex:1;min-width:0;color:var(--muted)}.search input{padding:6px 0;min-width:0;width:100%;border:0;background:transparent;color:var(--text);outline:none;font-size:13px}.search:focus-within{outline:2px solid var(--focus);outline-offset:1px}.search input::placeholder{color:var(--faint)}kbd{font:11px ui-monospace,SFMono-Regular,monospace;white-space:nowrap;color:var(--muted);border:1px solid var(--line);padding:1px 5px;border-radius:4px}.select{appearance:none;min-height:34px;border-radius:7px;border:1px solid var(--line);background:var(--vest);padding:5px 26px 5px 10px;font-size:12px;max-width:100%;cursor:pointer}.selectwrap{position:relative;display:inline-flex}.selectwrap>.icon{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:12px;height:12px;pointer-events:none;color:var(--muted)}.iconbtn{width:34px;min-height:34px;padding:0}
+.split{display:grid;grid-template-columns:minmax(275px,.82fr) minmax(0,1.18fr);min-height:494px}.listpane{background:var(--list);border-right:1px solid var(--rule);min-width:0;display:flex;flex-direction:column}.listhead,.meta{letter-spacing:.085em;text-transform:uppercase;font-size:10px;font-weight:650;color:var(--muted)}.listhead{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 22px}.counter{font:11px ui-monospace,monospace;letter-spacing:0;text-transform:none;color:var(--muted)}.scroller{overflow-y:auto;scrollbar-color:var(--line) transparent;scrollbar-width:thin;max-height:452px;padding:0 10px 12px}.row{display:flex;align-items:center;gap:12px;position:relative;width:100%;min-height:56px;padding:7px 12px;text-align:left;border-radius:8px;color:var(--body)}.row:hover,.back:hover{background:var(--hover)}.row[aria-pressed=true]{background:var(--selected);color:var(--text)}.token{flex:none;display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--vest);color:var(--muted)}.token[data-type=skill]{color:var(--tileInk)}.token[data-type=command]{color:var(--good)}.token[data-type=plugin]{background:var(--tile);color:var(--tileInk)}.rowmain{min-width:0}.rowmain strong,.rowmain small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rowmain strong{font-size:14px;font-weight:560}.rowmain small{font-size:11.5px;color:var(--muted);margin-top:4px}.row>.icon{margin-left:auto;width:14px;height:14px;color:var(--muted)}.unavail{font-size:10px;color:var(--muted);margin-left:auto}
+.inspector{padding:24px 30px 20px;align-self:start;min-width:0}.cover{position:relative;isolation:isolate;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--vest);height:91px;display:flex;align-items:center;justify-content:space-between;padding:0 18px}.cover .mark{display:grid;place-items:center;width:49px;height:49px;border:1px solid color-mix(in srgb,var(--tileInk) 28%,transparent);border-radius:13px;color:var(--tileInk);background:var(--tile);box-shadow:0 2px 6px var(--shadow)}.mark .icon{width:28px;height:28px}.cover code{font:10.5px ui-monospace,monospace;align-self:flex-end;margin-bottom:12px;color:var(--muted);letter-spacing:.035em;background:var(--vest);padding:2px 5px;border-radius:3px}.ribbons{position:absolute;z-index:-1;inset:0;overflow:hidden;pointer-events:none}.ribbons i{position:absolute;width:224px;height:210px;border:1px solid color-mix(in srgb,var(--tileInk) 20%,transparent);transform:rotate(-38deg);right:10%;top:-167px;border-radius:40px}.detailTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px}.state{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--good)}.state .icon{width:13px;height:13px}.inspector h2,.dialog-head h2{margin:6px 0;font-size:27px;line-height:1.15;letter-spacing:-.8px;font-weight:600}.desc{font-size:14px;line-height:1.55;color:var(--body);margin:7px 0 14px;max-width:62ch}.factgrid{display:grid;grid-template-columns:1fr 1fr;gap:15px 20px;padding:14px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}.factgrid dt{font-size:11px;color:var(--muted);margin-bottom:5px}.factgrid dd{font-size:13px;margin:0;display:flex;align-items:center;gap:6px}.factgrid dd .icon{width:14px;height:14px;color:var(--muted)}.contentlink{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid var(--line);border-radius:8px;text-align:left;width:100%;background:var(--list);margin:15px 0 4px;color:var(--body)}.contentlink:hover{background:var(--hover)}.contentlink strong{font-size:13px;font-weight:580}.contentlink small{font-size:11.5px;margin-left:auto;color:var(--muted)}.contentlink>.icon:last-child{width:14px;height:14px}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:10px -5px 0}.actions button{font-size:12px}.actions .danger{color:var(--bad)}.context{display:flex;align-items:center;gap:8px;min-height:30px;font-size:12px;color:var(--muted);margin-top:11px}.context code,.path{font:12px/1.6 ui-monospace,SFMono-Regular,monospace;overflow-wrap:anywhere;color:var(--tileInk)}.path{background:var(--code);padding:12px;border-radius:7px}.footbar{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 20px;border-top:1px solid var(--line);background:var(--frame)}.footbar .btn{min-height:33px}.rightactions{display:flex;align-items:center;justify-content:flex-end;gap:10px}.recipient{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}.recipient .icon{width:14px;height:14px}.labfoot{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:11px;padding:18px 3px;gap:12px}.labfoot label{display:flex;align-items:center;gap:5px}.labfoot select{background:transparent;color:var(--muted);border:0;border-bottom:1px solid var(--line);font-size:11px}.back{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--accent);border-radius:5px;padding:6px 8px}.back .icon{width:14px;height:14px}
+.empty{padding:28px 16px;display:grid;justify-items:center;align-content:center;gap:9px;min-height:225px;text-align:center;color:var(--muted);font-size:13px}.empty .icon{width:27px;height:27px}.empty strong{font-size:16px;color:var(--text)}.banner{display:flex;align-items:center;gap:8px;padding:10px 24px;background:var(--vest);border-bottom:1px solid var(--line);color:var(--body);font-size:13px}.banner .icon{color:var(--accent)}.status{position:fixed;bottom:78px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;background:var(--frame);border:1px solid var(--line);padding:10px 17px;border-radius:9px;box-shadow:0 4px 15px var(--shadow);font-size:13px;z-index:5}.status:empty{display:none}
+.palette.stage{max-width:730px}.palette .heading{padding-bottom:15px}.palette .heading h1{font-size:25px}.palette .filters{flex-wrap:wrap;padding:0 24px 15px;gap:7px}.palette .search{flex-basis:100%;height:43px;background:var(--code)}.palette .search input{font-size:15px}.palette .filters .iconbtn{margin-left:auto}.palette .listpane{border:0}.palette .scroller{max-height:310px}.palette .row{min-height:47px}.palette .token{width:28px;height:28px;border-radius:7px}.palette .scroller .rowmain{display:flex;align-items:baseline;gap:12px;flex:1}.palette .scroller .rowmain small{margin-left:auto}.palette .inspector{padding:8px 26px 22px}.palette .inspector .cover{height:66px}.palette .listhead{justify-content:space-between}.palhead{padding:10px 19px 2px}.palette .footbar{padding:11px 18px}.palette .stageTitle{font-size:12px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:15px;padding:0;width:min(455px,calc(100vw - 32px));box-shadow:0 24px 90px var(--shadow);max-height:calc(100dvh - 34px);overflow:auto}dialog::backdrop{background:rgba(10,10,9,.54);backdrop-filter:blur(3px)}dialog[open]{animation:arrive 140ms ease-out}@keyframes arrive{from{opacity:0;transform:translateY(-4px) scale(.99)}to{opacity:1;transform:none}}.dialog-head{padding:23px 24px 0}.dialog-head h2{font-size:22px}.dialog-body{padding:0 24px 20px}.dialog-body p,.dialog-body li{font-size:13px;color:var(--body);line-height:1.55}.dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 17px;background:var(--frame);border-top:1px solid var(--rule)}.dialog-body label{display:grid;gap:6px;font-size:12px;color:var(--body);margin:14px 0 0}.dialog-body input,.dialog-body select,.dialog-body textarea,.draftInput{border:1px solid var(--line);background:var(--list);border-radius:6px;padding:8px 10px;width:100%;font-size:14px}.dialog-body textarea{min-height:145px;resize:vertical;font:12px/1.6 ui-monospace,monospace}.subnav{display:flex;align-items:center;gap:10px;width:100%;padding:12px 0;border-bottom:1px solid var(--rule);text-align:left;color:var(--body)}.subnav:hover{color:var(--accent)}.subnav span{flex:1}.subnav strong,.subnav small{display:block}.subnav strong{font-size:14px}.subnav small{font-size:12px;color:var(--muted);margin-top:3px}.subnav .icon:last-child{width:14px;height:14px}.formerror{color:var(--bad)!important}.draft{padding:42px clamp(18px,5vw,85px);min-height:375px}.draft h1{font-size:27px;letter-spacing:-.9px;margin:8px 0 24px}.draft textarea{min-height:100px;resize:vertical;margin:9px 0 14px}.draft .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;color:var(--accent);font:12px ui-monospace,monospace}.chip button{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}[hidden]{display:none!important}
+@media(min-width:761px) and (max-height:820px){.stage{margin-top:21px}.labbar{min-height:54px}.split{min-height:430px}.scroller{max-height:395px}.inspector{padding-top:17px;padding-bottom:14px}.cover{height:73px}.heading{padding-top:19px;padding-bottom:16px}.labfoot{padding-top:12px}}
+@media(max-width:760px){.stage{margin-top:22px}.split{grid-template-columns:minmax(210px,.76fr) minmax(0,1.24fr)}.inspector{padding:16px}.heading,.filters{padding-left:17px;padding-right:17px}.filters{gap:5px}.filters kbd{display:none}.row{padding-left:9px;gap:8px}.scroller{padding:0 6px 8px}.project{font-size:11px}.cover{height:71px}.labbar{min-height:53px}.rightactions{flex-wrap:wrap;gap:6px}}
+@media(max-width:580px){body{padding-left:10px;padding-right:10px}.labbar{gap:4px}.crumb{gap:6px}.labnav{gap:1px}.labnav a,.labnav button{padding:6px}.labnav button{margin-left:2px}.labnav button .themeName{display:none}.windowbar{padding:0 11px}.barTitle{font-size:11px}.project{font-size:0}.split{display:block;min-height:0}.listpane{border:0;border-bottom:1px solid var(--rule)}.scroller{max-height:176px}.inspector{padding:17px}.filters{flex-wrap:wrap;gap:6px}.filters .search{flex-basis:100%}.filters .iconbtn{margin-left:auto}.listhead{min-height:32px}.cover{height:63px}.footbar{padding:10px 12px}.rightactions .recipient{display:none}.heading{padding:17px 14px}.heading h1{font-size:25px}.heading p{font-size:12px}.stage{margin-top:14px}.labfoot{flex-wrap:wrap}.palette .scroller .rowmain{display:block}.palette .scroller .rowmain small{margin-top:2px}.palette .filters{padding:0 14px 15px}.palette .inspector{padding:8px 15px 14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true"><symbol id="i-puzzle" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1" />
+</symbol><symbol id="i-folder" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" />
+</symbol><symbol id="i-terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-book" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+  <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+  <path d="M3 6l0 13" />
+  <path d="M12 6l0 13" />
+  <path d="M21 6l0 13" />
+</symbol><symbol id="i-code" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 8l-4 4l4 4" />
+  <path d="M17 8l4 4l-4 4" />
+  <path d="M14 4l-4 16" />
+</symbol><symbol id="i-circle-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M9 12l2 2l4 -4" />
+</symbol><symbol id="i-circle-x" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M10 10l4 4m0 -4l-4 4" />
+</symbol><symbol id="i-devices" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M13 9a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-10z" />
+  <path d="M18 8v-3a1 1 0 0 0 -1 -1h-13a1 1 0 0 0 -1 1v12a1 1 0 0 0 1 1h9" />
+  <path d="M16 9h2" />
+</symbol><symbol id="i-folder-open" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2" />
+</symbol><symbol id="i-edit" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+  <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+  <path d="M16 5l3 3" />
+</symbol><symbol id="i-trash" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 7l16 0" />
+  <path d="M10 11l0 6" />
+  <path d="M14 11l0 6" />
+  <path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12" />
+  <path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3" />
+</symbol><symbol id="i-box-multiple" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
+  <path d="M17 17v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2" />
+</symbol><symbol id="i-chevron-right" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 6l6 6l-6 6" />
+</symbol><symbol id="i-chevron-down" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 9l6 6l6 -6" />
+</symbol><symbol id="i-arrow-left" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l14 0" />
+  <path d="M5 12l6 6" />
+  <path d="M5 12l6 -6" />
+</symbol><symbol id="i-search" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+  <path d="M21 21l-6 -6" />
+</symbol><symbol id="i-plus" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 5l0 14" />
+  <path d="M5 12l14 0" />
+</symbol><symbol id="i-refresh" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
+  <path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />
+</symbol><symbol id="i-list-details" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M13 5h8" />
+  <path d="M13 9h5" />
+  <path d="M13 15h8" />
+  <path d="M13 19h5" />
+  <path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+  <path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+</symbol><symbol id="i-messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="i-x" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M18 6l-12 12" />
+  <path d="M6 6l12 12" />
+</symbol><symbol id="i-loader-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 3a9 9 0 1 0 9 9" />
+</symbol><symbol id="i-alert-triangle" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 9v4" />
+  <path d="M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0z" />
+  <path d="M12 16h.01" />
+</symbol><symbol id="i-file" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+  <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+</symbol></svg>
+<header class="labbar"><div class="crumb"><span class="cuebrand">Cue</span><span class="slash">/</span><span>Mockups</span></div><nav class="labnav" aria-label="Mockups"><a href="Agent-mentions.html">Mention with @</a><a href="Extension-library.html" aria-current="page">Extensions</a><button type="button" id="theme" aria-label="Switch to light appearance" title="Switch appearance"><span class="theme-glyph"></span><span class="themeName">Dark</span></button></nav></header>
+<main id="stage" class="stage"></main>
+
+<dialog id="dialog" aria-labelledby="modalTitle"></dialog><div class="status" id="status" role="status"></div>
+<script>
+
+const $=s=>document.querySelector(s);
+const sources=['Claude Code','Codex','Cursor','Gemini CLI','Visual Studio Code','Xcode'];
+const kinds={plugin:'Plugin',skill:"Skill",command:"Command",extension:"IDE extension"};
+const plural={plugin:'Plugins',skill:"Skills",command:"Commands",extension:"IDE extensions"};
+const glyph={plugin:'puzzle',skill:'book',command:'terminal-2',extension:'code'};
+const library=[
+ {id:'swift',name:"Swift Workshop",kind:'plugin',source:'Codex',scope:"User",plugin:'swift-workshop@atelier',invoke:'@swift-workshop',desc:"Tools for reviewing Swift code, inspecting SwiftUI views and preparing project tests.",path:'~/.codex/plugins/swift-workshop'},
+ {id:'a11y',name:"Accessibility audit",kind:'skill',source:'Claude Code',scope:"User",invoke:'/accessibility-audit',personal:true,desc:"Checks a view’s VoiceOver labels, text size and contrast. Findings are grouped by screen.",path:'~/.claude/skills/accessibility-audit/SKILL.md'},
+ {id:'notes',name:"Release notes",kind:'skill',source:'Gemini CLI',scope:"Project",desc:"Prepares release notes from project changes.",path:'Cue/.gemini/skills/release-notes/SKILL.md'},
+ {id:'review',name:'Code review',kind:'command',source:'Claude Code',scope:"System",invoke:'/code-review',desc:"Reviews a file or project changes with Claude Code’s built-in command."},
+ {id:'git',name:'Git Graph',kind:'extension',source:'Visual Studio Code',scope:"Default profile",plugin:'mhutchie.git-graph',desc:"Shows branches and Git history in the editor.",path:'~/.vscode/extensions/mhutchie.git-graph'},
+ {id:'swiftui',name:"SwiftUI inspection",kind:'skill',source:'Codex',scope:"User",plugin:'swift-workshop@atelier',invoke:'$swift-workshop:swiftui-inspection',desc:"Checks view structure, state updates and layout cost.",path:'~/.codex/plugins/swift-workshop/skills/swiftui-inspection/SKILL.md'},
+ {id:'prettier',name:'Prettier',kind:'extension',source:'Cursor',scope:"Default profile",plugin:'esbenp.prettier-vscode',desc:"Applies consistent formatting to the project’s web files.",path:'~/.cursor/extensions/esbenp.prettier-vscode'},
+ {id:'swiftreview',name:"Swift review",kind:'skill',source:'Codex',scope:"User",plugin:'swift-workshop@atelier',invoke:'$swift-workshop:swift-review',desc:"Reviews Swift changes for regression risks.",path:'~/.codex/plugins/swift-workshop/skills/swift-review/SKILL.md'},
+ {id:'guide',name:"Project rules",kind:'skill',source:'Claude Code',scope:"Project · local",invoke:'/project-rules',desc:"Lists this project’s naming conventions and contribution guidelines.",path:'Cue/.claude/skills/project-rules/SKILL.md'},
+ {id:'xcode',name:"Symbol sources",kind:'plugin',source:'Xcode',scope:"User",off:true,desc:"Lists the graphics symbols used in the project. This installation is disabled in Xcode.",path:'~/Library/Developer/Xcode/CodingAssistant/AgentPlugins/symbol-sources'},
+ {id:'tests',name:"Targeted tests",kind:'skill',source:'Codex',scope:"User",plugin:'swift-workshop@atelier',invoke:'$swift-workshop:targeted-tests',desc:"Prepares test cases for the modified files.",path:'~/.codex/plugins/swift-workshop/skills/targeted-tests/SKILL.md'}
+];
+const state={items:structuredClone(library),id:'swift',q:'',source:'',kind:'',parent:null,variant:0,expanded:false,view:'catalog',draft:'',attachments:[],scenario:'normal',origin:null};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=n=>`<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const tags=(values,cur)=>values.map(([k,v])=>`<option value="${esc(k)}" ${k===cur?'selected':''}>${esc(v)}</option>`).join('');
+const sel=(id,label,options,value)=>`<span class="selectwrap"><select class="select" aria-label="${label}" id="${id}">${tags(options,value)}</select>${icon('chevron-down')}</span>`;
+const button=(act,label,ic,cls='btn',attrs='')=>`<button type="button" class="${cls}" data-action="${act}" ${attrs}>${ic?icon(ic):''}${label}</button>`;
+const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('en');
+const active=()=>state.items.find(i=>i.id===state.id);
+const canAdd=i=>i&&!i.off&&['Claude Code','Codex'].includes(i.source)&&Boolean(i.invoke);
+const canRemove=i=>i.personal||i.kind==='extension'||(i.kind==='plugin'&&i.scope==="User"&&['Claude Code','Codex'].includes(i.source));
+const children=i=>state.items.filter(j=>j.source===i.source&&j.plugin===i.plugin&&j.id!==i.id&&j.kind!=='plugin');
+function matches(){
+ if(state.scenario==='empty'||state.scenario==='loading')return [];
+ let data=state.parent?children(state.parent):state.items;
+ return data.filter(i=>(state.scenario!=='error'||i.source!=='Cursor')&&(!state.source||i.source===state.source)&&(!state.kind||i.kind===state.kind)&&normalize([i.name,i.plugin,i.desc,i.source,i.invoke].join(' ')).includes(normalize(state.q)));
+}
+function windowbar(){return `<div class="windowbar"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><span class="barTitle">${icon('puzzle')} Installed extensions</span></div>`}
+function filters(){return `<div class="filters"><label class="search">${icon('search')}<input id="search" type="search" aria-label="Search extensions" placeholder="Search extensions…" value="${esc(state.q)}"><kbd>⌘ K</kbd></label>${sel('source',"Filter by source",[['',"All sources"],...sources.map(a=>[a,a])],state.source)}${sel('kind',"Filter by type",[['',"All types"],...Object.entries(plural)],state.kind)}${button('refresh','','refresh','btn iconbtn',"aria-label=\"Refresh catalog\" title=\"Refresh catalog\"")}</div>`}
+function row(i){return `<button type="button" class="row" data-id="${esc(i.id)}" aria-pressed="${state.id===i.id}"><span class="token" data-type="${i.kind}">${icon(glyph[i.kind])}</span><span class="rowmain"><strong>${esc(i.name)}</strong><small>${esc(i.source)} · ${kinds[i.kind]}</small></span>${i.off?"<span class=\"unavail\">Unavailable</span>":state.id===i.id?icon('chevron-right'):''}</button>`}
+function list(items){
+ const back=state.parent?button('back-content',esc(state.parent.name),'arrow-left','back') : '';
+ const label=state.parent?"Plugin contents":(state.variant?"Results":"Catalog");
+ const empty=state.scenario==='loading'?`${icon('loader-2')}<strong>Loading catalog…</strong>`:state.scenario==='empty'?`${icon('puzzle')}<strong>No installed extensions</strong><span>Install a plugin, skill or IDE extension.</span>${button('install',"Install…",'plus','smallbtn')}`:`${icon('search')}<strong>No results</strong><span>Try a different search or clear the filters.</span>${button('clear',"Clear filters",null,'smallbtn')}`;
+ return `<section class="listpane" aria-label="${label}">${back}<div class="listhead">${label}<span class="counter">${String(items.length).padStart(2,'0')}</span></div><div class="scroller">${items.length?items.map(row).join(''):`<div class="empty">${empty}</div>`}</div></section>`;
+}
+function inspector(i){
+ if(!i)return `<section class="inspector empty">${icon('list-details')}<strong>Installation details</strong><span>Select an extension in the catalog.</span></section>`;
+ const token=i.plugin||i.invoke||kinds[i.kind];
+ const links=i.kind==='plugin'?children(i):[];
+ return `<section class="inspector" aria-label="Fiche de ${esc(i.name)}"><div class="cover" aria-hidden="true"><div class="ribbons">${Array.from({length:11},(_,n)=>'<i style="margin-right:'+n*11+'px"></i>').join('')}</div><span class="mark">${icon(glyph[i.kind])}</span><code>${esc(token)}</code></div>
+ <div class="detailTop"><span class="meta">${kinds[i.kind]}</span><span class="state" ${i.off?'style="color:var(--muted)"':''}>${icon(i.off?'circle-x':'circle-check')}${i.off?"Unavailable":"Installed"+(['skill','extension','command'].includes(i.kind)?'e':'')}</span></div>
+ <h2>${esc(i.name)}</h2><p class="desc">${esc(i.desc)}</p>
+ <dl class="factgrid"><div><dt>Source</dt><dd>${icon('terminal-2')}${esc(i.source)}</dd></div><div><dt>Scope</dt><dd>${icon(i.scope.includes("Project")?'folder':'devices')}${esc(i.scope)}</dd></div></dl>
+ ${links.length?`<button class="contentlink" data-action="content">${icon('box-multiple')}<strong>Plugin contents</strong><small>${links.length} item${links.length>1?'s':''}</small>${icon('chevron-right')}</button>`:''}
+ ${canAdd(i)?`<div class="context"><span>Invocation</span><code>${esc(i.invoke)}</code></div>`:!links.length?`<div class="context">${i.off?"This installation is disabled in "+esc(i.source)+'.':i.kind==='extension'?"Managed by the editor’s default profile.":i.personal?"Personal skill.":"Managed in "+esc(i.source)+'.'}</div>`:''}
+ <div class="actions">${i.path?button('finder','Finder','folder-open','quiet','title="Show in Finder" aria-label="Show in Finder"'):''}${i.personal?button('edit',"Edit in TextEdit",'edit','quiet'):''}${canRemove(i)?button('remove',i.personal?"Move to Trash…":"Uninstall…",'trash','quiet danger'):''}</div></section>`;
+}
+function footer(i){
+ const add=canAdd(i);const detailAction=state.variant&&!state.expanded;
+ return `<footer class="footbar">${button('close',"Close",null,'quiet')}<div class="rightactions">${add?`<span class="recipient">${icon('messages')}${esc(i.source)}</span>`:''}${detailAction?button('detail',"Detail view",'list-details','smallbtn',i?'':'disabled'):''}${button('add',"Add to message",'plus','btn primary',add?'':'disabled')}</div></footer>`;
+}
+function foot(){return `<footer class="labfoot"><span>Local simulation · Sample data</span><label>Catalog status <select id="scenario" aria-label="Catalog status">${tags([['normal','Normal'],['empty',"Empty"],['error',"Source unavailable"],['loading',"Loading"]],state.scenario)}</select></label></footer>`}
+function render(){
+ const oldScroll=$('.scroller')?.scrollTop||0;
+ $('#stage').className='stage'+(state.variant?' palette':'');
+ if(state.view==='draft'){
+  $('#stage').innerHTML=`<div class="window">${windowbar()}<section class="draft"><span class="meta">Discussion · Cue</span><h1>Message draft</h1>${state.attachments.map((i,n)=>`<div><span class="chip">${icon('puzzle')}${esc(i.source)} · ${esc(i.invoke)}<button data-index="${n}" aria-label="Remove ${esc(i.name)} from draft">${icon('x')}</button></span></div>`).join('')}<label><span class="sr">Draft text</span><textarea id="draft" class="draftInput" placeholder="Write a message…">${esc(state.draft)}</textarea></label>${button('reopen',"Open extensions",'puzzle')}</section></div>${foot()}`;
+  return;
+ }
+ const data=matches();if(!data.some(i=>i.id===state.id))state.id=data[0]?.id;
+ const i=active();
+ const sourceCount=new Set(state.items.filter(i=>state.scenario!=='error'||i.source!=='Cursor').map(i=>i.source)).size;
+ const subtitle=state.variant?"Choose an extension for this message":state.scenario==='empty'?"No installations in this catalog":state.scenario==='loading'?"Reading sources…":`${state.items.filter(i=>state.scenario!=='error'||i.source!=='Cursor').length} installations in ${sourceCount} sources`;
+ const heading=`<div class="heading"><div><h1>${state.variant?"Extension picker":"Installed extensions"}</h1><p>${subtitle}</p></div>${button('install',"Install…",'plus')}</div>`;
+ const warning=state.scenario==='error'?`<div class="banner" role="status">${icon('alert-triangle')}Couldn’t read data from Cursor. ${button('refresh',"Retry",null,'smallbtn')}</div>`:'';
+ const panel=!state.variant?`<div class="split">${list(data)}${inspector(i)}</div>`:state.expanded&&i?`<div class="palhead">${button('back-list',"Results",'arrow-left','back')}</div>${inspector(i)}`:list(data);
+ $('#stage').innerHTML=`<div class="window">${windowbar()}${heading}${state.variant&&state.expanded&&i?'':filters()}${warning}${panel}${footer(i)}</div>${foot()}`;
+ if($('.scroller'))$('.scroller').scrollTop=oldScroll;
+}
+function announce(msg){clearTimeout(announce.timer);$('#status').textContent=msg;announce.timer=setTimeout(()=>$('#status').textContent='',3200)}
+const dlg=$('#dialog');
+let modalFlow=null,trigger=null;
+function modal(title,body,actions){
+ if(!dlg.open)trigger=document.activeElement;
+ dlg.innerHTML=`<div class="dialog-head"><h2 id="modalTitle">${title}</h2></div><div class="dialog-body">${body}</div><div class="dialog-actions">${actions}</div>`;
+ if(!dlg.open)dlg.showModal();
+ (dlg.querySelector('[data-initial]')||dlg.querySelector('input,textarea,select,button'))?.focus();
+}
+function dismiss(){dlg.close();modalFlow=null;if(trigger?.isConnected)trigger.focus();else $('#search')?.focus()}
+const cancel=()=>button('cancel',"Cancel",null,'quiet');
+function installMenu(){
+ modal("Install an extension",`<p>Choose the installation source.</p>${[['plugin',"Marketplace plugin","plugin@marketplace ID",'puzzle'],['skill',"Skill folder","Folder containing SKILL.md",'folder'],['extension',"VSIX file","Extension for Cursor or Visual Studio Code",'file']].map(([k,l,h,g])=>`<button class="subnav" data-install="${k}">${icon(g)}<span><strong>${l}</strong><small>${h}</small></span>${icon('chevron-right')}</button>`).join('')}`,cancel());
+}
+const formInfo={
+ plugin:{title:"Install a plugin",allowed:sources.slice(0,2)},
+ skill:{title:"Import a skill",allowed:sources.slice(0,4)},
+ extension:{title:"Install a VSIX extension",allowed:['Cursor','Visual Studio Code']}
+};
+function installForm(kind){
+ const info=formInfo[kind], allowed=info.allowed;
+ modalFlow={kind};
+ const candidates=kind==='skill'?[['',"Choose a sample folder…"],["interface-review","interface-review / SKILL.md"],["empty-folder","empty-folder / (empty)"]]:[['',"Choose a sample file…"],['swift-outline.vsix','swift-outline.vsix'],['notes.txt','notes.txt']];
+ const input=kind==='plugin'?"<label>Plugin ID<input id=\"value\" placeholder=\"plugin@marketplace\" autocomplete=\"off\" spellcheck=\"false\" data-initial></label>":`<label>${kind==='skill'?"Skill folder":"Extension file"}<select id="value">${tags(candidates,'')}</select></label>`;
+ modal(info.title,`<p>${kind==='extension'?"This extension will be added to the editor’s default profile.":"This installation will be available to this user across all projects."}</p><label>${kind==='extension'?"Editor":'Source'}<select id="target">${tags(allowed.map(k=>[k,k]),allowed.includes(state.source)?state.source:allowed[0])}</select></label>${input}<p id="formerror" class="formerror" role="status"></p>`,cancel()+button('confirm-install',"Install",null,'btn primary','id="installConfirm" disabled'));
+ updateInstall();
+}
+function validate(){const kind=modalFlow.kind,value=$('#value').value.trim();if(!value)return '';if(kind==='plugin'&&!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}@[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(value))return "Use the plugin@marketplace format.";if(kind==='skill'&&value==="empty-folder")return "This folder does not contain a SKILL.md file.";if(kind==='extension'&&!value.endsWith('.vsix'))return "Choose a file with the .vsix extension.";return ''}
+function updateInstall(){if(!$('#value'))return;const err=validate();$('#formerror').textContent=err;$('#installConfirm').disabled=!$('#value').value.trim()||!!err;$('#value').setAttribute('aria-invalid',String(!!err))}
+function confirmInstall(){
+ if($('#installConfirm').disabled)return;
+ const kind=modalFlow.kind,source=$('#target').value,value=$('#value').value.trim();
+ const name=kind==='plugin'?value.split('@')[0]:kind==='skill'?"Interface review":'Swift Outline';
+ const id=source+'-'+kind+'-'+value;
+ if(state.items.some(i=>i.id===id||(kind==='plugin'&&i.kind==='plugin'&&i.plugin===value&&i.source===source))){$('#formerror').textContent="This installation is already in the catalog.";return}
+ const sourceRoot={'Claude Code':'.claude','Codex':'.codex','Cursor':'.cursor','Gemini CLI':'.gemini','Visual Studio Code':'.vscode'}[source];
+ const item={id,name,source,kind,scope:kind==='extension'?"Default profile":"User",personal:kind==='skill',plugin:kind==='plugin'?value:'',invoke:kind==='skill'?(source==='Claude Code'?'/':source==='Codex'?'$':'')+value:kind==='plugin'&&source==='Codex'?'@'+name:'',desc:"Installation added to the sample catalog.",path:'~/'+sourceRoot+'/'+(kind==='skill'?'skills/'+value+'/SKILL.md':kind==='plugin'?'plugins/'+name:'extensions/'+value.replace(/\.vsix$/,''))};
+ state.items.push(item);state.items.sort((a,b)=>a.name.localeCompare(b.name,'en'));Object.assign(state,{id,source,kind,q:'',parent:null,expanded:!!state.variant,scenario:'normal'});dismiss();render();announce("Simulated installation in "+source+'.');
+}
+function removeForm(i){
+ if(!canRemove(i))return;
+ const personal=i.personal,plugin=i.kind==='plugin';
+ const title=personal?"Move this skill to Trash?":plugin?"Uninstall plugin?":"Uninstall extension?";
+ const text=personal?`The folder for “ ${esc(i.name)} ” and all its contents will be moved to Trash.`:plugin?`The plugin <code>${esc(i.plugin)}</code> will be removed from this user’s installations in ${esc(i.source)}.`:`« ${esc(i.name)} ” will be uninstalled from the default profile of ${esc(i.source)}.`;
+ modal(title,`<p>${text}</p>`,cancel()+button('confirm-remove',personal?"Move to Trash":"Uninstall",'trash','btn danger'));
+}
+function showContent(i){
+ state.origin={source:state.source,kind:state.kind,q:state.q,id:i.id,expanded:state.expanded};
+ Object.assign(state,{parent:i,source:'',kind:'',q:'',id:null,expanded:false});render();
+}
+function removeItem(i){
+ const removed=new Set([i.id,...(i.kind==='plugin'?children(i).filter(c=>c.scope===i.scope).map(c=>c.id):[])]);
+ state.items=state.items.filter(j=>!removed.has(j.id));state.id=null;state.expanded=false;dismiss();render();announce(i.personal?"Folder moved to the simulated Trash.":"Installation removed from the sample catalog.");
+}
+function act(action){
+ const i=active();
+ switch(action){
+ case 'install':installMenu();return;
+ case 'confirm-install':confirmInstall();return;
+ case 'cancel':dismiss();return;
+ case 'content':if(i)showContent(i);return;
+ case 'back-content':Object.assign(state,state.origin||{},{parent:null,origin:null});break;
+ case 'detail':if(i)state.expanded=true;break;
+ case 'back-list':state.expanded=false;break;
+ case 'clear':Object.assign(state,{q:'',kind:'',source:''});break;
+ case 'close':state.view='draft';break;
+ case 'reopen':state.view='catalog';break;
+ case 'add':if(!canAdd(i))return;if(!state.attachments.some(j=>j.id===i.id))state.attachments.push(i);state.view='draft';break;
+ case 'refresh':state.scenario=state.scenario==='empty'?'empty':'normal';announce("Sample catalog refreshed.");break;
+ case 'finder':if(i?.path)modal("Show in Finder",`<p>Location of “ ${esc(i.name)} ” in the simulation.</p><div class="path">${esc(i.path)}</div>`,button('cancel',"Close",null,'btn'));return;
+ case 'edit':if(i?.personal)modal("Edit in TextEdit",`<p>Simulated edit of the personal skill.</p><label>SKILL.md<textarea id="editText" data-initial>${esc(i.document||'# '+i.name+'\n\n'+i.desc)}</textarea></label>`,cancel()+button('save',"Save",null,'btn primary'));return;
+ case 'save':if(i?.personal){i.document=$('#editText').value;dismiss();announce("Changes saved in this simulation.")}return;
+ case 'remove':if(i)removeForm(i);return;
+ case 'confirm-remove':if(i&&canRemove(i))removeItem(i);return;
+ default:return;
+ }
+ render();
+ if(['detail','back-list','content','back-content'].includes(action))($('#stage .back')||$('.row[aria-pressed=true]')||$('#search'))?.focus();
+}
+function refreshSearch(input){const p=input.selectionStart;state.q=input.value;render();$('#search')?.focus();try{$('#search')?.setSelectionRange(p,p)}catch{}}
+document.addEventListener('input',e=>{if(e.target.id==='search')refreshSearch(e.target);if(e.target.id==='value')updateInstall();if(e.target.id==='draft')state.draft=e.target.value});
+document.addEventListener('change',e=>{
+ const id=e.target.id;if(id==='value')updateInstall();
+ if(id==='scenario'){Object.assign(state,{scenario:e.target.value,id:'swift',q:'',source:'',kind:'',parent:null,expanded:false,view:'catalog'});render();$('#scenario').focus()}
+ if(['source','kind'].includes(id)){state[id]=e.target.value;render();$('#'+id)?.focus()}
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.action){act(b.dataset.action);return}
+ if(b.dataset.install){installForm(b.dataset.install);return}
+ if(b.dataset.id){state.id=b.dataset.id;if(state.variant)state.expanded=true;render();(state.variant?$('.back'):$('.row[aria-pressed=true]'))?.focus();return}
+ if(b.hasAttribute('data-index')){state.attachments.splice(+b.dataset.index,1);render();return}
+ if(b.id==='theme'){const light=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=light?'light':'dark';b.querySelector('.themeName').textContent=light?"Light":"Dark";b.setAttribute('aria-label',"Switch appearance to "+(light?"dark":"light"));}
+});
+dlg.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
+document.addEventListener('keydown',e=>{
+ if(dlg.open){if(e.key==='Enter'&&modalFlow&&e.target.tagName==='INPUT'){e.preventDefault();confirmInstall()}return}
+ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();state.view='catalog';state.expanded=false;render();$('#search')?.focus();return}
+ if(e.key==='Escape'){if(state.view==='catalog'){if(state.expanded)act('back-list');else if(state.parent)act('back-content');else act('close')}return}
+ if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;
+ const editing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+ if(state.view==='catalog'&&!state.expanded&&(!editing||e.target.id==='search')&&['ArrowDown','ArrowUp'].includes(e.key)){const items=matches();if(!items.length)return;e.preventDefault();const n=items.findIndex(i=>i.id===state.id);state.id=items[Math.max(0,Math.min(items.length-1,n+(e.key==='ArrowDown'?1:-1)))].id;render();const row=$('.row[aria-pressed=true]');row?.focus({preventScroll:true});row?.scrollIntoView({block:'nearest'});return}
+ if(e.key==='Enter'&&e.target.matches('.row')&&active()){e.preventDefault();act(state.variant?'detail':'add');return}
+ if(e.key==='Enter'&&e.target.id==='search'&&active()){e.preventDefault();if(state.variant)act('detail');else act('add');return}
+ if(editing||e.target.isContentEditable)return;
+});
+render();
+</script>
+</body></html>
+

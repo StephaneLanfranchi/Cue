@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cue · Progress and questions</title>
+<style>
+:root{color-scheme:dark;--bg:#191918;--plate:#232321;--side:#1e1e1c;--edge:#42413b;--hair:#34332f;--text:#f0efe9;--body:#d4d1c9;--muted:#aaa79d;--gold:#efd080;--ok:#a5bdab;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}button,input,textarea,select{font:inherit;color:inherit}button,select,summary,label.pick{cursor:pointer}button{border:0;background:none}button:disabled{cursor:default;opacity:.38}button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible,label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:3px}button:not(:disabled):active{transform:translateY(1px)}.ico{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}.mast{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px clamp(16px,4vw,48px);background:#201f1e;border-bottom:1px solid var(--hair)}.mast img{width:25px;height:25px}.mast b{font-size:15px}.mast .caption{color:var(--muted);border-left:1px solid var(--edge);padding-left:12px}.tools{margin-left:auto;display:flex;align-items:center;gap:8px}.tools select{background:#292825;border:1px solid var(--edge);border-radius:7px;padding:5px 8px;font-size:12px}.work{max-width:980px;margin:0 auto;padding:32px 32px 92px}.crumb,.eyebrow,.meta,.time,.hint,.who,.loc{font-size:12px;color:var(--muted)}.crumb,.meta,.who,.loc,.runTitle,.threadTitle,.status,.actions,.trayTop,.bubbleFoot{display:flex;align-items:center;gap:8px}.crumb{gap:7px}.crumb .ico{width:14px}.threadTitle{justify-content:space-between;margin:9px 0 22px}.threadTitle h1{font-size:clamp(25px,3.8vw,38px);letter-spacing:-.052em;line-height:1.12;margin:0;font-weight:650}.talk{max-width:808px;margin-inline:auto}.user{margin:0 0 22px auto;width:fit-content;max-width:min(95%,570px);background:#282724;border:1px solid #35342f;border-radius:13px 13px 4px 13px;padding:12px 16px}.user p,.reply p{margin:4px 0 0}.user .who,.reply .who{font-weight:600}.who .time{font-weight:400}.reply{padding:0 0 15px;color:var(--body)}.agentMark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1px solid #504b3e;background:#2c2a24;color:#dfc996}.agentMark .ico{width:14px}.panel,.tray{background:var(--plate);border:1px solid var(--edge);border-radius:12px;overflow:hidden}.bar,.section,.trayTop{padding:16px 20px}.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}.bar .who{font-size:13px}.status{gap:6px;color:var(--gold);font-size:12px}.status.live{color:#c3d0c3}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}.live .dot{animation:breathe 1.65s ease-in-out infinite}@keyframes breathe{50%{opacity:.42}}.rule{border-top:1px solid var(--edge)}.runs{display:grid;gap:0;margin:0;padding:0;list-style:none}.runs li{display:grid;grid-template-columns:16px minmax(0,1fr) max-content;gap:10px;align-items:center;position:relative;min-height:32px;color:var(--body);font-size:13px}.runs li:not(:last-child):before{content:"";position:absolute;top:24px;bottom:-8px;left:7px;width:1px;background:var(--edge)}.runs .ico{color:var(--ok);width:15px}.runs .now{color:var(--gold)}.time,code,.num{font-variant-numeric:tabular-nums}code,.num,.stamp{font-family:ui-monospace,Menlo,monospace}.stamp{font-size:11px;color:var(--muted)}code{font-size:.92em;color:#e3dac7}.question{padding:18px 20px}.question h2,.panel h2,.tray h2,.rail h2{margin:4px 0 5px;line-height:1.22;font-size:21px;letter-spacing:-.035em;font-weight:620}.sub{color:var(--muted);margin:0 0 15px;font-size:13px}.choices{display:grid;gap:5px;border:0;margin:0;padding:0;min-width:0}.pick{display:flex;align-items:flex-start;gap:11px;padding:9px 11px;border:1px solid transparent;border-radius:7px;position:relative}.pick:hover{background:#2b2a26}.pick:has(:checked){background:#343127;border-color:#716345}.pick input{width:15px;height:15px;margin:3px 0 0;accent-color:var(--gold);flex:none}.pick strong{display:block;font-size:14px;font-weight:570}.pick small{color:var(--muted);display:block;font-size:12px;margin-top:1px}.actions{justify-content:flex-end;margin-top:12px;flex-wrap:wrap}.primary,.secondary{padding:6px 12px;border-radius:7px;font-size:13px;font-weight:540}.primary{background:#e8c879;color:#241e11}.secondary{border:1px solid var(--edge);background:#302f2a}.actions .hint{margin-right:auto}.other{margin-top:7px;width:100%;min-height:60px;background:#1d1d1b;border:1px solid var(--edge);border-radius:6px;padding:8px;resize:vertical}.summary{cursor:pointer;color:var(--muted);font-size:13px}.history{font-size:13px}.history>summary{padding:9px 0}.history ul{margin-bottom:6px}.quiet{display:flex;align-items:center;gap:10px;padding:11px 0;color:var(--body)}.quiet .ico{color:var(--gold)}.tray{margin-top:21px;box-shadow:0 6px 24px #0002}.trayTop{justify-content:space-between;border-bottom:1px solid var(--hair);padding-block:11px}.tray .choices{grid-template-columns:1fr 1fr}.tray .pick{border-color:var(--edge);background:#292824}.tray .pick:last-child{grid-column:1/-1;border-color:transparent;background:transparent;padding-block:4px}.tray .pick:has(:checked){border-color:#716345;background:#343127}.tray .pick:last-child small{display:none}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,.84fr);gap:22px;align-items:start}.rail{background:var(--side);border:1px solid var(--edge);border-radius:10px;overflow:hidden}.rail .question{padding:15px}.rail .runs li{grid-template-columns:16px 1fr auto}.rail .bar{padding:12px 15px}.rail .section{padding:8px 15px}.rail .pick{padding:6px 8px}.rail .actions .hint{width:100%}.source{border:1px solid var(--edge);border-radius:8px;overflow:hidden;margin-top:12px}.source .loc{background:var(--plate);padding:9px 12px}.source pre{margin:0;padding:12px 15px;overflow-x:auto;font:12px/1.8 ui-monospace,Menlo,monospace}.source .hit{color:var(--gold)}.source .n{color:#939088}.answer{border-left:2px solid #72603c;padding:4px 12px;margin:10px 0 14px;color:var(--body);overflow-wrap:anywhere}.runTitle{font-size:16px;font-weight:570}.runTitle .ico{color:var(--ok)}.runningBody p{color:var(--muted);margin:6px 0}.resume{animation:appear 160ms ease-out}@keyframes appear{from{opacity:.4;transform:translateY(2px)}}[hidden]{display:none!important}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:740px){.work{padding:22px 14px 125px}.split{grid-template-columns:1fr}.mast{flex-wrap:wrap}.tools{gap:4px}.mast .caption{display:none}.tray .choices{grid-template-columns:1fr}.threadTitle{margin-bottom:16px}.split .source{margin-bottom:4px}}@media(max-width:460px){.bar,.question,.section{padding:13px}.tools select{max-width:140px}.user{max-width:100%}.actions .hint{width:100%}.split{gap:10px}.status{font-size:11px}}@media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style>
+<body><header class="mast"><img alt="" src="../../Cue/Resources/AppIconSource.png"><b>Cue</b><span class="caption">Mockups · Progress and questions</span><div class="tools">
+<select id="agent" aria-label="Demo agent"><option>Claude Code</option><option>Codex</option></select>
+<select id="phase" aria-label="Demo state"><option value="work">In progress</option><option value="ask" selected>Pending question</option><option value="resume" disabled hidden>Resume</option><option value="done" disabled hidden>Complete</option></select></div></header>
+<main class="work"><div class="crumb"><svg class="ico"><use href="#i-folder"/></svg> Discussions <span> / </span> Participants</div><div class="threadTitle"><h1>ID validation</h1></div><div id="stage"></div></main>
+<div id="ann" aria-live="polite" class="sr"></div>
+<nav class="proto-picker" aria-label="Choose a mockup">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">In the thread</button>
+  <button class="proto-picker-item">In the composer</button>
+  <button class="proto-picker-item">Inspector</button>
+  <span class="proto-picker-divider" aria-hidden="true"></span>
+  <button class="proto-picker-item proto-picker-replay" aria-label="Replay scenario (R)">↻</button>
+</nav>
+<svg style="display:none" aria-hidden="true"><symbol id="i-folder" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" />
+</symbol><symbol id="i-terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="i-code" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 8l-4 4l4 4" />
+  <path d="M17 8l4 4l-4 4" />
+  <path d="M14 4l-4 16" />
+</symbol><symbol id="i-circle-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M9 12l2 2l4 -4" />
+</symbol><symbol id="i-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l5 5l10 -10" />
+</symbol><symbol id="i-clock" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+  <path d="M12 7v5l3 3" />
+</symbol><symbol id="i-file-text" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+  <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+  <path d="M9 9l1 0" />
+  <path d="M9 13l6 0" />
+  <path d="M9 17l6 0" />
+</symbol><symbol id="i-activity" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 12h4l3 8l4 -16l3 8h4" />
+</symbol></svg>
+<script>
+const agent=document.querySelector('#agent'),phase=document.querySelector('#phase');
+const options=[["Skip value","Keep valid IDs."],["Report an error","Return the invalid row to the caller."],["Other answer","Describe the expected behavior."]];
+const ico=n=>'<svg aria-hidden="true" class="ico"><use href="#i-'+n+'"/></svg>';
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let state, timer;
+function reset(){clearTimeout(timer);if(!["work","ask"].includes(phase.value))phase.value="ask";state={step:phase.value,choice:-1,draft:'',answer:'',tick:0};}
+const name=()=>agent.value;
+function actor(){return '<span class="who"><span class="agentMark">'+ico(name()==='Codex'?'terminal-2':'messages')+'</span>'+name()+'</span>'}
+function activityStatus(){const active=['work','resume'].includes(state.step);return '<span class="status '+(active?'live':'')+'">'+(state.step==='done'?ico('circle-check'):'<i class="dot"></i>')+({ask:"Awaiting reply",work:"In progress",resume:"In progress",done:"Complete"})[state.step]+'</span>'}
+function userMessage(){return "<div class=\"user\"><span class=\"who\">You</span><p>Review <code>ParticipantIDs.swift</code> and suggests a fix for invalid IDs.</p></div>"}
+function activities(){const rows=[["Reading ParticipantIDs.swift",'00:02'],["Reviewing the conversion on line 8",'00:05']];if(state.step==='work' && !state.tick) rows.pop();if(state.step!=='work')rows.push(["Question about invalid values",'00:08']);if(state.answer)rows.push(["Preparing the proposal","after replying"]);return '<ul class="runs">'+rows.map(([t,d],i)=>{const last=i===rows.length-1 && state.step!=='done';return '<li><span class="'+(last?'now':'')+'">'+ico(last?(state.step==='ask'?'messages':'clock'):'check')+'</span><span>'+t+'</span><span class="stamp">'+d+'</span></li>'}).join('')+'</ul>'}
+function stepHistory(open=false){return '<details class="history" '+(open?'open':'')+"><summary>Request steps</summary>"+activities()+'</details>'}
+function source(){return '<div class="source"><div class="loc">'+ico('code')+' ParticipantIDs.swift</div><pre><span class="n">7  </span>for value in values {\n<span class="hit"><span class="n">8  </span>    let id = Int(value)!</span>\n<span class="n">9  </span>    ids.append(id)</pre></div>'}
+function observation(){return '<div class="reply">'+actor()+"<p>Integer conversion fails for a value such as <code>\"abc\"</code> reaches line 8.</p></div>"}
+function question(){return "<form class=\"question\"><h2 id=\"q\">How should we handle an invalid ID?</h2><p class=\"sub\">Your choice determines how line 8 will be fixed.</p><fieldset aria-labelledby=\"q\" class=\"choices\">"+options.map(([a,b],i)=>'<label class="pick"><input type="radio" name="choice" value="'+i+'" '+(state.choice===i?'checked':'')+'><span><strong>'+a+'</strong><small>'+b+'</small></span></label>').join('')+"</fieldset><textarea aria-label=\"Your free-text reply\" class=\"other\" placeholder=\"Describe the expected behavior…\" "+(state.choice===2?'':'hidden')+'>'+esc(state.draft)+"</textarea><div class=\"actions\"><span class=\"hint\">Reply to "+name()+'</span><button class="primary" type="submit" '+(valid()?'':'disabled')+">Send reply</button></div></form>"}
+function valid(){return state.choice===0||state.choice===1||state.choice===2&&!!state.draft.trim()}
+function progress(){const last=state.step==='done';let msg=state.step==='work'?(state.tick?"Reviewing the integer conversion":"Reading ParticipantIDs.swift"):last?"Proposal ready":"Preparing the proposal";let note=state.step==='work'?(state.tick?"ParticipantIDs.swift · line 8":"Opening the file for this request."):last?(state.choice===0?"Use guard let id = Int(value) else { continue } to keep valid values.":state.choice===1?"Make the function throwing and report the invalid value to the caller.":"The proposal uses the instruction you entered in the free-text reply."):"Resuming the review with your choice.";return '<div class="section runningBody resume">'+(state.answer?"<div class=\"answer\"><span class=\"meta\">Your reply to "+name()+'</span>'+esc(state.answer)+'</div>':'')+'<div class="runTitle">'+ico(last?'circle-check':'file-text')+msg+'</div><p>'+esc(note)+'</p></div>'}
+const body=()=>state.step==='ask'?question():progress();
+const bar=()=>'<div class="bar">'+actor()+activityStatus()+'</div>';
+function fil(){return '<div class="talk">'+userMessage()+'<article class="panel">'+bar()+'<div class="section rule">'+activities()+'</div><div class="rule">'+body()+'</div></article></div>'}
+function saisie(){return '<div class="talk">'+userMessage()+(state.step==='work'?'<div class="reply">'+actor()+"<p>Reviewing ID conversion.</p></div>":observation())+stepHistory()+'<section class="tray"><div class="trayTop"><span class="who">'+ico(state.step==='ask'?'messages':'activity')+(state.step==='ask'?"Question from ":"Following ")+name()+'</span>'+activityStatus()+'</div>'+body()+'</section></div>'}
+function inspecteur(){return '<div class="split"><div>'+userMessage()+(state.step==='work'?'<div class="reply">'+actor()+"<p>Review of <code>ParticipantIDs.swift</code>.</p></div>":observation())+(state.step==='work'&&!state.tick?'':source())+"</div><aside class=\"rail\" aria-label=\"Request progress\">"+bar()+'<div class="section rule">'+stepHistory(true)+'</div><div class="rule">'+body()+'</div></aside></div>'}
+function render(){stage.innerHTML=[fil,saisie,inspecteur][current]();}
+function schedule(){clearTimeout(timer);if(state.step==='work') timer=setTimeout(()=>{if(!state.tick){state.tick=1;render();schedule()}else{state.step='ask';phase.value='ask';render();announce("A question from "+name()+" is waiting for your reply.")}},3500);if(state.step==='resume')timer=setTimeout(()=>{state.step='done';phase.value='done';render();announce("Proposal ready.")},2600)}
+function announce(s){document.querySelector('#ann').textContent=s}
+const variants=[fil,saisie,inspecteur].map(draw=>()=>{reset();schedule();return draw()});
+agent.onchange=phase.onchange=()=>{reset();render();schedule()};
+document.querySelector('#stage').addEventListener('change',e=>{if(e.target.name!=='choice')return;state.choice=Number(e.target.value);const field=document.querySelector('.other');field.hidden=state.choice!==2;document.querySelector('.primary').disabled=!valid();if(!field.hidden)field.focus()});
+document.querySelector('#stage').addEventListener('input',e=>{if(!e.target.matches('.other'))return;state.draft=e.target.value;document.querySelector('.primary').disabled=!valid()});
+document.querySelector('#stage').addEventListener('submit',e=>{e.preventDefault();if(!valid())return;state.answer=state.choice===2?state.draft.trim():options[state.choice][0];state.step='resume';phase.value='resume';render();schedule();announce("Reply sent to "+name()+". Review in progress.")});
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script></body></html>

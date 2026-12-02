@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue · Inline mentions</title><style>
+*{box-sizing:border-box}html{font:14px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}body{margin:0;color-scheme:dark;--desk:#171715;--win:#1b1b1a;--panel:#282825;--sub:#b3b0a7;--line:#45443e;--soft:#363530;--text:#f0efe9;--gold:#f5cf76;--ink:#24231f;--tint:#d49b80;background:var(--desk);color:var(--text);-webkit-font-smoothing:antialiased}body.light{color-scheme:light;--desk:#e9e7e0;--win:#faf9f6;--panel:#fffefa;--sub:#605d54;--line:#d5d1c8;--soft:#eeece5;--text:#24231f;--gold:#795607;--ink:#faf9f6;--tint:#944d37}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:transparent;border:0;border-radius:6px}button:hover{background:var(--soft)}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}svg.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}.symbols{width:0;height:0;position:absolute}.lab{max-width:1130px;margin:auto;padding:17px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub)}.lab strong{color:var(--gold);font-size:19px;letter-spacing:-.7px}.lab nav{margin-left:auto;display:flex;align-items:center;gap:12px}.lab a{color:inherit;text-decoration:none}.lab [aria-current]{background:var(--soft);border-radius:5px;padding:5px 8px;color:var(--text)}.lab button{border:1px solid var(--line);color:inherit;padding:5px 8px}
+#stage{width:min(920px,calc(100% - 36px));margin:clamp(22px,6vh,60px) auto 85px}.window{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--win);box-shadow:0 12px 40px #0002}.titlebar{height:44px;border-bottom:1px solid var(--soft);display:flex;align-items:center;gap:20px;padding:0 18px;font-size:13px;font-weight:550}.traffic{display:inline-flex;gap:6px}.traffic i{width:10px;height:10px;border-radius:50%;background:#df7069}.traffic i:nth-child(2){background:#dcb961}.traffic i:last-child{background:#80ab7b}.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+#stage{width:min(870px,calc(100% - 28px));margin-top:clamp(20px,5vh,48px)}
+.conversation{padding:30px clamp(18px,5.6vw,74px) 36px;display:grid;row-gap:25px;font-size:16px;line-height:1.55}.request{justify-self:end;width:fit-content;max-width:86%;background:var(--panel);border-radius:14px 14px 5px 14px;padding:13px 17px}.requestHead,.answer header{display:flex;align-items:center;gap:8px;font-size:13px}.requestHead strong,.answer strong{font-weight:650}.requestHead time,.answer time{color:var(--sub);font-size:11px;font-variant-numeric:tabular-nums}.request p,.answer p{margin:5px 0 0}.answer{max-width:620px}.answer p{color:var(--text);margin-top:6px}.answer code{padding:1px 4px;background:var(--panel);border-radius:4px;white-space:pre}
+.mention,.authorIcon{--agent:#d39c80}.codex{--agent:#88b9af}.gemini{--agent:#adbee6}.cursor{--agent:#d3d0c3}.light .claude{--agent:#924a2d}.light .codex{--agent:#316556}.light .gemini{--agent:#4c5a91}.light .cursor{--agent:#484841}.authorIcon{color:var(--agent);display:inline-flex;align-items:center;justify-content:center}.authorIcon svg{width:18px;height:18px}.mention{display:inline-flex;align-items:baseline;color:var(--agent);font-weight:600;white-space:nowrap;line-height:1.3}.mini{display:none}.at{font-weight:550}.pastille .mention{border-radius:999px;background:color-mix(in srgb,var(--agent) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--agent) 28%,transparent);padding:.04em .48em .09em;font-size:.90em}.signature .mention{padding:0 .09em;border-bottom:1.5px solid var(--agent);line-height:1.14}.signature .at{font-family:Georgia,serif;font-weight:700;font-size:1.15em;margin-right:.035em}.cartouche .mention{border-radius:5px;border:1px solid color-mix(in srgb,var(--agent) 42%,transparent);padding:0 .36em 0 0;font-size:.86em;align-items:center;vertical-align:.04em;background:var(--win)}.cartouche .mini{display:inline-grid;place-items:center;align-self:stretch;width:1.55em;background:color-mix(in srgb,var(--agent) 17%,transparent);border-right:1px solid color-mix(in srgb,var(--agent) 28%,transparent);margin-right:.35em}.cartouche .at{display:none}.cartouche .mini svg{width:13px;height:13px}.exampleBar{display:flex;justify-content:space-between;align-items:center;color:var(--sub);font-size:12px;padding:12px 3px}.exampleBar select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px}.sample ::selection{background:color-mix(in srgb,var(--gold) 28%,transparent)}@media(max-width:550px){.request{max-width:96%}.conversation{font-size:15px;row-gap:17px}.exampleBar{flex-wrap:wrap;gap:8px}.lab nav{margin-left:auto}}
+</style></head><body><svg class="symbols" aria-hidden="true"><symbol id="i-messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="i-terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-layers-intersect" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 4m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+  <path d="M4 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-code" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 8l-4 4l4 4" />
+  <path d="M17 8l4 4l-4 4" />
+  <path d="M14 4l-4 16" />
+</symbol><symbol id="i-x" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M18 6l-12 12" />
+  <path d="M6 6l12 12" />
+</symbol><symbol id="i-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l5 5l10 -10" />
+</symbol><symbol id="i-plus" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 5l0 14" />
+  <path d="M5 12l14 0" />
+</symbol><symbol id="i-chevron-down" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 9l6 6l6 -6" />
+</symbol><symbol id="i-pencil" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+  <path d="M13.5 6.5l4 4" />
+</symbol><symbol id="i-settings" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+  <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+</symbol><symbol id="i-send" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 14l11 -11" />
+  <path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />
+</symbol><symbol id="i-search" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+  <path d="M21 21l-6 -6" />
+</symbol><symbol id="i-arrow-left" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l14 0" />
+  <path d="M5 12l6 6" />
+  <path d="M5 12l6 -6" />
+</symbol></svg><header class="lab"><strong>Cue</strong> / Mockups<nav><a href="Agent-mentions.html">@ search</a><a href="Inline-mentions.html" aria-current="page">In the thread</a><button id="theme">Light</button></nav></header><main id="stage"></main><nav class="proto-picker" aria-label="Mention styles"><span class="proto-picker-highlight" aria-hidden="true"></span><button class="proto-picker-item" data-active aria-current="true">Badge</button><button class="proto-picker-item">Signature</button><button class="proto-picker-item">Segmented label</button></nav><script>const agents=[
+ {id:'claude',name:'Claude Code',alias:'claude',icon:'messages',models:['Sonnet','Opus','Haiku']},
+ {id:'codex',name:'Codex',alias:'codex',icon:'terminal-2',models:['GPT-5.3-Codex','GPT-5.2']},
+ {id:'gemini',name:'Gemini CLI',alias:'gemini',icon:'layers-intersect',models:['Auto','Pro','Flash']},
+ {id:'cursor',name:'Cursor Agent',alias:'cursor',icon:'code',models:['Auto','Composer']}
+];
+const agent=id=>agents.find(a=>a.id===id);
+const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"></use></svg>';
+
+
+const examples=[
+ {title:"Review the Swift parser",ids:['claude','codex'],ask:[" check how invalid IDs are handled. "," add tests for this case."],
+  answers:["An empty string correctly returns <code>nil</code>. One case remains: a string containing only spaces.",
+           "I added the cases <code>\"\"</code>, <code>\"   \"</code> and <code>\"42\"</code>. The first two test rejection; the last keeps a valid ID."]},
+ {title:"Window shortcuts",ids:['gemini','cursor'],ask:[" Check keyboard navigation. "," check where the cursor returns when the picker closes."],
+  answers:["Use Down Arrow to browse results. Return selects the highlighted model and Escape closes search.",
+           "The cursor returns after the mention. Any text that followed stays in place, even when you insert a mention in the middle of a sentence."]}
+];
+let example=0;
+function mention(id){
+ const a=agent(id),name=a.alias[0].toUpperCase()+a.alias.slice(1);
+ return '<span class="mention '+id+'" title="'+a.name+'"><span class="mini" aria-hidden="true">'+icon(a.icon)+'</span><span><span class="at">@</span>'+name+'</span></span>'
+}
+function reply(id,body,time){
+ const a=agent(id);
+ return '<article class="answer"><header><span class="authorIcon '+id+'">'+icon(a.icon)+'</span><strong>'+a.name+'</strong><time>'+time+'</time></header><p>'+body+'</p></article>'
+}
+function render(style){
+ const e=examples[example];
+ return '<section class="window sample '+style+'"><header class="titlebar"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>'+e.title+"</header><div class=\"conversation\"><div class=\"request\"><div class=\"requestHead\"><strong>You</strong><time>14:32</time></div><p>"+mention(e.ids[0])+e.ask[0]+mention(e.ids[1])+e.ask[1]+'</p></div>'+reply(e.ids[0],e.answers[0],'14:33')+reply(e.ids[1],e.answers[1],'14:34')+"</div></section><div class=\"exampleBar\"><span>Sample discussion</span><select id=\"example\" aria-label=\"Sample discussion\">"+examples.map((x,i)=>'<option value="'+i+'" '+(i===example?'selected':'')+'>'+x.title+'</option>').join('')+'</select></div>'
+}
+const variants=['pastille','signature','cartouche'].map(style=>()=>render(style));
+document.addEventListener('change',e=>{if(e.target.id==='example'){example=Number(e.target.value);document.querySelector('#stage').innerHTML=variants[current]();document.getElementById('example').focus()}});
+document.querySelector('#theme').onclick=e=>{e.target.textContent=document.body.classList.toggle('light')?"Dark":"Light"};
+
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script></body></html>

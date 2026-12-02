@@ -1,0 +1,9 @@
+# Exclude local audits and working screenshots from distribution archives.
+Documentation/Audit-visuel-2026-12-02 export-ignore
+Documentation/Tests-communication-2026-12-02 export-ignore
+Documentation/Audit-notifications.md export-ignore
+Documentation/Mockups/**/*.png export-ignore
+Documentation/Mockups/**/*.jpg export-ignore
+Documentation/Mockups/**/*.gif export-ignore
+Cue/Vendor/FBSimulatorVideo/sim-video export-ignore
+Cue/Vendor/FBSimulatorVideo/CueSurface.xpc export-ignore

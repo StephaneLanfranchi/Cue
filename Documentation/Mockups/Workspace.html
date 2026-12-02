@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cue · Workspace</title><style>
+
+:root{color-scheme:dark;--bg:#181818;--panel:#232321;--list:#1e1e1c;--selected:#36342e;--line:#45443e;--hair:#393933;--ink:#f0efe9;--body:#d1cec6;--muted:#b3b0a7;--gold:#f5cf76;--ok:#9cb7a5;--button:#302f2a;--button-edge:#555248;--claude:#d39c80;--codex:#86aba8;--accent-bg:#2e2b23;--risk:#efa19c;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}html[data-light]{color-scheme:light;--bg:#f7f7f7;--panel:#faf9f6;--list:#f2f1ed;--selected:#e5e1d6;--line:#d5d1c8;--hair:#e1ded6;--ink:#24231f;--body:#45433d;--muted:#605d54;--gold:#795607;--ok:#38694a;--button:#f0eee8;--button-edge:#ada89a;--claude:#995b41;--codex:#457976;--accent-bg:#f0e9d8;--risk:#a83938}
+
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+
+*{box-sizing:border-box}body{margin:0;background:var(--list);color:var(--ink)}button,input,textarea,select{font:inherit;color:inherit}button{background:none;border:0;text-align:left;cursor:pointer}button:disabled{opacity:.42;cursor:default}button:hover:not(:disabled),summary:hover{background:var(--selected)}:focus-visible{outline:2px solid #639ced;outline-offset:2px}svg.i{vertical-align:middle;flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#sheet{max-width:1220px;margin:auto;padding:clamp(16px,4vw,48px) clamp(12px,4vw,50px) 90px}.identity,.bench,.bar,.h,.toolrow,.line,.group,.meta,.controls,.badge,.dialoghead{display:flex;align-items:center;gap:9px}.bench{justify-content:space-between;margin-bottom:26px}.identity{font-size:13px;font-weight:650}.identity img{width:26px;height:26px;border-radius:7px}.muted,.note{color:var(--muted)}.bench select,.controls select{border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:4px 6px}.sceneTitle{margin:0 0 16px;font-size:clamp(22px,3vw,32px);letter-spacing:-.04em}.window{height:clamp(470px,65vh,680px);min-height:0;display:flex;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:var(--bg);box-shadow:0 8px 26px #0001}.rail{width:255px;flex-shrink:0;background:color-mix(in srgb,var(--panel),var(--bg) 15%);border-right:1px solid var(--line);display:flex;flex-direction:column}.bar{height:45px;padding:0 15px;border-bottom:1px solid var(--hair);flex:none}.traffic{display:inline-flex;gap:6px;margin-right:8px}.traffic i{width:10px;height:10px;border-radius:50%;background:#c96d65}.traffic i:nth-child(2){background:#d6b262}.traffic i:nth-child(3){background:#76a882}.spacer{flex:1}.iconbtn{display:inline-grid;place-items:center;padding:5px;border-radius:5px}.inside{padding:10px;overflow:auto;flex:1}.search{display:flex;align-items:center;gap:7px;padding:5px 8px;background:var(--bg);border:1px solid var(--hair);border-radius:7px}.search input{width:100%;border:0;background:none;outline-offset:0}.toolrow,.line{width:100%;min-height:31px;border-radius:6px;padding:4px 7px}.group{margin:16px 6px 5px;color:var(--muted);font-size:12px;font-weight:600}.row{display:flex;align-items:center;position:relative;padding-left:13px;border-radius:6px;min-width:0}.row.active{background:var(--selected)}.row.active:before{content:'';position:absolute;left:2px;top:7px;bottom:7px;width:2px;background:var(--gold);border-radius:2px}.row .line{min-width:0;display:block;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row [data-more]{opacity:0}.row:hover [data-more],.row:focus-within [data-more],.row.active [data-more]{opacity:1}.dot{width:6px;height:6px;border-radius:50%;background:#609ce9}.railfoot{padding:6px 10px;border-top:1px solid var(--line)}.menu{padding:4px;border:1px solid var(--line);border-radius:7px;background:var(--panel);margin:4px 0}.menu button{width:100%;padding:5px 7px;display:block}.center{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}.bartitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.thread{width:100%;max-width:660px;margin:0 auto;padding:clamp(20px,4vw,44px);overflow:auto;flex:1}.meta{font-size:12px;color:var(--muted);margin:12px 0 6px}.speaker{font-weight:650;color:var(--ink)}.thread p{margin:6px 0 14px;line-height:1.65}.user{margin-left:auto;background:var(--panel);width:fit-content;padding:9px 14px;border:1px solid var(--hair);border-radius:12px}.innercode{background:var(--list);border-left:2px solid var(--button-edge);padding:10px;font:12px/1.65 ui-monospace,Menlo,monospace;overflow:auto}.compose{position:relative;margin:0 auto 15px;width:calc(100% - 32px);max-width:680px;background:var(--panel);border:1px solid var(--line);border-radius:17px;padding:12px}.compose textarea{width:100%;min-height:42px;resize:vertical;border:0;background:none;display:block}.controls{gap:6px;flex-wrap:wrap;font-size:12px}.controls select{max-width:155px}.send{border-radius:50%;padding:6px;background:var(--gold);color:var(--bg)}.popover{position:absolute;bottom:calc(100% + 6px);left:0;min-width:min(300px,100%);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px #0003;padding:6px;z-index:3}.note{font-size:12px}.tools{width:43%;min-width:235px;display:flex;flex-direction:column;border-left:1px solid var(--line)}.tools main{display:grid;place-items:center;flex:1;min-height:0;padding:16px;overflow:auto}.toolList{width:min(280px,100%)}.toolList .line{padding:9px}.hint{margin-left:auto;color:var(--muted);font-size:12px}.tab{background:var(--selected);padding:2px 6px;border-radius:5px;display:inline-flex;align-items:center;gap:5px}.session{position:absolute;right:9px;top:42px;width:min(310px,calc(100% - 18px));max-height:calc(100% - 50px);overflow:auto;padding:0 15px;background:var(--panel);z-index:4;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 28px #0003}.dialoghead{padding:12px 0}.section{border-top:1px solid var(--hair);padding:7px 0}.section h3{margin:3px 5px;font-size:12px;color:var(--muted)}.read{padding:5px 7px;display:flex;gap:8px;align-items:center}.good{color:var(--ok)}.contextRing{width:16px;height:16px;border-radius:50%;background:conic-gradient(var(--gold) 0 34%,var(--line) 34%);mask:radial-gradient(circle,transparent 47%,black 51%)}.compactRail{width:48px;display:grid;grid-auto-rows:40px;align-content:start;justify-items:center;padding:10px 0}.caption{font-size:12px;color:var(--muted);margin:10px 3px}.cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}details summary{cursor:pointer}.toolBody{width:100%;align-self:start}.toolBody h3{font-size:18px}.proto-picker{max-width:calc(100% - 8px)}@media(max-width:680px){#sheet{padding:14px 8px 80px}.bench{margin-bottom:14px}.window{height:72vh}.stage0 .center{display:none}.stage0 .rail,.stage1 .tools{width:100%}.stage1 .center,.compactRail{display:none}.thread{padding:18px}.bench .note{display:none}.proto-picker-item{padding-inline:7px;font-size:11px}.tools{min-width:0}.compose{margin-bottom:8px}.controls{gap:3px}}
+</style></head><body><svg style="display:none"><symbol id="ti-checklist" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9.615 20h-2.615a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8" />
+  <path d="M14 19l2 2l4 -4" />
+  <path d="M9 8h4" />
+  <path d="M9 12h2" />
+</symbol><symbol id="ti-device-laptop" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 19l18 0" />
+  <path d="M5 6m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z" />
+</symbol><symbol id="ti-dots" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+  <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+  <path d="M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+</symbol><symbol id="ti-folder-open" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2" />
+</symbol><symbol id="ti-archive" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v0a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+  <path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10" />
+  <path d="M10 12l4 0" />
+</symbol><symbol id="ti-puzzle" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 7h3a1 1 0 0 0 1 -1v-1a2 2 0 0 1 4 0v1a1 1 0 0 0 1 1h3a1 1 0 0 1 1 1v3a1 1 0 0 0 1 1h1a2 2 0 0 1 0 4h-1a1 1 0 0 0 -1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-1a2 2 0 0 0 -4 0v1a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h1a2 2 0 0 0 0 -4h-1a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1" />
+</symbol><symbol id="ti-x" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M18 6l-12 12" />
+  <path d="M6 6l12 12" />
+</symbol><symbol id="ti-folder-plus" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 19h-7a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v3.5" />
+  <path d="M16 19h6" />
+  <path d="M19 16v6" />
+</symbol><symbol id="ti-messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="ti-terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="ti-settings" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+  <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+</symbol><symbol id="ti-file-text" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+  <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+  <path d="M9 9l1 0" />
+  <path d="M9 13l6 0" />
+  <path d="M9 17l6 0" />
+</symbol><symbol id="ti-plus" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 5l0 14" />
+  <path d="M5 12l14 0" />
+</symbol><symbol id="ti-circle-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M9 12l2 2l4 -4" />
+</symbol><symbol id="ti-layout-sidebar-right" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" />
+  <path d="M15 4l0 16" />
+</symbol><symbol id="ti-layout-sidebar" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" />
+  <path d="M9 4l0 16" />
+</symbol><symbol id="ti-world" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+  <path d="M3.6 9h16.8" />
+  <path d="M3.6 15h16.8" />
+  <path d="M11.5 3a17 17 0 0 0 0 18" />
+  <path d="M12.5 3a17 17 0 0 1 0 18" />
+</symbol><symbol id="ti-file" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+  <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+</symbol><symbol id="ti-git-branch" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 18m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+  <path d="M7 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+  <path d="M17 6m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+  <path d="M7 8l0 8" />
+  <path d="M9 18h6a2 2 0 0 0 2 -2v-5" />
+  <path d="M14 14l3 -3l3 3" />
+</symbol><symbol id="ti-list-details" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M13 5h8" />
+  <path d="M13 9h5" />
+  <path d="M13 15h8" />
+  <path d="M13 19h5" />
+  <path d="M3 4m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+  <path d="M3 14m0 1a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+</symbol><symbol id="ti-box-multiple" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 3m0 2a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2z" />
+  <path d="M17 17v2a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h2" />
+</symbol><symbol id="ti-folder" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2" />
+</symbol><symbol id="ti-file-diff" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+  <path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z" />
+  <path d="M12 10l0 4" />
+  <path d="M10 12l4 0" />
+  <path d="M10 17l4 0" />
+</symbol><symbol id="ti-send" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 14l11 -11" />
+  <path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />
+</symbol><symbol id="ti-chart-bar" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+  <path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+  <path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z" />
+  <path d="M4 20h14" />
+</symbol><symbol id="ti-search" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+  <path d="M21 21l-6 -6" />
+</symbol><symbol id="ti-device-mobile" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-14z" />
+  <path d="M11 4h2" />
+  <path d="M12 17v.01" />
+</symbol><symbol id="ti-layers-intersect" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 4m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+  <path d="M4 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="ti-pinned" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 4v6l-2 4v2h10v-2l-2 -4v-6" />
+  <path d="M12 16l0 5" />
+  <path d="M8 4l8 0" />
+</symbol><symbol id="ti-edit" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 7h-1a2 2 0 0 0 -2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2 -2v-1" />
+  <path d="M20.385 6.585a2.1 2.1 0 0 0 -2.97 -2.97l-8.415 8.385v3h3l8.385 -8.415z" />
+  <path d="M16 5l3 3" />
+</symbol><symbol id="ti-device-ipad" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M18 3a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z" />
+  <path d="M9 18h6" />
+</symbol></svg><div id="sheet"><header class="bench"><div class="identity"><img src="../../Cue/Resources/AppIconSource.png" alt="">Cue <span class="note">/ Workspace mockups</span></div><label class="note">Appearance <select id="theme"><option value="auto">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label></header><div id="stage"></div><p class="caption">Sample data · Interactions stay within this mockup.</p></div>
+<nav class="proto-picker" aria-label="Choose a mockup"><span class="proto-picker-highlight" aria-hidden="true"></span><button class="proto-picker-item" data-active aria-current="true">Sidebar</button><button class="proto-picker-item">Tools</button><button class="proto-picker-item">Session</button><button class="proto-picker-item">Composer</button></nav>
+<script>
+const titles=["Left sidebar","Tools panel","Discussion session","Composer"];
+const toolsList=[['device-mobile',"iOS simulators"],['file-diff',"Changes"],['world',"Browser"],['folder',"Files"],['box-multiple',"Shared files"],['layers-intersect',"Background tasks"]];
+const threads=[{id:1,title:"Review MeetingSlot",project:'Cue',pin:true},{id:2,title:"Time slot display",project:'Cue',unread:true},{id:3,title:"Scrolling on iPad",project:'Tellings'},{id:4,title:"Compare two approaches",project:''}];
+let composerVisited=false;
+let selected=1,opened=new Set(['Cue']),query='',menu=null,tool=null,session=true,draft='',agent='Codex',model={'Codex':'GPT-5.5','Claude Code':'Opus'},popup='',sent=[],doc='',renameID=null;
+const icon=n=>'<svg class="i" aria-hidden="true"><use href="#ti-'+n+'"/></svg>';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(a,n,t)=>'<button class="iconbtn" data-act="'+a+'" aria-label="'+t+'" title="'+t+'">'+icon(n)+'</button>';
+const row=(a,n,t,extra='')=>'<button class="line" data-act="'+a+'">'+icon(n)+'<span class="cut">'+esc(t)+'</span>'+extra+'</button>';
+const read=(n,t)=>'<div class="read">'+icon(n)+'<span class="cut">'+esc(t)+'</span></div>';
+const title=()=>threads.find(t=>t.id===selected)?.title||"New discussion";
+function threadRow(t){
+ const actions=menu===t.id?'<div class="menu">'+[['pin',t.pin?"Unpin":"Pin"],['rename',"Rename"],['unread',"Mark as unread"],['archive',"Archive"]].map(([a,l])=>'<button data-act="'+a+':'+t.id+'">'+l+'</button>').join('')+'</div>':'';
+ if(renameID===t.id)return '<form data-rename="'+t.id+"\"><input aria-label=\"New title\" required maxlength=\"100\" value=\""+esc(t.title)+'"><button>OK</button></form>';
+ return '<div class="row '+(selected===t.id?'active':'')+'">'+(t.unread?"<span class=\"dot\" aria-label=\"Unread\"></span>":'')+'<button class="line" data-act="thread:'+t.id+'">'+esc(t.title)+'</button>'+(t.pin?icon('pinned'):'')+'<button class="iconbtn" data-more data-act="more:'+t.id+"\" aria-label=\"Options for "+esc(t.title)+'">'+icon('dots')+'</button></div>'+actions;
+}
+function sidebar(){
+ const filtered=threads.filter(t=>!t.archived&&t.title.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+ return '<aside class="rail"><div class="bar"><span class="traffic"><i></i><i></i><i></i></span>'+icon('layout-sidebar')+'</div><div class="inside"><label class="search">'+icon('search')+'<input id="search" value="'+esc(query)+"\" aria-label=\"Search discussions\" placeholder=\"Search\"></label>"+row('project','folder-plus',"Add a project…")+row('new','edit',"New discussion")+"<div class=\"group\">Projects</div>"+[...new Set(threads.filter(t=>t.project).map(t=>t.project))].map(p=>row('group:'+p,opened.has(p)?'folder-open':'folder',p)+(opened.has(p)||query?filtered.filter(t=>t.project===p).map(threadRow).join(''):'')).join('')+"<div class=\"group\">Recent</div>"+filtered.filter(t=>!t.project).map(threadRow).join('')+'</div><div class="railfoot">'+["Activity","Usage","Settings"].map((l,i)=>'<a class="toolrow" style="color:inherit;text-decoration:none" href="Visual-design.html?v='+(i+1)+'">'+icon(['checklist','chart-bar','settings'][i])+l+'</a>').join('')+'</div></aside>';
+}
+function toolsPane(){return '<aside class="tools"><div class="bar">'+(tool===null?'':'<span class="tab">'+icon(toolsList[tool][0])+toolsList[tool][1]+btn('toolclose','x',"Close tool")+'</span>')+btn('toolclose','plus',"Choose a tool")+'<span class="spacer"></span>'+btn('toConversation','layout-sidebar-right',"Back to discussion")+'</div><main>'+(tool===null?'<div class="toolList">'+toolsList.map(([n,t],i)=>row('tool:'+i,n,t,i===1?'<span class="hint">+12 −3</span>':'')).join('')+'</div>':toolContent())+'</main></aside>'}
+function toolContent(){
+ const values=[
+ ['11-inch iPad Air',"Device preview","The simulator is stopped."],
+ ['MeetingSlot.swift','MeetingSlotTests.swift'],
+ ["No local servers in this discussion."],
+ ['MeetingSlot.swift','MeetingSlotTests.swift','README.md'],
+ ["Review.md"],
+ ["Time slot validation · Complete","Swift tests · Complete"]];
+ return '<div class="toolBody"><h3>'+toolsList[tool][1]+'</h3>'+values[tool].map((x,i)=>[1,3,4].includes(tool)?row('doc:'+i,'file-text',x):read(['device-ipad','file-diff','world','file','file-text','circle-check'][tool],x)).join('')+(doc?'<pre class="innercode">'+esc(doc)+'</pre>':'')+'</div>'
+}
+function sessionPane(){return '<aside class="session" aria-label="Session"><div class="dialoghead"><strong>Session</strong><span class="spacer"></span>'+btn('session','x',"Close session")+"</div><div class=\"section\"><h3>Environment</h3>"+read('device-laptop',"This Mac")+row('jump:3','folder-open','Cue','<span class="hint">~/Documents/…</span>')+read('git-branch','main')+"</div><div class=\"section\"><h3>Referenced files</h3>"+row('jump:3','file-text','MeetingSlot.swift')+"</div><div class=\"section\"><h3>Changes</h3>"+row('jump:1','file-diff',"2 files",'<span class="hint">+12 −3</span>')+"</div><div class=\"section\"><h3>Tasks in this discussion</h3><details><summary class=\"read\">"+icon('circle-check')+"Swift tests complete</summary><p class=\"note\">Codex · 4 tests passed for adjacent time slots.</p></details></div></aside>"}
+const modelOptions={'Codex':['GPT-5.5',"Default"],'Claude Code':['Opus','Sonnet',"Default"]};
+function suggestions(){
+ const opts=popup==='agents'?['@Claude','@Codex','@ensemble']:popup==='skills'?['/code-quality','/code-review']:[];
+ if(opts.length){const match=draft.match(/(?:^|\s)([@/][^\s]*)$/);if(match){const prefix=match[1].toLowerCase();for(let i=opts.length-1;i>=0;i--)if(!opts[i].toLowerCase().startsWith(prefix))opts.splice(i,1)}}
+ if(opts.length)return '<div class="popover" role="group" aria-label="Suggestions">'+opts.map(x=>row('insert:'+x,x.startsWith('/')?'puzzle':'messages',x)).join('')+'</div>';
+ if(popup==='usage')return "<div class=\"popover\"><strong>Discussion context</strong><p>34% used · "+esc(agent)+"</p><div class=\"section\"><b>Subscription quota</b><p class=\"note\">5-hour window · 18% used</p></div></div>";return '';
+}
+function composer(){const pick=(who)=>'<select data-model="'+who+"\" aria-label=\"Model for "+who+'">'+modelOptions[who].map(s=>'<option '+(model[who]===s?'selected':'')+'>'+s+'</option>').join('')+'</select>';
+ return '<div class="compose">'+suggestions()+"<textarea id=\"draft\" aria-label=\"Message\" placeholder=\"Write a message…\">"+esc(draft)+"</textarea><div class=\"controls\"><select id=\"agent\" aria-label=\"Recipient\">"+['Codex','Claude Code',"Together"].map(a=>'<option '+(agent===a?'selected':'')+'>'+a+'</option>').join('')+'</select>'+(agent==="Together"?pick('Claude Code')+pick('Codex'):pick(agent))+btn('skills','puzzle',"Choose a skill")+"<span class=\"spacer\"></span><button class=\"iconbtn\" data-act=\"usage\" aria-label=\"Context usage\"><span class=\"contextRing\"></span></button><button class=\"send iconbtn\" data-act=\"send\" aria-label=\"Send\" "+(!draft.trim()?'disabled':'')+'>'+icon('send')+'</button></div></div>'}
+function redraw(){stage.innerHTML=screen(current)}
+function screen(i){
+ const fullThread=selected===1?"<p class=\"user\">Could you check the adjacent time slots in <b>MeetingSlot.swift</b> ?</p><div class=\"meta\">"+icon('terminal-2')+"<span class=\"speaker\">Codex</span> · Review complete</div><p>Consecutive appointments can share an endpoint. The strict comparison leaves the second time slot available.</p><pre class=\"innercode\">start &lt; other.end &amp;&amp; other.start &lt; end</pre>":'<p class="note">'+esc(title())+'</p>';
+ return '<h1 class="sceneTitle">'+titles[i]+'</h1><div class="window stage'+i+'">'+(i===0?sidebar():'<aside class="rail compactRail">'+btn('left','layout-sidebar',"Show sidebar")+'</aside>')+'<section class="center"><header class="bar"><strong class="bartitle">'+esc(title())+'</strong><span class="spacer"></span>'+btn('session','list-details',"Show session")+(i===1?'':btn('tools','layout-sidebar-right',"Open tools"))+'</header><article class="thread">'+fullThread+sent.filter(x=>x.id===selected).map(x=>"<div class=\"meta\">You → "+esc(x.to)+'</div><p class="user">'+esc(x.body)+'</p>').join('')+'</article>'+composer()+(i===2&&session?sessionPane():'')+'</section>'+(i===1?toolsPane():'')+'</div>';
+}
+const variants=titles.map((_,i)=>()=>screen(i));
+stageEvents();
+function stageEvents(){
+ document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-act]');if(!button)return;const [action,arg]=button.dataset.act.split(':');let t=threads.find(x=>x.id===Number(arg));
+ switch(action){
+ case 'left':setActive(0);return;
+ case 'tools':setActive(1);return;
+ case 'session':session=current===2?!session:true;setActive(2);return;
+ case 'toConversation':setActive(3);return;
+ case 'toolclose':tool=null;doc='';break;
+ case 'jump':case 'tool':tool=Number(arg);doc='';setActive(1);return;
+ case 'doc':doc=tool===1?'− start <= other.end\n+ start < other.end':tool===4?"4 tests passed. Adjacent time slots do not overlap.":Number(arg)===2?'# Cue':'struct MeetingSlot { … }';break;
+ case 'group':opened.has(arg)?opened.delete(arg):opened.add(arg);break;
+ case 'thread':selected=t.id;t.unread=false;menu=null;break;
+ case 'more':menu=menu===t.id?null:t.id;break;
+ case 'pin':t.pin=!t.pin;menu=null;break;
+ case 'unread':t.unread=true;menu=null;break;
+ case 'rename':renameID=t.id;menu=null;break;
+ case 'archive':t.archived=true;menu=null;if(selected===t.id)selected=threads.find(x=>!x.archived)?.id;break;
+ case 'project':{const name=prompt("Demo project name")?.trim();if(name){threads.push({id:Math.max(...threads.map(t=>t.id))+1,title:"New discussion",project:name});opened.add(name)}break}
+ case 'new':{let t=threads.find(x=>!x.archived&&x.title==="New discussion"&&!x.project);if(!t){t={id:Math.max(...threads.map(x=>x.id))+1,title:"New discussion",project:''};threads.push(t)}selected=t.id;break}
+ case 'usage':case 'skills':popup=popup===action?'':action;break;
+ case 'insert':if(arg.startsWith('@')){agent=arg==='@ensemble'?"Together":arg==='@Claude'?'Claude Code':'Codex';draft=draft.replace(/@[^\s]*$/,'')}else{draft=draft.replace(/\/[^\s]*$/,'').trimEnd();draft+=(draft?' ':'')+arg+' ';}popup='';break;
+ case 'send':if(draft.trim()){sent.push({id:selected,to:agent,body:draft.trim()});draft='';popup=''}break;
+ }
+ redraw();if(action==='insert')document.querySelector('#draft').focus();if(action==='rename')document.querySelector('[data-rename] input')?.select();
+ });
+ document.addEventListener('submit',e=>{if(!e.target.dataset.rename)return;e.preventDefault();const title=e.target.querySelector('input').value.trim();if(title){threads.find(x=>x.id===renameID).title=title;renameID=null;redraw()}});
+ document.addEventListener('change',e=>{if(e.target.id==='agent'){agent=e.target.value;popup='';redraw()}if(e.target.dataset.model){model[e.target.dataset.model]=e.target.value}});
+ document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;redraw();const f=document.querySelector('#search');f.focus();f.setSelectionRange(query.length,query.length)}if(e.target.id==='draft'){draft=e.target.value;let next=/(^|\s)@\S*$/.test(draft)?'agents':/(^|\s)\/\S*$/.test(draft)?'skills':'';if(next!==popup || next==='agents' || next==='skills'){let cursor=e.target.selectionStart;popup=next;redraw();const f=document.querySelector('#draft');f.focus();f.setSelectionRange(cursor,cursor)}document.querySelector('[data-act=send]').disabled=!draft.trim()}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&(popup||menu||renameID)){popup='';menu=null;renameID=null;redraw()}if(e.target.id==='draft'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();document.querySelector('[data-act=send]').click()}});
+}
+const theme=document.querySelector('#theme'),pref=matchMedia('(prefers-color-scheme: light)');
+function applyTheme(){document.documentElement.toggleAttribute('data-light',theme.value==='light'||theme.value==='auto'&&pref.matches)}
+theme.onchange=applyTheme;pref.addEventListener('change',applyTheme);
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  if(i===3 && !composerVisited && !draft){draft='@';popup='agents';composerVisited=true}
+  else if(i!==3){if(draft==='@')draft='';popup=''}
+  if(i===2 && current!==2)session=true;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script></body></html>

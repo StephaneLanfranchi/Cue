@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue · Agents and models</title><style>
+*{box-sizing:border-box}html{font:15px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}body{margin:0;color-scheme:dark;--desk:#131412;--window:#1d1e1b;--card:#292a26;--row:#34352f;--border:#40413a;--hair:#33342e;--text:#eeede6;--sub:#aaa99e;--accent:#f3be59;--ink:#2c2313;--claude:#e7a58d;--codex:#a7c7af;--gemini:#b0bde5;--cursor:#d3d0c3;background:var(--desk);color:var(--text);-webkit-font-smoothing:antialiased}
+body.light{color-scheme:light;--desk:#ebeae3;--window:#fcfbf7;--card:#f5f4ed;--row:#e8e7df;--border:#cbc9be;--hair:#e2e0d6;--text:#252720;--sub:#64665a;--accent:#926021;--ink:#fff8e9;--claude:#984b39;--codex:#3d6c4a;--gemini:#485e91;--cursor:#545749}
+button,select,textarea,input{font:inherit;color:inherit}button,select{cursor:pointer}button{border:none;background:none;padding:0}button:hover{background:var(--row)}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.42;cursor:default}button:disabled:hover{background:inherit}
+.lab{width:min(980px,calc(100% - 48px));margin:26px auto 0;display:flex;align-items:center;gap:12px;color:var(--sub);font-size:13px}.lab img{width:24px;height:24px;border-radius:6px}.lab b{color:var(--text)}.lab nav{margin-left:auto;display:flex;gap:16px;align-items:center}.lab a{color:var(--sub);text-decoration:none}.lab [aria-current=page]{color:var(--text);font-weight:600}.lab select,.lab button{border:1px solid var(--border);border-radius:6px;background:var(--window);padding:5px 8px;font-size:12px}
+#stage{margin:clamp(22px,6vh,72px) auto 92px;width:min(910px,calc(100% - 48px))}.window{border:1px solid var(--border);border-radius:16px;overflow:hidden;background:var(--window);box-shadow:0 12px 40px #0002}.titlebar{padding:0 20px;display:flex;align-items:center;gap:21px;height:47px;border-bottom:1px solid var(--hair);font-size:13px}.lights{display:flex;gap:6px}.lights i{width:10px;height:10px;background:#b4a69470;border-radius:100%}.project{color:var(--sub);margin-right:8px}.thread{height:clamp(510px,67vh,635px);padding:24px clamp(18px,5vw,58px) 25px;display:flex;flex-direction:column;position:relative}.history{flex:1;overflow:auto;min-height:0;scrollbar-width:thin}.date{text-align:center;color:var(--sub);font-size:11px;margin:0 0 24px}.talk{max-width:60%;line-height:1.55;font-size:15px}.talk b{font-size:13px;display:flex;align-items:center;gap:6px}.talk p{margin:9px 0}.bubble{background:var(--card);border-radius:15px 15px 4px 15px;padding:12px 15px;width:fit-content;max-width:69%;margin:12px 0 22px auto;font-size:14px;line-height:1.5}.bubble small{display:block;color:var(--sub);font-size:11px;margin-top:5px}.bubble code{font-size:.92em}.composer{flex:none;position:relative;border:1px solid var(--border);border-radius:17px;background:var(--card);padding:11px 12px}.draft{width:100%;height:49px;resize:vertical;max-height:105px;background:none;border:0;padding:4px 4px 0;line-height:1.45;font-size:15px}.bottom,.controls,.tokens,.line,.rowitem,.panelHead,.groupRow,.groupTools{display:flex;align-items:center;gap:8px}.bottom{justify-content:space-between;margin-top:5px;align-items:flex-end}.controls,.tokens,.groupTools{flex-wrap:wrap}.send{border-radius:100%;background:var(--accent);color:var(--ink);height:31px;width:31px;display:grid;place-items:center;flex:none}.send:hover{filter:brightness(.94);background:var(--accent)}.send:disabled{background:var(--row);color:var(--sub)}.icon{width:17px;height:17px;flex:none;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}.symbols{width:0;height:0;position:absolute}.quiet,.trigger,.chip button,.compact,.action{border-radius:6px;padding:6px 8px;display:inline-flex;align-items:center;gap:5px;font-size:13px}.trigger{background:var(--row);font-weight:550}.quiet{color:var(--sub)}.trigger .icon:last-child,.quiet .icon:last-child{width:13px}.compact{padding:4px}.chip{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:7px;overflow:hidden}.agentTag{display:inline-flex;align-items:center;gap:4px;padding-left:6px;font-size:12px}.chip button{padding:4px 5px}.chip .model,.controls>.model{border:0;background:transparent;color:var(--sub);padding:4px}.controls>.model{font-size:13px}.tokens{margin:0 2px 6px}.tokens small,.sub{color:var(--sub);font-size:12px}.agentIcon{height:26px;width:26px;display:inline-grid;place-items:center;border:1px solid color-mix(in srgb,currentColor 28%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);border-radius:7px}.claude{color:var(--claude)}.codex{color:var(--codex)}.gemini{color:var(--gemini)}.cursor{color:var(--cursor)}.pop{position:absolute;z-index:2;bottom:calc(100% + 9px);left:0;width:min(390px,100%);background:var(--card);border:1px solid var(--border);border-radius:13px;box-shadow:0 8px 26px #0003;overflow:auto;max-height:clamp(320px,47vh,440px)}.panelHead{justify-content:space-between;margin:0;padding:12px 13px 10px 16px;border-bottom:1px solid var(--hair)}.panelHead h2{font-size:14px;font-weight:600;margin:0}.panelHead small{font-size:11px;color:var(--sub)}.panelBody{padding:5px 6px}.rowitem,.groupRow{border-radius:7px;min-height:43px;padding:2px 6px}.rowitem:hover,.groupRow:hover{background:var(--row)}.entry{display:flex;align-items:center;gap:9px;min-width:0;flex:1;padding:5px 2px;text-align:left;border-radius:5px;font-size:14px}.entry strong{font-weight:550}.entry small{color:var(--sub);margin-top:3px;display:block;font-size:11px}.box{border:1px solid var(--sub);width:15px;height:15px;display:grid;place-items:center;border-radius:4px}.box.on{background:var(--accent);border-color:var(--accent);color:var(--ink)}.box .icon{width:13px;height:13px;stroke-width:2.7}.model{border:1px solid var(--border);border-radius:6px;background:var(--window);font-size:12px;max-width:118px;padding:4px}.foot{border-top:1px solid var(--hair);padding:10px 13px;display:flex;align-items:center;justify-content:space-between;gap:6px}.act{background:var(--accent);color:var(--ink);padding:6px 10px;border-radius:6px;font-size:12px;font-weight:600}.act:hover{background:var(--accent);filter:brightness(.95)}.name{padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--window);width:calc(100% - 20px);margin:10px}.note{margin:8px 0 0 3px;color:var(--sub);font-size:12px;line-height:1.4;min-height:17px}.noteline{height:1px;background:var(--hair);margin:5px 6px}.groupTools{padding:8px 12px}.groupTools button{font-size:12px}.groupRow .entry span{display:block}.status{font-size:11px;color:var(--sub);padding-right:5px}.caption{font-size:12px;color:var(--sub);text-align:center;margin:15px 0 0}.lab .active{color:var(--text)}
+@media(max-width:650px){.lab{width:calc(100% - 20px);gap:5px;flex-wrap:wrap}.lab nav{gap:7px}.lab .brandword{display:none}#stage{width:calc(100% - 14px);margin-top:17px}.thread{padding:17px 12px 13px}.talk{max-width:85%}.titlebar{padding:0 10px;gap:9px}.project{display:none}.trigger,.quiet{font-size:12px}.controls{gap:3px}.model{max-width:100px}.pop{max-height:350px}.caption{margin-bottom:70px}}@media(prefers-reduced-motion:no-preference){.pop{animation:appear .12s ease-out}@keyframes appear{from{opacity:.45;transform:translateY(3px)}}} .proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style></head><body><svg class="symbols" aria-hidden="true"><symbol id="i-messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="i-terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-layers-intersect" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 4m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+  <path d="M4 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-code" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 8l-4 4l4 4" />
+  <path d="M17 8l4 4l-4 4" />
+  <path d="M14 4l-4 16" />
+</symbol><symbol id="i-x" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M18 6l-12 12" />
+  <path d="M6 6l12 12" />
+</symbol><symbol id="i-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l5 5l10 -10" />
+</symbol><symbol id="i-plus" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 5l0 14" />
+  <path d="M5 12l14 0" />
+</symbol><symbol id="i-chevron-down" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 9l6 6l6 -6" />
+</symbol><symbol id="i-pencil" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+  <path d="M13.5 6.5l4 4" />
+</symbol><symbol id="i-settings" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+  <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+</symbol><symbol id="i-send" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 14l11 -11" />
+  <path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />
+</symbol></svg>
+<header class="lab"><img src="../../Cue/Resources/AppIconSource.png" alt=""><b>Cue</b><span class="brandword">/ Mockups</span><nav aria-label="Mockups"><a aria-current="page" href="Together.html">Together</a><a href="Extension-library.html">Extensions</a><select id="scenario" aria-label="Simulated installation" title="Simulated installation"><option value="all">4 agents installed</option><option value="two">2 agents installed</option><option value="login">Cursor needs to connect</option></select><button id="theme" aria-label="Change theme">Light</button></nav></header>
+<main id="stage"></main><nav class="proto-picker" aria-label="Variants"><span class="proto-picker-highlight" aria-hidden="true"></span><button class="proto-picker-item" data-active aria-current="true">Selection</button><button class="proto-picker-item">Mentions</button><button class="proto-picker-item">Groups</button></nav><script>
+const agents=[
+ {id:'claude',name:'Claude Code',alias:'claude',icon:'messages',models:['Sonnet','Opus','Haiku']},
+ {id:'codex',name:'Codex',alias:'codex',icon:'terminal-2',models:['GPT-5.3-Codex','GPT-5.2']},
+ {id:'gemini',name:'Gemini CLI',alias:'gemini',icon:'layers-intersect',models:['Auto','Pro','Flash']},
+ {id:'cursor',name:'Cursor Agent',alias:'cursor',icon:'code',models:['Auto','Composer']}
+];
+const agent=id=>agents.find(a=>a.id===id);
+const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"></use></svg>';
+const mark=id=>'<span class="agentIcon '+id+'">'+icon(agent(id).icon)+'</span>';
+const count=n=>n+' agent'+(n>1?'s':'');
+const names=ids=>ids.map(id=>agent(id).name).join(', ');
+const initialModels=()=>Object.fromEntries(agents.map(a=>[a.id,a.models[0]]));
+const makeState=index=>({index,base:['claude'],models:initialModels(),override:null,onceModels:null,view:['select','mentions','groups'][index],draft:"Could you check this parser’s edge cases?",edits:['claude'],editModels:initialModels(),events:[],query:'',mode:'direct',prefix:null,modelID:null,notice:'',groupIndex:-1,groupName:'',groups:[{title:"Swift review",ids:['claude','codex'],models:initialModels()},{title:"Second pass",ids:['codex','gemini'],models:initialModels()}]});
+const states=[0,1,2].map(makeState);let s=states[0];
+function available(id){const mode=document.querySelector('#scenario').value;return mode==='two'&&['cursor','gemini'].includes(id)?'absent':mode==='login'&&id==='cursor'?'login':'ready'}
+function visibleAgents(ids=[]){return agents.filter(a=>available(a.id)!=='absent'||ids.includes(a.id))}
+const valid=ids=>ids.length>0&&ids.every(id=>available(id)==='ready');
+const audience=()=>s.override??s.base;
+const chosenModels=()=>s.onceModels??s.models;
+function modelOptions(id,model){return agent(id).models.map(m=>'<option '+(m===model?'selected':'')+'>'+escapeHTML(m)+'</option>').join('')}
+function modelSelect(id,model,purpose){return '<select class="model" data-model="'+id+'" data-purpose="'+purpose+"\" aria-label=\"Model for "+agent(id).name+'">'+modelOptions(id,model)+'</select>'}
+function button(action,label,cls='quiet'){return '<button class="'+cls+'" data-action="'+action+'">'+label+'</button>'}
+function head(title,subtitle=''){return '<div class="panelHead"><h2>'+title+'</h2><div class="line"><small>'+subtitle+"</small><button class=\"compact\" data-action=\"close\" aria-label=\"Close\">"+icon('x')+'</button></div></div>'}
+function rows(){return visibleAgents(s.edits).map(a=>{const on=s.edits.includes(a.id),ready=available(a.id)==='ready';return '<div class="rowitem"><button class="entry" data-toggle="'+a.id+'" role="checkbox" aria-checked="'+on+'" '+(!ready&&!on?'disabled':'')+'><span class="box '+(on?'on':'')+'">'+(on?icon('check'):'')+'</span>'+mark(a.id)+'<strong>'+a.name+'</strong></button>'+(on&&ready?modelSelect(a.id,s.editModels[a.id],'edit'):ready?'':'<span class="status">'+(available(a.id)==='absent'?"Uninstalled":"Connect")+'</span>')+'</div>'}).join('')}
+function panel(){
+ if(!s.view)return '';
+ let body='';
+ if(s.view==='select'||s.view==='groupEdit'||s.view==='once'){
+  const group=s.view==='groupEdit';body=head(group?(s.groupIndex<0?"New group":"Edit group"):"Agents and models",group?'':s.view==='once'?"This message only":"This discussion")+(group?"<input class=\"name\" id=\"groupName\" aria-label=\"Group name\" placeholder=\"Group name\" value=\""+escapeHTML(s.groupName)+'">':'')+'<div class="panelBody">'+rows()+'</div><div class="foot"><span class="sub">'+count(s.edits.length)+" selected"+(s.edits.length>1?'s':'')+'</span><button class="act" data-action="apply" '+(valid(s.edits)&&(!group||s.groupName.trim())?'':'disabled')+'>'+(group?"Save":"Apply")+'</button></div>';
+ }else if(s.view==='mentions'){
+  const matches=visibleAgents().filter(a=>a.name.toLowerCase().includes(s.query.toLowerCase())||a.alias.startsWith(s.query.toLowerCase()));
+  body=head(s.mode==='add'?"Add a recipient":"Address this message","This message only")+'<div class="panelBody">'+matches.map(a=>{const disabled=available(a.id)!=='ready'||(s.mode==='add'&&audience().includes(a.id));return '<div class="rowitem"><button class="entry" data-mention="'+a.id+'" '+(disabled?'disabled':'')+'>'+mark(a.id)+'<strong>'+a.name+'</strong></button><span class="status">'+(available(a.id)!=='ready'?"Connect":disabled?"Already added":escapeHTML(chosenModels()[a.id]))+'</span></div>'}).join('')+(('ensemble'.startsWith(s.query.toLowerCase())&&s.mode!=='add')?'<div class="noteline"></div><button class="entry" data-action="once">'+icon('layers-intersect')+"@ensemble · Choose participants</button>":'')+(matches.length||'ensemble'.startsWith(s.query.toLowerCase())?'':"<p class=\"sub\">No matching agents.</p>")+'</div>';
+ }else if(s.view==='models'){
+  body=head("Models",s.override?"This message":"This discussion")+'<div class="panelBody">'+audience().map(id=>'<div class="rowitem"><span class="entry">'+mark(id)+agent(id).name+'</span>'+modelSelect(id,chosenModels()[id],'active')+'</div>').join('')+'</div>';
+ }else if(s.view==='groups'){
+  body=head("Recipients","This discussion")+'<div class="panelBody">'+s.groups.map((g,i)=>'<div class="groupRow"><button class="entry" data-group="'+i+'" '+(valid(g.ids)?'':'disabled')+'>'+icon('layers-intersect')+'<span><strong>'+escapeHTML(g.title)+'</strong><small>'+names(g.ids)+(valid(g.ids)?'':" · Unavailable")+'</small></span></button><button class="compact" data-edit-group="'+i+"\" aria-label=\"Edit "+escapeHTML(g.title)+'">'+icon('pencil')+'</button></div>').join('')+'<div class="noteline"></div>'+visibleAgents().map(a=>'<div class="groupRow"><button class="entry" data-solo="'+a.id+'" '+(available(a.id)==='ready'?'':'disabled')+'>'+mark(a.id)+a.name+'</button><span class="status">'+(available(a.id)==='ready'?escapeHTML(s.models[a.id]):"Connect")+'</span></div>').join('')+'</div><div class="groupTools">'+button('newGroup',icon('plus')+"Create a group")+button('choose',"Free selection")+'</div>';
+ }
+ return "<section class=\"pop\" aria-label=\"Recipients and models\">"+body+'</section>';
+}
+function compose(){
+ const ids=audience(),dm=chosenModels(),solo=ids.length===1,lab=solo?agent(ids[0]).name:ids.length?count(ids.length):"Recipients";
+ const summary=ids.map(id=>agent(id).name+' · '+dm[id]).join(' / ');
+ const editing=['select','once','groupEdit','mentions'].includes(s.view);
+ const showTokens=s.index===1||s.override!==null;
+ const chips=showTokens?"<div class=\"tokens\"><small>To</small>"+ids.map(id=>'<span class="chip"><span class="agentTag">'+icon(agent(id).icon)+agent(id).name+'</span>'+modelSelect(id,dm[id],'active')+'<button data-remove="'+id+"\" aria-label=\"Remove "+agent(id).name+'">'+icon('x')+'</button></span>').join('')+button('add',icon('plus')+"Add",'compact')+'</div>':'';
+ let controls=showTokens?button('choose',icon('settings')+' Discussion','quiet')+button('direct',"@ Mention",'quiet'):button(s.index===2?'groups':'choose',icon(solo?agent(ids[0]).icon:'layers-intersect')+escapeHTML(lab)+icon('chevron-down'),'trigger')+(solo?modelSelect(ids[0],dm[ids[0]],'active'):button('models',"Models"+icon('chevron-down'),'quiet'))+button('direct','@','quiet');
+ if(s.override)controls+=button('reset',icon('x')+"Back to thread",'quiet');
+ return '<div class="composer">'+panel()+chips+"<textarea id=\"draft\" class=\"draft\" aria-label=\"Message\" placeholder=\"Write a message or @mention an agent…\">"+escapeHTML(s.draft)+'</textarea><div class="bottom"><div class="controls">'+controls+'</div><button class="send" data-action="send" aria-label="Send to '+escapeHTML(names(ids))+'" '+(valid(ids)&&s.draft.trim()&&!editing?'':'disabled')+'>'+icon('send')+'</button></div></div><div class="note" role="status">'+(s.notice?escapeHTML(s.notice)+' · ':'')+(valid(ids)?(s.override?"This message will be sent to ":"Thread recipients · ")+escapeHTML(showTokens?names(ids):summary):"Select the available agents before sending.")+'</div>';
+}
+function render(){
+ return "<article class=\"window\"><header class=\"titlebar\"><span class=\"lights\" aria-hidden=\"true\"><i></i><i></i><i></i></span><div><span class=\"project\">Tellings &nbsp; /</span> Review the Swift parser</div></header><div class=\"thread\"><div class=\"history\"><p class=\"date\">Today</p><div class=\"bubble\">What does <code>parseID(_:)</code> with an empty string?</div><div class=\"talk\"><b>"+mark('claude')+"Claude Code</b><p>The parser returns <code>nil</code>. A whitespace-only string still needs testing.</p></div>"+s.events.map(e=>'<div class="bubble">'+escapeHTML(e.text)+'<small>'+escapeHTML(e.to)+'</small></div>').join('')+'</div>'+compose()+"</div></article><p class=\"caption\">Local simulation · Sample agents and models</p>";
+}
+const variants=states.map(state=>()=>{s=state;return render()});
+function refresh(){document.getElementById('stage').innerHTML=render();const area=document.querySelector('.history');if(s.events.length)area.scrollTop=area.scrollHeight}
+function selectDefault(){s.view='select';s.edits=[...s.base];s.editModels={...s.models}}
+function startGroup(i){const g=s.groups[i];s.groupIndex=i;s.groupName=g?.title??'';s.edits=[...(g?.ids??s.base)];s.editModels={...(g?.models??s.models)};s.view='groupEdit'}
+function resetOverride(){s.override=null;s.onceModels=null}
+function setOverride(ids){s.onceModels??={...s.models};s.override=ids}
+function mentions(mode){s.view='mentions';s.query='';s.prefix=null;s.mode=mode}
+function applyMention(id){const ids=s.mode==='add'?[...new Set([...audience(),id])]:[id];if(s.prefix!==null)s.draft=s.draft.slice(0,s.prefix)+s.draft.slice(s.prefix+1+s.query.length);setOverride(ids);s.view=null;s.prefix=null;refresh();document.querySelector('#draft').focus()}
+document.querySelector('#stage').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;
+ const d=b.dataset,action=d.action;s.notice='';
+ if(d.toggle){s.edits=s.edits.includes(d.toggle)?s.edits.filter(id=>id!==d.toggle):[...s.edits,d.toggle]}
+ else if(d.mention){applyMention(d.mention);return}
+ else if(d.remove){setOverride(audience().filter(id=>id!==d.remove));s.view=null}
+ else if(d.solo){s.base=[d.solo];resetOverride();s.view=null}
+ else if(d.group!==undefined){const g=s.groups[+d.group];s.base=[...g.ids];s.models={...s.models,...Object.fromEntries(g.ids.map(id=>[id,g.models[id]]))};resetOverride();s.view=null}
+ else if(d.editGroup!==undefined)startGroup(+d.editGroup);
+ else if(action==='newGroup')startGroup(-1);
+ else if(action==='choose')selectDefault();
+ else if(action==='once'){if(s.prefix!==null)s.draft=s.draft.slice(0,s.prefix)+s.draft.slice(s.prefix+1+s.query.length);s.prefix=null;s.view='once';s.edits=[...audience()];s.editModels={...chosenModels()}}
+ else if(action==='add'||action==='direct')mentions(action);
+ else if(action==='close')s.view=null;
+ else if(action==='reset'){resetOverride();s.view=null}
+ else if(action==='models'||action==='groups')s.view=s.view===action?null:action;
+ else if(action==='apply'){
+  if(s.view==='groupEdit'){const g={title:s.groupName.trim(),ids:[...s.edits],models:{...s.editModels}};if(s.groupIndex<0)s.groups.push(g);else s.groups[s.groupIndex]=g;s.view='groups'}
+  else if(s.view==='once'){setOverride([...s.edits]);s.onceModels={...s.editModels};s.view=null}
+  else{s.base=[...s.edits];s.models={...s.editModels};resetOverride();s.view=null}
+ }else if(action==='send'){
+  const tokens=[...s.draft.matchAll(/(?:^|\s)@([\w-]+)\b/g)].map(m=>m[1].toLowerCase());
+  if(tokens.includes('ensemble')){s.edits=[...audience()];s.editModels={...chosenModels()};s.view='once';s.draft=s.draft.replace(/(^|\s)@ensemble\b/gi,'$1').trim();refresh();return}
+  const typed=tokens.map(t=>agents.find(a=>a.alias===t)).filter(Boolean);
+  if(typed.length){setOverride([...new Set([...(s.override??[]),...typed.map(a=>a.id)])]);s.draft=s.draft.replace(/(^|\s)@(claude|codex|gemini|cursor)\b/gi,'$1').trim();s.view=null;s.notice="Check recipients";refresh();return}
+  const selected=audience();if(!valid(selected)||!s.draft.trim())return;s.events.push({text:s.draft,to:"Sent in simulation to "+selected.map(id=>agent(id).name+' · '+chosenModels()[id]).join(', ')});s.draft='';s.view=null;resetOverride()}
+ refresh()
+});
+document.querySelector('#stage').addEventListener('change',e=>{const {model,purpose}=e.target.dataset;if(!model)return;if(purpose==='edit')s.editModels[model]=e.target.value;else chosenModels()[model]=e.target.value;refresh()});
+document.querySelector('#stage').addEventListener('input',e=>{
+ if(e.target.id==='groupName'){s.groupName=e.target.value;document.querySelector('[data-action="apply"]').disabled=!valid(s.edits)||!s.groupName.trim();return}
+ if(e.target.id!=='draft')return;
+ s.draft=e.target.value;const pos=e.target.selectionStart,part=s.draft.slice(0,pos),match=part.match(/(?:^|\s)@([\w-]*)$/);
+ const complete=part.match(/(?:^|\s)@([\w-]+)\s+$/);
+ const addressed=complete&&agents.find(a=>a.alias===complete[1].toLowerCase()&&available(a.id)==='ready');
+ if(addressed){s.mode=s.override?.length?'add':'direct';s.prefix=part.lastIndexOf('@');s.query=complete[1];applyMention(addressed.id);return}
+ if(match){s.query=match[1];s.prefix=pos-s.query.length-1;s.mode=s.override?.length?'add':'direct';s.view='mentions'}
+ else {s.prefix=null;s.view=null}
+ refresh();const draft=document.querySelector('#draft');draft.focus();draft.setSelectionRange(pos,pos)
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&s.view){s.view=null;s.prefix=null;refresh();document.querySelector('#draft').focus()}if(e.target.id==='draft'&&s.prefix!==null&&s.view==='mentions'&&e.key==='Enter'&&!e.shiftKey){const b=document.querySelector('[data-mention]:not(:disabled),[data-action=once]');if(b){e.preventDefault();b.click()}}});
+document.addEventListener('pointerdown',e=>{if(s.view&&e.target.closest('.history,.titlebar')){s.view=null;s.prefix=null;refresh()}});
+document.querySelector('#theme').onclick=e=>{const light=document.body.classList.toggle('light');e.target.textContent=light?"Dark":"Light"};
+document.querySelector('#scenario').onchange=refresh;
+
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script></body></html>

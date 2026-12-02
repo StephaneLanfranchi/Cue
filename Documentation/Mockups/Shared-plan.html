@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cue · Plan progress</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f7f7f7,#181818);--panel:light-dark(#faf9f6,#232321);
+  --text:light-dark(#24231f,#f0efe9);--body:light-dark(#45433d,#d1cec6);
+  --muted:light-dark(#605d54,#b3b0a7);--rule:light-dark(#d5d1c8,#45443e);
+  --active:light-dark(#795607,#f5cf76);--done:light-dark(#38694a,#9cb7a5);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--bg)}
+main{max-width:712px;margin:clamp(36px,14vh,130px) auto;padding:0 20px}
+h1{font-size:clamp(23px,4vw,30px);letter-spacing:-.03em;font-weight:600;margin:0 0 25px}
+.crumb{color:var(--muted);font-size:13px;margin:0 0 7px}
+.plan{background:var(--panel);border-radius:9px;padding:12px 14px}
+button{color:inherit;font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #639ced;outline-offset:3px}
+.header{border:0;background:none;display:flex;align-items:center;gap:7px;width:100%;padding:2px 0 6px;font-size:14px;text-align:left}
+.header strong{font-weight:600}.header .badge{color:var(--muted)}
+.counter{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.icon{width:15px;height:15px;display:inline-block;vertical-align:middle;flex-shrink:0}
+.chevron{width:13px;height:13px;color:var(--muted);transform:rotate(180deg);transition:transform 180ms ease-in-out}
+.header[aria-expanded="false"] .chevron{transform:none}
+ul{list-style:none;padding:0;margin:3px 0 0}
+li{display:grid;grid-template-columns:16px 3.8em minmax(0,1fr);column-gap:7px;line-height:20px;align-items:start;color:var(--body);font-size:14px}
+li+li{margin-top:5px}
+li[hidden]{display:none}
+.slot{height:20px;width:16px;display:grid;place-items:center}
+.slot svg{grid-area:1/1}
+.state{font-size:12px;line-height:20px}
+.state,.slot{color:var(--muted)}
+[data-state=doing] .state,[data-state=doing] .slot{color:var(--active)}
+[data-state=done] .state,[data-state=done] .slot,.plan.complete .badge{color:var(--done)}
+[data-state=doing] .title{color:var(--text)}
+.plan.compact .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+nav button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--rule);background:transparent;border-radius:6px;padding:5px 10px;font-size:13px}
+nav button:hover:enabled{background:var(--panel)}nav button:disabled{opacity:.45;cursor:default}
+@media(prefers-reduced-motion:reduce){.chevron{transition:none}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6l6 -6"/></symbol><symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/></symbol><symbol id="circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/></symbol><symbol id="circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M9 12l2 2l4 -4"/></symbol><symbol id="checklist" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.615 20h-2.615a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8"/><path d="M14 19l2 2l4 -4"/><path d="M9 8h4"/><path d="M9 12h2"/></symbol></defs></svg>
+<main>
+<p class="crumb">Cue / Discussion</p>
+<h1>Plan progress</h1>
+<section class="plan" aria-label="Sample Swift plan">
+  <button class="header" aria-expanded="true" aria-controls="steps">
+    <span class="badge"></span><strong>Shared plan</strong>
+    <span class="counter" aria-live="polite"></span><svg class="icon chevron" aria-hidden="true"><use href="#chevron-down"/></svg>
+  </button>
+  <ul id="steps"></ul>
+</section>
+<nav aria-label="Playing the mockup">
+  <button id="play">Play</button><button id="step">Next step</button><button id="restart">Replay</button>
+</nav>
+</main>
+<script>
+const titles = [
+  "Write XCTest cases for converting strings to IDs, including spaces and special characters",
+  "Run tests with an empty string and Unicode values",
+  "Check the handling of negative IDs"
+];
+const frames = [
+  ['todo','todo','todo'], ['doing','todo','todo'], ['done','doing','todo'],
+  ['done','done','doing'], ['done','done','done']
+];
+const symbols = { todo:'circle', doing:'clock', done:'circle-check' };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const plan = document.querySelector('.plan'), header = document.querySelector('.header');
+const count = document.querySelector('.counter'), list = document.querySelector('#steps');
+const playButton = document.querySelector('#play'), nextButton = document.querySelector('#step');
+let index = 0, timer, expanded = true;
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('class','icon'); svg.setAttribute('aria-hidden','true');
+  const use = document.createElementNS(svg.namespaceURI,'use');
+  use.setAttribute('href','#'+name); svg.append(use); return svg;
+}
+const rows = titles.map(title => {
+  const row = document.createElement('li');
+  row.innerHTML = '<span class="slot"></span><span class="state"></span><span class="title"></span>';
+  row.lastChild.textContent = title; list.append(row); return row;
+});
+function draw(animate = true) {
+  const states = frames[index], next = states.indexOf('todo'), finished = states.filter(s=>s==='done').length;
+  const motion = animate && !reduce.matches;
+  rows.forEach((row,i) => {
+    const status = states[i], slot = row.firstElementChild, old = slot.lastElementChild;
+    const label = status==='doing' ? "In progress" : status==='done' ? "Complete" : i===next ? "Up next" : "To do";
+    row.hidden = !expanded && ![next,states.indexOf('doing'),states.lastIndexOf('done')].includes(i);
+    if (row.dataset.state !== status) {
+      const current = icon(symbols[status]); slot.append(current);
+      if (old && motion) {
+        const previousColor = getComputedStyle(old).color;
+        old.style.color = previousColor;
+        const exit = old.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.75)'}],{duration:180,fill:'forwards'});
+        exit.finished.then(()=>old.remove(),()=>old.remove());
+        current.animate([{opacity:0,transform:'scale(.75)'},{opacity:1,transform:'scale(1)'}],{duration:180,easing:'ease-in-out'});
+      } else if (old) old.remove();
+      row.dataset.state = status;
+    }
+    row.children[1].textContent = label;
+  });
+  const progress = finished+'/'+states.length;
+  if (count.textContent !== progress) {
+    count.textContent = progress;
+    if (motion) count.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'});
+  }
+  const complete = finished===states.length;
+  plan.classList.toggle('complete',complete); plan.classList.toggle('compact',!expanded);
+  header.querySelector('.badge').replaceChildren(icon(complete?'circle-check':'checklist'));
+  header.querySelector('strong').textContent = complete?"Plan complete":"Shared plan";
+  header.setAttribute('aria-expanded',expanded);
+  nextButton.disabled = index===frames.length-1;
+}
+function stop() { clearInterval(timer);timer=undefined;playButton.textContent="Play"; }
+function advance() {
+  index=Math.min(index+1,frames.length-1);draw();
+  if (index===frames.length-1) stop();
+}
+function play() {
+  stop();
+  if (index===frames.length-1) {index=0;draw(false);}
+  playButton.textContent='Pause';timer=setInterval(advance,1450);
+}
+header.onclick=()=>{ expanded=!expanded;draw(false); };
+playButton.onclick=()=>timer?stop():play();
+nextButton.onclick=()=>{stop();advance();};
+document.querySelector('#restart').onclick=()=>{stop();index=0;draw(false);play();};
+reduce.addEventListener('change',()=>{if(reduce.matches)stop();});
+draw(false);
+if (!reduce.matches) play();
+</script>
+</body></html>

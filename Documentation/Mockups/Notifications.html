@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notifications · Cue design study</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--paper:#faf9f6;--ink:#24231f;--muted:#605d54;--line:#d5d1c8;--soft:#f2f1ed;--picked:#e5e1d6;--gold:#795607;--action:#795607;--on:#faf9f6;--green:#38694a;--banner:#fff9eeed;font:100%/1.48 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+:root[data-tone=dark]{color-scheme:dark;--paper:#232321;--ink:#f0efe9;--muted:#b3b0a7;--line:#45443e;--soft:#1e1e1c;--picked:#36342e;--gold:#f5cf76;--action:#f5cf76;--on:#24231f;--green:#9cb7a5;--banner:#242321ed}
+body{margin:0;background:var(--paper);color:var(--ink)}main{max-width:1192px;margin:auto;padding:0 clamp(20px,4vw,62px) 38px}header,.row,.menu,.caption,.brand{display:flex;align-items:center;gap:12px}header{justify-content:space-between;border-bottom:1px solid var(--line);padding:18px 0}.brand{font-weight:690}.brand small{border-left:1px solid var(--line);padding-left:12px;color:var(--muted);font-weight:480}.appIcon{width:34px;height:34px;border-radius:8px;display:block}button,select{font:inherit;color:inherit;cursor:pointer}select,.back{background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:5px 9px;font-size:.81rem}label{color:var(--muted);font-size:.82rem}h1{font-size:clamp(2.4rem,5vw,4.4rem);line-height:1.04;letter-spacing:-.048em;margin:28px 0 8px}p{margin:0}.intro{font-size:1.03rem;color:var(--muted);margin-bottom:26px}.board{display:grid;grid-template-columns:16.5rem minmax(0,1fr);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+aside{background:var(--soft);padding:20px 12px}h2{font-size:1rem;margin:0 0 12px;letter-spacing:-.015em}aside h2{padding:0 10px}.scenario{width:100%;display:flex;align-items:center;text-align:left;gap:11px;background:transparent;border:0;border-radius:7px;padding:12px 10px;color:var(--muted);font-size:.91rem}.scenario[aria-pressed=true]{color:var(--ink);background:var(--picked);font-weight:640}.scenario[aria-pressed=true] .icon{color:var(--gold)}:root[data-tone=dark] .icon{filter:invert(1)}.scenario:hover,.back:hover{background:var(--picked)}.icon{width:19px;height:19px;flex:none;object-fit:contain;opacity:.81}.rule{margin:19px 10px 13px;border-top:1px solid var(--line);padding-top:14px}.rule label{display:flex;gap:8px;align-items:center;color:var(--ink);margin:7px 0}.rule input{accent-color:var(--action);width:16px;height:16px}.preview{min-width:0;display:grid;grid-template-rows:1fr auto}.desktop{min-height:320px;position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(125deg,#2c261e,#806743 65%,#c6a674)}.desktop:before,.desktop:after{content:"";position:absolute;z-index:-1;pointer-events:none;transform:rotate(-25deg);border-radius:48%}
+.desktop:before{width:146%;height:230%;left:-74%;top:-167%;background:linear-gradient(164deg,#51422d 35%,#9b7952 64%,#eed0a3 89%,#b6946a);box-shadow:0 17px 45px #271c1d73}
+.desktop:after{width:165%;height:175%;left:10%;top:48%;background:linear-gradient(158deg,#ead5af 10%,#b2956f 17%,#72604d 36%,#51463d 52%,#352f2d);box-shadow:0 -4px 24px #251b1555}
+.menu{justify-content:space-between;position:relative;background:#28231edb;color:#fff4df;padding:5px 15px;font-size:.73rem;font-weight:550}.menu time{font-variant-numeric:tabular-nums}.banner{display:flex;align-items:center;gap:11px;text-align:left;width:min(345px,calc(100% - 24px));margin:12px 12px 0 auto;background:var(--banner);color:var(--ink);border:0;border-radius:16px;padding:12px 14px;box-shadow:0 6px 21px #1e171933;backdrop-filter:blur(20px)}.banner .appIcon{width:42px;height:42px;border-radius:10px}.bannerText{min-width:0;flex:1}.bannerText span,.bannerText strong{display:block}.bannerText span{font-size:.79rem}.bannerText strong{font-size:.87rem;line-height:1.34}.bannerText .origin{font-size:.69rem;color:var(--muted);font-weight:600}.caption{min-height:58px;background:var(--paper);padding:12px 17px;border-top:1px solid var(--line);font-size:.83rem;color:var(--muted);justify-content:space-between}.caption p{max-width:58ch}.back{flex:none}.pane{background:var(--paper);margin:13px;border-radius:10px;overflow:hidden;box-shadow:0 7px 20px #211b1438}.bar{padding:8px 14px;background:var(--soft);border-bottom:1px solid var(--line);font-size:.74rem;color:var(--muted)}.thread{padding:16px 19px}.agent{font-size:.79rem;font-weight:650;display:flex;gap:7px;align-items:center}.agent img{width:19px;height:19px;object-fit:contain}.thread h3{margin:8px 0 5px;font-size:1.18rem;line-height:1.25}.thread p{font-size:.86rem;color:var(--muted)}.answers{display:flex;flex-wrap:wrap;gap:8px 14px;padding:0;border:none;margin:11px 0}.answers label{color:var(--ink)}.answers input{accent-color:var(--action)}textarea{font:inherit;width:100%;margin-bottom:8px}.send{font-size:.78rem;border:0;border-radius:6px;padding:7px 11px;background:var(--action);color:var(--on);font-weight:650}.send:disabled{background:var(--picked);color:var(--muted);cursor:default}.success{color:var(--green)}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex="-1"]:focus-visible{outline:3px solid #3885d4;outline-offset:2px}.banner:active,.send:active{transform:scale(.99)}[hidden]{display:none!important}.compare{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:24px}.compare section{border-top:1px solid var(--line);padding-top:13px}.compare h2{margin-bottom:4px}.compare p{font-size:.91rem;color:var(--muted)}.compare section:last-child h2{color:var(--gold)}
+@media(max-width:760px){.board{grid-template-columns:1fr}.scenarios{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}aside{padding:14px 10px}.scenario{padding:8px}.rule{display:flex;flex-wrap:wrap;gap:8px 18px;margin:9px 8px 0;padding-top:5px}.desktop{min-height:260px}.compare{gap:16px}.brand small{display:none}}
+@media(max-width:460px){.compare{grid-template-columns:1fr}.caption{align-items:flex-start;flex-wrap:wrap}.scenario{font-size:.85rem}.row{gap:5px}main{padding-inline:13px}.menu{font-size:.68rem}}
+@media(prefers-reduced-motion:reduce){.banner:active,.send:active{transform:none}}
+</style>
+<main>
+<header><div class="brand"><img class="appIcon" src="../../Cue/Resources/AppIconSource.png" alt=""> Cue <small>macOS interface study</small></div>
+<label class="row">Appearance <select id="theme"><option value="auto">Automatic</option><option value="light">Light</option><option value="dark">Dark</option></select></label></header>
+<h1>Notifications</h1><p class="intro">Follow a notification from the desktop to its message in Cue.</p>
+<div class="board"><aside><h2>Scenario</h2><div class="scenarios" id="scenarios"></div>
+<div class="rule"><label><input id="hiddenPreview" type="checkbox">Previews hidden</label><label><input id="visibleThread" type="checkbox">Thread already visible</label></div></aside>
+<div class="preview"><div class="desktop"><div class="menu"><span id="appName">Finder</span><time>Wed, Dec 2　 9:41</time></div>
+<button class="banner" id="banner"><img class="appIcon" src="../../Cue/Resources/AppIconSource.png" alt=""><span class="bannerText"><span class="origin">Cue</span><strong id="title"></strong><span id="body"></span></span></button>
+<div class="pane" id="pane" hidden><div class="bar" id="breadcrumb"></div><div class="thread" id="thread"></div></div></div>
+<div class="caption"><p id="caption" role="status"></p><button class="back" id="reset" hidden>Replay</button></div></div></div>
+<div class="compare"><section><h2>Today</h2><p id="before"></p></section><section><h2>Proposal</h2><p id="after"></p></section></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const assets = '../../Cue/Resources/Assets.xcassets/';
+const scenarios = {
+ question:{name:"Pending question",icon:'alert-circle',title:"Codex is waiting for your choice",body:"Walkthrough · Review results",before:"The thread shows Codex’s question. If you’re working elsewhere, there’s no separate banner to tell you the agent is waiting.",after:"Notify the user that a choice is needed. Clicking opens the question with its options and free-text reply."},
+ reply:{name:"Reply available",icon:'mail-opened',title:"Reply from Claude Code",body:"Walkthrough · Review results",before:"The banner shows “Reply from Claude Code” and the message subject. Clicking selects the discussion, which may have moved on.",after:"Name the project and discussion. Clicking opens the reply that triggered the alert, even if newer messages have arrived."},
+ peer:{name:"Agent exchange",icon:'messages',before:"An internal reply from Codex to Claude Code can trigger a desktop alert.",after:"Keep this exchange in the thread’s activity. Only a pending decision or a result addressed to the user needs a notification."},
+ archive:{name:"Archived discussion",icon:'archive',title:"Reply from Claude Code",body:"Walkthrough · Review results",before:"The thread was archived after the notification arrived. Cue returns to the foreground and keeps the previous selection.",after:"Open the requested passage in a read-only view of the archived thread. The user retains control of the archive."}
+};
+let selected='question', opened=false;
+const themeMedia=matchMedia('(prefers-color-scheme: dark)');
+function setTheme(){document.documentElement.dataset.tone=$('theme').value==='auto'?(themeMedia.matches?'dark':'light'):$('theme').value}
+$('theme').onchange=setTheme;themeMedia.onchange=setTheme;setTheme();
+for(const [id,s] of Object.entries(scenarios)){
+ const b=document.createElement('button');b.className='scenario';b.dataset.case=id;
+ const i=document.createElement('img');i.className='icon';i.alt='';i.src=assets+'tabler-'+s.icon+'.imageset/'+s.icon+'.svg';
+ b.append(i,s.name);b.onclick=()=>{selected=id;opened=false;render()};$('scenarios').append(b);
+}
+function showThread(){
+ const isQuestion=selected==='question', archived=selected==='archive';
+ $('breadcrumb').textContent=(archived?'Archives':"Walkthrough")+"　›　Review results";
+ const agent=isQuestion?'Codex':'Claude Code';
+ const icon=isQuestion?'terminal-2':'messages';
+ const header='<div class="agent"><img class="icon" alt="" src="'+assets+'tabler-'+icon+'.imageset/'+icon+'.svg">'+agent+'</div>';
+ $('thread').innerHTML=header+(isQuestion?`
+ <h3 id="target" tabindex="-1">How should we present findings for the same file?</h3>
+ <p>Two checks concern this file. Your choice determines how the report will present them.</p>
+ <form><fieldset class="answers" aria-label="Presenting results">
+ <label><input type="radio" name="answer" value="Group findings"> Group</label>
+ <label><input type="radio" name="answer" value="Separate findings"> Distinguish</label>
+ <label><input type="radio" name="answer" value="other"> Other answer</label></fieldset>
+ <textarea hidden id="free" aria-label="Your reply" maxlength="4000" rows="2"></textarea><button class="send" disabled>Reply to Codex</button></form>`:
+ "<h3 id=\"target\" tabindex=\"-1\">Review results</h3><p>Both checks are complete. Open Walkthrough for details about each finding.</p>"+(archived?"<p style=\"margin-top:12px\">Archived discussion · Read-only</p>":''));
+ if(!isQuestion)return;
+ const form=$('thread').querySelector('form'), free=$('free'), send=form.querySelector('button');
+ form.oninput=()=>{const val=new FormData(form).get('answer');free.hidden=val!=='other';send.disabled=!val||(!free.hidden&&!free.value.trim())};
+ form.onsubmit=e=>{e.preventDefault();const choice=new FormData(form).get('answer');if(send.disabled)return;
+ const answer=choice==='other'?free.value.trim():choice;
+ $('thread').innerHTML=header+"<h3 class=\"success\" tabindex=\"-1\" id=\"target\">Reply sent to Codex</h3><p></p>";
+ $('thread').querySelector('p').textContent=answer;$('target').focus();$('caption').textContent="In this simulation, Codex resumes work in the same discussion.";$('reset').hidden=false};
+}
+function render(){
+ const s=scenarios[selected], peer=selected==='peer', archive=selected==='archive';
+ $('visibleThread').disabled=archive||peer;
+ const visible=!$('visibleThread').disabled&&$('visibleThread').checked, inCue=opened||visible;
+ $('hiddenPreview').disabled=inCue||peer;
+ for(const b of $('scenarios').children)b.setAttribute('aria-pressed',String(b.dataset.case===selected));
+ $('banner').hidden=inCue||peer;$('pane').hidden=!inCue;$('reset').hidden=!opened;
+ $('appName').textContent=inCue?'Cue':'Finder';
+ $('before').textContent=s.before;$('after').textContent=s.after;
+ $('title').textContent=$('hiddenPreview').checked?'Notification':s.title||'';
+ $('body').textContent=$('hiddenPreview').checked?'':s.body||'';
+ $('caption').textContent=peer?"No banner. This exchange remains available in Activity.":visible?"The thread is visible. The event appears here without a banner or sound.":opened?(archive?"The passage is available in the archives.":"The passage that triggered the alert is now visible."):"Click the banner to open "+(selected==='question'?"the question.":"the reply.");
+ if(inCue)showThread();
+}
+$('banner').onclick=()=>{opened=true;render();$('target').focus()};
+$('reset').onclick=()=>{opened=false;render();($('banner').hidden?$('target'):$('banner')).focus()};
+for(const id of ['visibleThread','hiddenPreview'])$(id).onchange=()=>{opened=false;render()};
+render();
+</script>
+</html>

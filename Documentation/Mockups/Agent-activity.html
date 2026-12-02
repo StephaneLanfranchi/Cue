@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cue · Agent activity in the thread</title><style>
+*{box-sizing:border-box} :root{color-scheme:dark;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;--bg:#181817;--text:#eae9e5;--dim:#b3b0a8;--rule:#373633;--soft:#242423;--accent:#e7c780}
+body{margin:0;color:var(--text);background:var(--bg)}button,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.bar{min-height:53px;padding:8px clamp(15px,4vw,48px);border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}.bar b{font-weight:600}.bar .muted{margin-right:auto}.muted,time,summary,.meta{color:var(--dim)}.bar select,.bar button{background:var(--soft);border:1px solid var(--rule);border-radius:6px;padding:4px 8px}.bar label{display:flex;align-items:center;gap:7px}.bar #play{min-width:76px}.chat{max-width:740px;margin:clamp(28px,6vh,64px) auto 110px;padding:0 24px}.title{font-size:clamp(21px,3vw,27px);font-weight:590;letter-spacing:-.7px;margin:0 0 29px}.bubble{max-width:83%;margin:0 0 32px auto;padding:13px 17px;border-radius:12px;background:#232322;font-size:16px}.who,.signature{font-size:13px;font-weight:650;display:flex;align-items:center;gap:8px}.who{margin-bottom:5px}.chip{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;font-size:.86em;font-weight:600;border:1px solid #735b4e;border-radius:4px;padding-right:4px;line-height:1.28;color:#dfa78a}.chip .logo{border-right:1px solid #735b4e;padding:2px;background:#382b24;width:20px;height:17px;object-fit:contain}.chip.cx{border-color:#49605b;color:#a6c6bd}.chip.cx .logo{border-color:#49605b;background:#283330}
+time,.meta{font-size:12px;font-weight:400;font-variant-numeric:tabular-nums}.logo{width:17px;height:17px;object-fit:contain;vertical-align:middle}.feed{display:grid;gap:24px}.agentline{display:flex;align-items:center;gap:8px;min-height:24px}.action{margin:4px 0 0 25px;color:var(--dim);font-size:14px}.response{margin:7px 0 0 25px;line-height:1.55}.active:before{content:"";display:inline-block;width:5px;height:5px;background:#b9b4a7;border-radius:50%;margin:0 7px 2px 0;animation:breathe 1.8s ease-in-out infinite}.answer{color:var(--text)}code{font: .92em ui-monospace,SFMono-Regular,monospace}.question{margin:9px 0 0 25px;padding-left:13px;border-left:2px solid #89764e}.choices{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.choices button{font-size:13px;background:#252421;border:1px solid #44413a;border-radius:6px;padding:5px 9px}.choices button:hover,.bar button:hover{background:#32312e}.fold{border-block:1px solid var(--rule);padding:11px 0}.fold summary{cursor:pointer;display:flex;align-items:center;gap:9px;font-size:13px;color:var(--text)}summary::-webkit-details-marker{display:none}.fold summary:after{content:"⌄";margin-left:auto}.fold[open] summary:after{transform:rotate(180deg)}.stack{display:flex;gap:3px}.fold .feed{margin-top:16px;padding:0 2px;gap:15px}.journal{border-left:1px solid var(--rule);margin:2px 0 0 14px;padding-left:22px;display:grid;gap:15px}.event{position:relative;display:grid;grid-template-columns:37px 1fr;gap:10px;align-items:baseline}.event:before{content:"";position:absolute;left:-26px;top:8px;width:5px;height:5px;border:1px solid #827d72;border-radius:50%;background:var(--bg)}.event .signature{margin-bottom:3px}.logtext{color:var(--dim);font-size:14px}.event .question,.event .response{margin-left:0}.journalTitle{margin:0 0 13px;font-size:13px;font-weight:600}.enter{animation:appear .18s ease-out}@keyframes appear{from{opacity:0;transform:translateY(3px)}}@keyframes breathe{50%{opacity:.42}}@media(prefers-reduced-motion:reduce){*,*:after,*:before{animation:none!important;transition:none!important}}@media(max-width:570px){.chat{padding:0 15px}.bubble{max-width:95%}.bar{gap:7px}.bar .muted{display:none}.proto-picker .proto-picker-item{padding-inline:7px;font-size:12px}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+
+.logo{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style></head><body><svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="agent-messages" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" /><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" /></symbol><symbol id="agent-terminal-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 9l3 3l-3 3" /><path d="M13 15l3 0" /><path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /></symbol></defs></svg><header class="bar"><b>Cue</b><span class="muted">Mockups · Work in the thread</span><a href="Thread-summary.html?v=2" style="color:var(--dim)">Explore Summary</a><label>State <select id="state"><option>In progress</option><option>Clarification requested</option><option>Complete</option></select></label><button id="play">▶ Play</button></header><main class="chat"><h1 class="title">Convert a Swift ID</h1><article class="bubble"><div class="who">You <time>19:48</time></div><span class="chip"><svg class="logo" aria-hidden="true"><use href="#agent-messages"></use></svg>Claude</span> and <span class="chip cx"><svg class="logo" aria-hidden="true"><use href="#agent-terminal-2"></use></svg>Codex</span> compare the result of <code>Int("42")</code> and <code>Int("abc")</code>.</article><section id="stage" aria-live="polite"></section></main>
+<nav class="proto-picker" aria-label="Progress in the thread"><span class="proto-picker-highlight" aria-hidden="true"></span><button class="proto-picker-item" data-active aria-current="true">Signatures</button><button class="proto-picker-item">Summary</button><button class="proto-picker-item">Log</button></nav>
+<script>
+const state=document.querySelector('#state'), play=document.querySelector('#play');
+const agents=['Claude Code','Codex'], icons=['messages','terminal-2'];
+let timer=0, choice='', expanded=false;
+const img=i=>'<svg class="logo" aria-hidden="true"><use href="#agent-'+icons[i]+'"></use></svg>';
+const sig=i=>'<span class="signature">'+img(i)+agents[i]+'</span>';
+function content(i){if(state.selectedIndex===0)return '<div class="action active">'+["Reading Swift code","Checking both conversions"][i]+'</div>';
+ if(i===1 && state.selectedIndex===1)return "<div class=\"question\"><strong>Should we compare the types as well?</strong><div class=\"choices\"><button data-choice=\"Oui, inclure les types\">Yes, include the types</button><button data-choice=\"Les valeurs suffisent\">The values are enough</button></div></div>";
+ return '<p class="response">'+(i===0?"<code>Int(\"42\")</code> contains the value <code>42</code>. Converting <code>\"abc\"</code> returns <code>nil</code>.":(choice==="The values are enough"?"The resulting values are <code>42</code> and <code>nil</code>.":"Both expressions have type <code>Int?</code>. The first conversion succeeds and the second fails."))+'</p>'}
+function row(i){return '<article><div class="agentline">'+sig(i)+'<time>'+['19:48','19:49','19:49'][state.selectedIndex]+'</time></div>'+content(i)+'</article>'}
+function event(i,time,html){return '<div class="event"><time>'+time+'</time><div>'+sig(i)+html+'</div></div>'}
+function draw(i){
+ const feed='<div class="feed">'+row(0)+row(1)+'</div>';
+ if(i===0)return feed;
+ if(i===1){const status=["2 agents working","1 reply · 1 clarification requested","2 replies received"][state.selectedIndex];
+ const active=state.selectedIndex===0;
+ return '<details class="fold" '+(expanded?'open':'')+'><summary><span class="stack">'+img(0)+img(1)+'</span>'+status+'</summary><div class="feed">'+(active?feed:"<div class=\"logtext\">Claude Code checked the integer conversion.<br>Codex checked the values and their type.</div>")+'</div></details>'+(active?'':'<div class="feed" style="margin-top:19px">'+row(0)+row(1)+'</div>')}
+ return "<h2 class=\"journalTitle\">Request progress</h2><div class=\"journal\">"+event(0,'19:48',"<div class=\"logtext\">Reading Swift code</div>")+event(1,'19:48',"<div class=\"logtext\">Checking both conversions</div>")+(state.selectedIndex?event(0,'19:49',content(0))+event(1,'19:49',content(1)):'')+'</div>'
+}
+function stop(){clearInterval(timer);timer=0;play.textContent="▶ Play"}
+play.onclick=()=>{if(timer){stop();return}choice='';state.selectedIndex=0;mount(current);play.textContent='Ⅱ Pause';timer=setInterval(()=>{state.selectedIndex++;mount(current);if(state.selectedIndex===2)stop()},2200)};
+state.onchange=()=>{stop();choice='';mount(current)};
+document.addEventListener('click',e=>{if(e.target.dataset.choice){stop();choice=e.target.dataset.choice;state.selectedIndex=2;mount(current)}});
+document.addEventListener('toggle',e=>{if(e.target.matches('details.fold'))expanded=e.target.open},true);
+const variants=[0,1,2].map(i=>()=>'<div class="enter">'+draw(i)+'</div>');
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+
+</script></body></html>

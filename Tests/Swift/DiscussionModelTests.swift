@@ -1,0 +1,251 @@
+import Foundation
+@testable import Cue
+
+@main
+struct DiscussionModelTests {
+    private static let first = Location.thread(42, "first")
+    private static let second = Location.thread(42, "second")
+    private static let project = Location.project(42)
+    private static let created = Location.thread(42, "created")
+    private static let files = FileManager.default
+
+    @MainActor static func main() async throws {
+        let arguments = CommandLine.arguments
+        if arguments.count == 1 {
+            let home = files.temporaryDirectory.appending(path: "cue-model-test-" + UUID().uuidString)
+            try files.createDirectory(at: home, withIntermediateDirectories: false)
+            defer { try? files.removeItem(at: home) }
+            let suite = "org.cue.tests." + UUID().uuidString
+            for phase in ["write", "restart"] {
+                let process = Process()
+                process.executableURL = URL(filePath: arguments[0])
+                process.arguments = [phase, home.path, suite]
+                var environment = ProcessInfo.processInfo.environment
+                environment["CFFIXED_USER_HOME"] = home.path
+                environment["HOME"] = home.path
+                process.environment = environment
+                try process.run()
+                process.waitUntilExit()
+                precondition(process.terminationStatus == 0, "Failed phase: " + phase)
+            }
+            return
+        }
+
+        let home = URL(filePath: arguments[2])
+        precondition(LocalMail.home.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().path)
+        precondition(LocalMail.processEnvironment["CUE_LANGUAGE"] == (Bundle.main.preferredLocalizations.first ?? "en"))
+        let expectedMailbox = home.appending(path: "Library/Application Support/Cue/Relay/mailbox.sqlite3")
+        precondition(LocalMail.mailbox.resolvingSymlinksInPath().path == expectedMailbox.resolvingSymlinksInPath().path)
+        let defaults = UserDefaults(suiteName: arguments[3])!
+        let inbox = Inbox(defaults: defaults)
+        if arguments[1] == "write" {
+            try files.createDirectory(at: LocalMail.relay, withIntermediateDirectories: true)
+            let pythonBin = home.appending(path: "Custom Python/bin")
+            try files.createDirectory(at: pythonBin, withIntermediateDirectories: true)
+            let python = pythonBin.appending(path: "python3")
+            try files.createSymbolicLink(at: python, withDestinationURL: try LocalMail.python.get())
+            let incompatibleBin = home.appending(path: "Incompatible/bin")
+            try files.createDirectory(at: incompatibleBin, withIntermediateDirectories: true)
+            try files.createSymbolicLink(at: incompatibleBin.appending(path: "python3"), withDestinationURL: URL(filePath: "/usr/bin/false"))
+            let searchPath = [incompatibleBin.path, pythonBin.path].joined(separator: ":")
+            let selectedPython = try LocalMail.findPython(in: searchPath).get()
+            precondition(selectedPython.path == python.path)
+            if case .success = LocalMail.findPython(in: incompatibleBin.path) {
+                preconditionFailure("An incompatible Python must not be used by the relay.")
+            }
+            // Known global choices from the isolated home, including a provider with no local choice.
+            try ModelChoices.shared.set("global-codex", for: .codex)
+            try ModelChoices.shared.set("global-gemini", for: .gemini)
+            try ModelChoices.shared.set("global-cursor", for: .cursor)
+
+            inbox.rememberRoute(AddressedDraft(agent: .gemini), in: first)
+            inbox.setModel("gemini-first", for: .gemini, in: first)
+            inbox.rememberRoute(AddressedDraft(agent: .cursor), in: second)
+            inbox.setModel("cursor-second", for: .cursor, in: second)
+            inbox.setModel("temporary", for: .codex, in: second)
+            inbox.setModel(nil, for: .codex, in: second)
+            inbox.setModel("", for: .cursor, in: first) // Explicit provider default, distinct from inheritance.
+            inbox.rememberRoute(AddressedDraft(agent: .codex), in: project)
+            inbox.setModel("draft-codex", for: .codex, in: project)
+            inbox.moveComposerSettings(from: project, to: created)
+            precondition(defaults.synchronize())
+            try await verifyDetection(in: home)
+            let setup = Process()
+            setup.executableURL = try LocalMail.python.get()
+            setup.arguments = ["-IB", "-c", """
+                import pathlib, sqlite3, sys
+                sys.path.insert(0, sys.argv[1])
+                import mail_store
+                path = pathlib.Path(sys.argv[2])
+                mail_store.initialize(path)
+                db = sqlite3.connect(path)
+                db.execute("INSERT INTO projects(human_key) VALUES('test-wal')")
+                db.commit()
+                db.close()
+                """, LocalMail.scripts.path, LocalMail.mailbox.path]
+            try setup.run()
+            setup.waitUntilExit()
+            precondition(setup.terminationStatus == 0)
+            precondition(!files.fileExists(atPath: LocalMail.mailbox.path + "-shm"))
+        }
+        let snapshot = try await Mailbox().snapshot()
+        precondition(snapshot.projects.contains { $0.directory == "test-wal" })
+        verifyNotifications()
+        verifyDiscussions(in: inbox)
+        try await verifyPublicationRetry()
+        try verifyConsultation()
+        precondition(inbox.problem == nil)
+        print(arguments[1] + " — verified conversations, inheritance, recipients and handoff")
+        if arguments[1] == "restart" { defaults.removePersistentDomain(forName: arguments[3]) }
+    }
+
+    @MainActor private static func verifyNotifications() {
+        let suite = "org.cue.tests.notifications." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let inbox = Inbox(defaults: defaults)
+        let project = Project(id: 42, directory: "/tmp/Parcours")
+        let messages = [1, 2].map {
+            Message(id: $0, projectID: project.id, thread: "first", subject: "Relecture", body: "Contenu",
+                    author: "Codex", date: Date(), parent: nil, readerConfirmed: false, mode: nil)
+        }
+        let snapshot = Snapshot(projects: [project], messages: messages)
+        inbox.apply(snapshot)
+        inbox.rename(first, to: "Résultats")
+        let context = NotificationContext(project: 42, directory: project.directory, thread: "first", turn: "decision")
+        let request = NotificationContext.request(message: 1, agent: "Codex", subject: "Relecture", context: context, inbox: inbox)
+        precondition(request.identifier == "cue-question-decision")
+        let expectedTitle = String(localized: "\(Agent.codex.rawValue) is waiting for your choice")
+        precondition(request.content.title == expectedTitle && request.content.body == "Parcours · Résultats")
+        let passage = NotificationPassage(message: 1, turn: "decision")
+        func open() {
+            inbox.pendingNotification = (passage, request.content.threadIdentifier)
+            inbox.apply(snapshot)
+        }
+        open()
+        precondition(inbox.selected == first && inbox.notificationDestination?.passage == passage)
+        _ = inbox.changeVisibility(of: [first], to: .archived)
+        open()
+        precondition(inbox.isArchived(first) && inbox.selected != first && inbox.archivedNotification?.passage == passage)
+        _ = inbox.changeVisibility(of: [first], to: .removed)
+        open()
+        precondition(inbox.archivedNotification == nil && inbox.notificationDestination == nil && inbox.notificationError != nil)
+        let message = NotificationContext.request(message: 2, agent: "Codex", subject: "Re: Sujet", context: nil, inbox: inbox)
+        precondition(message.identifier == "cue-message-2" && message.content.body == "Sujet")
+    }
+
+    private static func verifyPublicationRetry() async throws {
+        let mode = ChatMode(addressing: .claude, consult: true)
+        func message(_ id: Int, author: String, parent: Int? = nil) -> Message {
+            Message(id: id, projectID: 1, thread: "fil", subject: "", body: "", author: author,
+                    date: .now, parent: parent, readerConfirmed: false, mode: mode)
+        }
+        let request = message(107, author: "Vous")
+        precondition(request.fromUser && message(108, author: "You").displayAuthor == request.displayAuthor)
+        let question = message(118, author: "Claude Code", parent: 107)
+        let answer = message(138, author: "Codex", parent: 118)
+        let job: [String: Any] = ["target": 107, "retry_after": 1_796_214_550.0, "error_phase": "publication",
+                                  "error_agent": "Codex", "error_parent": 118, "error_operation": "reply"]
+        let project = Project(id: 1, directory: "/project")
+        let file = LocalMail.relay.appending(path: "project-1.chat.waiting-107.json")
+        try JSONSerialization.data(withJSONObject: job).write(to: file, options: .atomic)
+        let reports = try await PublicationRetry.load(project: project, requests: [request], replies: [107: [question]])
+        let retry = reports[request.id]
+        precondition(retry?.agent == .codex && retry?.retryAt.timeIntervalSince1970 == 1_796_214_550.0)
+        if let retry {
+            let today = Calendar.current.isDateInToday(retry.retryAt)
+            let time = retry.retryAt.formatted(date: today ? .omitted : .abbreviated, time: .shortened)
+            precondition(retry.caption.contains(time) && retry.caption.contains(retry.title))
+        }
+        precondition(PublicationRetry(job: job, request: request, replies: [question, answer]) == nil)
+        try files.removeItem(at: file)
+        var generationError = job
+        generationError["error_phase"] = "generation"
+        precondition(PublicationRetry(job: generationError, request: request, replies: [question]) == nil)
+    }
+
+    @MainActor private static func verifyDiscussions(in inbox: Inbox) {
+        var draft = AddressedDraft(text: "@Cursor @Gemini Relis `@Claude` et contacte test@exemple.fr", agent: .claude)
+        draft.mentionModels = [.cursor: "model-c", .gemini: "model-g"]
+        precondition(draft.recipients == [.gemini, .cursor])
+        precondition(draft.models(over: ["Cursor Agent": "global"])["Cursor Agent"] == "model-c")
+        precondition(ChatMode(rawValue: draft.route.rawValue)?.recipients == draft.recipients)
+        draft.text = draft.text.replacingOccurrences(of: "@Gemini", with: "")
+        precondition(draft.route == .addressCursor)
+        draft.text += " @Codex."
+        precondition(draft.recipients == [.codex, .cursor])
+        draft.mentionModels = nil
+        draft.text = "@ensemble relecture"
+        precondition(draft.obsoleteEnsemble && !draft.route.isConsultation)
+        precondition(ChatMode(rawValue: "group-cursor+unknown") == nil)
+        precondition(ChatMode(topicMode: "group-12") == ChatMode(recipients: [.claude, .codex]))
+        precondition(ChatMode(topicMode: "group-1234")?.recipients == Agent.allCases)
+        precondition(ChatMode(topicMode: "group-15") == nil)
+        let firstDraft = inbox.composerDraft(for: first, lastAgent: .claude)
+        let secondDraft = inbox.composerDraft(for: second, lastAgent: .claude)
+        precondition(firstDraft.agent == .gemini && firstDraft.route == .addressGemini && firstDraft.recipients == [.gemini])
+        precondition(secondDraft.agent == .cursor && secondDraft.route == .addressCursor && secondDraft.recipients == [.cursor])
+        precondition(inbox.models(for: first)[Agent.gemini.rawValue] == "gemini-first")
+        precondition(inbox.models(for: second)[Agent.gemini.rawValue] == "global-gemini")
+        precondition(inbox.models(for: second)[Agent.cursor.rawValue] == "cursor-second")
+        precondition(inbox.models(for: first)[Agent.cursor.rawValue] == "")
+        precondition(inbox.models(for: second)[Agent.codex.rawValue] == "global-codex")
+        let moved = inbox.composerDraft(for: created, lastAgent: nil)
+        precondition(moved.agent == .codex && moved.route.primary == .codex && moved.recipients == [.codex])
+        precondition(inbox.models(for: created)[Agent.codex.rawValue] == "draft-codex")
+        precondition(inbox.models(for: project)[Agent.codex.rawValue] == "global-codex")
+        let cleared = inbox.composerDraft(for: project, lastAgent: .cursor)
+        precondition(cleared.recipients == [.cursor])
+        for agent in [Agent.gemini, .cursor] {
+            let mode = ChatMode(addressing: agent, consult: true)
+            precondition(mode.primary == agent && mode.replies == 1)
+        }
+    }
+
+    @MainActor private static func verifyConsultation() throws {
+        var draft = AddressedDraft(text: "@Codex confie à @Claude la vérification du lot B.", agent: .claude)
+        precondition(draft.recipients == [.codex])
+        precondition(draft.messageBody.contains("@Claude"))
+        draft.mentionModels = [.codex: "selected-codex"]
+        precondition(draft.models(over: [:])["Codex"] == "selected-codex")
+        draft.agent = .codex
+        draft.text = "Demande à @Claude son avis."
+        precondition(draft.recipients == [.codex])
+        draft.text = "@Claude, demande un avis à @Codex."
+        precondition(draft.recipients == [.claude])
+        draft.text = "@Claude vérifie le lot A. @Codex vérifie le lot B."
+        precondition(draft.route.isGroup)
+        draft.text = "@Claude et @Codex vérifiez le total."
+        precondition(draft.route.isGroup)
+        draft.text = "@Claude vérifie le lot B."
+        precondition(draft.recipients == [.claude])
+        draft.text = "@Codex explique la commande `demande à @Claude`."
+        precondition(draft.recipients == [.codex])
+        for text in ["la discussion «Parcours»", "the conversation “Parcours”", "a discussion Parcours"] {
+            precondition(ComposerToken.reference(in: text, at: text.endIndex)?.name == "Parcours")
+        }
+        let old = Data(#"{"text":"Analyse.","agent":"Codex","extensions":[],"consultationLead":"Codex","consult":true}"#.utf8)
+        let restored = try JSONDecoder().decode(AddressedDraft.self, from: old)
+        precondition(restored.recipients == [.codex])
+        precondition(ChatMode(topicMode: "consult-codex")?.turns == [.codex, .claude, .codex])
+    }
+
+    @MainActor private static func verifyDetection(in home: URL) async throws {
+        let bin = home.appending(path: "bin")
+        try files.createDirectory(at: bin, withIntermediateDirectories: false)
+        let choices = ModelChoices.shared
+        await choices.refreshIfNeeded(searchPath: bin.path)
+        precondition(choices.installed.isEmpty)
+        let fixture = bin.appending(path: "cursor-agent")
+        try "#!/bin/sh\n[ \"$1\" = --list-models ] || exit 3\necho 'fixture-model - Fixture model'\n"
+            .write(to: fixture, atomically: true, encoding: .utf8)
+        try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fixture.path)
+        await choices.refreshIfNeeded(searchPath: bin.path)
+        precondition(choices.installed == [.cursor])
+        precondition(choices.options[.cursor]?.contains { $0.id == "fixture-model" } == true)
+        try files.removeItem(at: fixture)
+        await choices.refreshIfNeeded(searchPath: bin.path)
+        precondition(choices.installed.isEmpty && choices.options[.cursor] == nil)
+        print("Agent detection passed before installation, after installation with a model, and after removal.")
+    }
+}

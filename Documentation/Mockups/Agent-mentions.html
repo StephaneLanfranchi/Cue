@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue · Mention an agent</title><style>
+*{box-sizing:border-box}html{font:14px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}body{margin:0;color-scheme:dark;--desk:#171715;--win:#1b1b1a;--panel:#282825;--sub:#b3b0a7;--line:#45443e;--soft:#363530;--text:#f0efe9;--gold:#f5cf76;--ink:#24231f;--tint:#d49b80;background:var(--desk);color:var(--text);-webkit-font-smoothing:antialiased}body.light{color-scheme:light;--desk:#e9e7e0;--win:#faf9f6;--panel:#fffefa;--sub:#605d54;--line:#d5d1c8;--soft:#eeece5;--text:#24231f;--gold:#795607;--ink:#faf9f6;--tint:#944d37}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:transparent;border:0;border-radius:6px}button:hover{background:var(--soft)}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}svg.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}.symbols{width:0;height:0;position:absolute}.lab{max-width:1130px;margin:auto;padding:17px 18px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);font-size:12px;color:var(--sub)}.lab strong{color:var(--gold);font-size:19px;letter-spacing:-.7px}.lab nav{margin-left:auto;display:flex;align-items:center;gap:12px}.lab a{color:inherit;text-decoration:none}.lab [aria-current]{background:var(--soft);border-radius:5px;padding:5px 8px;color:var(--text)}.lab button{border:1px solid var(--line);color:inherit;padding:5px 8px}
+#stage{width:min(920px,calc(100% - 36px));margin:clamp(22px,6vh,60px) auto 85px}.window{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--win);box-shadow:0 12px 40px #0002}.titlebar{height:44px;border-bottom:1px solid var(--soft);display:flex;align-items:center;gap:20px;padding:0 18px;font-size:13px;font-weight:550}.traffic{display:inline-flex;gap:6px}.traffic i{width:10px;height:10px;border-radius:50%;background:#df7069}.traffic i:nth-child(2){background:#dcb961}.traffic i:last-child{background:#80ab7b}.room{padding:24px clamp(14px,5vw,60px) 25px;height:clamp(450px,66vh,640px);display:flex;flex-direction:column}.history{flex:1;overflow:auto;line-height:1.55}.bubble{max-width:75%;width:fit-content;margin:6px 0 24px auto;background:var(--panel);border-radius:13px 13px 4px 13px;padding:9px 13px}.bubble small{display:block;color:var(--sub);margin-top:5px}.reply{max-width:440px}.reply b{display:flex;align-items:center;gap:7px}.reply .icon{color:var(--tint)}code{font-size:.92em}.composer{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:10px 12px}.composer textarea{width:100%;min-height:44px;resize:none;border:0;background:transparent;padding:3px;line-height:1.5}.composer textarea:focus{outline:none}.composer:focus-within{border-color:var(--sub)}.sendrow,.dialoghead,.search,.actions,.agentRow,.pair,.crumb,.confirm{display:flex;align-items:center;gap:9px}.sendrow{justify-content:space-between;font-size:12px;color:var(--sub)}.send{background:var(--gold);color:var(--ink);width:32px;height:32px;border-radius:50%;flex:none}.send:hover,.confirm:hover{filter:brightness(.93);background:var(--gold)}.send:disabled,.confirm:disabled{background:var(--soft);color:var(--sub);opacity:.55;cursor:default}.hint{margin:13px 0;color:var(--sub);font-size:12px;text-align:center}
+dialog{inset:auto;position:fixed;max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px);width:390px;padding:0;margin:0;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:13px;box-shadow:0 14px 40px #0004;overflow:auto}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:transparent}dialog.wide{inset:0;margin:auto;width:min(590px,calc(100% - 24px));height:max-content}dialog.wide::backdrop{background:#0005}.dialoghead{padding:13px 14px 8px 16px;justify-content:space-between}.dialoghead h2{margin:0;font-size:15px;letter-spacing:-.15px}.close,.back{width:27px;height:27px;display:grid;place-items:center;color:var(--sub)}.search{flex:none;margin:3px 13px 7px;padding:8px 10px;background:var(--win);border:1px solid var(--line);border-radius:7px;color:var(--sub)}.search:focus-within{border-color:var(--sub)}.search input{padding:0;border:0;background:none;width:100%;outline:none;color:var(--text)}.lists{overflow:auto;min-height:0;padding:4px 6px 6px;max-height:270px;scrollbar-width:thin}.pair,.agentRow{width:100%;text-align:left;padding:9px 10px;min-height:38px}.pair .meta,.agentRow .meta{margin-left:auto}.meta,.eyebrow,.empty,.tagline{font-size:12px;color:var(--sub)}.eyebrow{font-size:11px;font-weight:580;padding:10px 10px 5px}.glyph{display:inline-grid;place-items:center;width:25px;height:25px;border:1px solid var(--line);border-radius:7px;color:var(--sub)}.claude{color:var(--tint)}.codex{color:#8eaf98}.gemini{color:#94a9cc}.cursor{color:var(--sub)}.split{display:grid;grid-template-columns:45% 55%;min-height:210px}.split>div:first-child{border-right:1px solid var(--line)}.split .lists{max-height:230px}.selected{background:var(--soft)}.check{color:var(--gold)}.foot{flex:none;border-top:1px solid var(--line);padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px}.pill{font-size:12px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:3px 5px}.pill svg{width:12px}.tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.confirm{background:var(--gold);color:var(--ink);font-weight:550;font-size:12px;padding:7px 10px;white-space:nowrap}.empty{padding:10px}.chev svg{width:13px}.stepLead{display:flex;align-items:center;gap:5px}.cut{height:1px;background:var(--line);margin:3px 7px}.stepTitle{font-size:11px;color:var(--sub);padding:2px 16px 8px}.foot kbd{font:11px ui-monospace,monospace}.agentRow:disabled{opacity:.55;cursor:default}
+@media(max-width:550px){#stage{width:calc(100% - 16px);margin-top:16px}.lab{gap:7px;padding:12px 8px}.lab nav{gap:5px}.split{grid-template-columns:46% 54%}.foot{flex-wrap:wrap}.room{padding:16px 12px}.bubble{max-width:90%}.titlebar{gap:12px}.lists{max-height:220px}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:reveal .13s ease-out}@keyframes reveal{from{opacity:0;transform:translateY(3px)}}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+.inkEditor{position:relative}.inkEditor textarea,.inkEditor #mirror{font:inherit;line-height:1.5;letter-spacing:normal;padding:3px;white-space:pre-wrap;overflow-wrap:break-word;margin:0;box-sizing:border-box}.inkEditor textarea{position:relative;color:transparent;caret-color:var(--text);display:block}.inkEditor #mirror{position:absolute;inset:0;overflow:hidden;pointer-events:none}.composer :not(.inkEditor)>#mirror{display:none}mark{color:var(--gold);background:color-mix(in srgb,var(--gold) 15%,transparent);border-radius:3px;text-decoration:underline;text-underline-offset:2px}</style></head><body><svg class="symbols" aria-hidden="true"><symbol id="i-messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="i-terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-layers-intersect" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 4m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+  <path d="M4 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="i-code" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 8l-4 4l4 4" />
+  <path d="M17 8l4 4l-4 4" />
+  <path d="M14 4l-4 16" />
+</symbol><symbol id="i-x" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M18 6l-12 12" />
+  <path d="M6 6l12 12" />
+</symbol><symbol id="i-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l5 5l10 -10" />
+</symbol><symbol id="i-plus" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 5l0 14" />
+  <path d="M5 12l14 0" />
+</symbol><symbol id="i-chevron-down" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 9l6 6l6 -6" />
+</symbol><symbol id="i-pencil" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+  <path d="M13.5 6.5l4 4" />
+</symbol><symbol id="i-settings" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+  <path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" />
+</symbol><symbol id="i-send" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 14l11 -11" />
+  <path d="M21 3l-6.5 18a.55 .55 0 0 1 -1 0l-3.5 -7l-7 -3.5a.55 .55 0 0 1 0 -1l18 -6.5" />
+</symbol><symbol id="i-search" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0" />
+  <path d="M21 21l-6 -6" />
+</symbol><symbol id="i-arrow-left" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M5 12l14 0" />
+  <path d="M5 12l6 6" />
+  <path d="M5 12l6 -6" />
+</symbol></svg><header class="lab"><strong>Cue</strong> / Mockups<nav><a href="Agent-mentions.html" aria-current="page">Mention with @</a><a href="Inline-mentions.html">In the thread</a><a href="Extension-library.html">Library</a><button id="theme">Light</button></nav></header><main id="stage"></main><dialog id="chooser" aria-labelledby="dialogTitle"></dialog>
+<nav class="proto-picker" aria-label="Variants"><span class="proto-picker-highlight" aria-hidden="true"></span><button class="proto-picker-item" data-active aria-current="true">Search</button><button class="proto-picker-item">Columns</button><button class="proto-picker-item">By step</button></nav>
+<script>const agents=[
+ {id:'claude',name:'Claude Code',alias:'claude',icon:'messages',models:['Sonnet','Opus','Haiku']},
+ {id:'codex',name:'Codex',alias:'codex',icon:'terminal-2',models:['GPT-5.3-Codex','GPT-5.2']},
+ {id:'gemini',name:'Gemini CLI',alias:'gemini',icon:'layers-intersect',models:['Auto','Pro','Flash']},
+ {id:'cursor',name:'Cursor Agent',alias:'cursor',icon:'code',models:['Auto','Composer']}
+];
+const agent=id=>agents.find(a=>a.id===id);
+const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const icon=id=>'<svg class="icon" aria-hidden="true"><use href="#i-'+id+'"></use></svg>';
+
+
+const dialog=document.querySelector('#chooser');
+const modes=["Search","Columns","By step"];
+const states=modes.map(()=>({draft:'',dest:{},sent:[]}));
+let mode=0, draftState=states[0], edit={}, token=null, activeID='claude', step=0;
+const fallback={claude:agents[0].models[0]};
+const recipients=()=>Object.keys(draftState.dest).length?draftState.dest:fallback;
+const describe=map=>Object.entries(map).map(([id,m])=>agent(id).name+' · '+m).join(' / ');
+const glyph=id=>'<span class="glyph '+id+'">'+icon(agent(id).icon)+'</span>';
+const inlineTokens=text=>[...text.matchAll(/(?:\x60{3}[\s\S]*?(?:\x60{3}|$)|\x60[^\x60\n]*(?:\x60|$))|(?<![\w.%+/@-])@(claude|codex|gemini|cursor)\b/gi)].filter(m=>m[1]);
+function highlighted(text){let html='',last=0;for(const m of inlineTokens(text)){html+=escapeHTML(text.slice(last,m.index))+'<mark>'+escapeHTML(m[0])+'</mark>';last=m.index+m[0].length}return html+escapeHTML(text.slice(last))}
+function syncInline(d){
+ if(mode!==0)return;
+ const ids=new Set(inlineTokens(d.value).map(m=>m[1].toLowerCase()));
+ draftState.dest=Object.fromEntries([...ids].map(id=>[id,draftState.dest[id]??agent(id).models[0]]));
+ const mirror=document.querySelector('#mirror');mirror.innerHTML=highlighted(d.value)+'\n';mirror.scrollTop=d.scrollTop;
+ document.querySelector('#to').textContent="To "+describe(recipients())
+}
+function thread(){
+ return "<article class=\"window\"><header class=\"titlebar\"><span class=\"traffic\" aria-hidden=\"true\"><i></i><i></i><i></i></span>Review the Swift parser</header><div class=\"room\"><div class=\"history\"><div class=\"bubble\">What does <code>parseID(_:)</code> if the string is empty?</div><div class=\"reply\"><b>"+icon('messages')+"Claude Code</b><p>The parser returns <code>nil</code>. The whitespace-only string still needs a test.</p></div>"+draftState.sent.map(e=>'<div class="bubble">'+(mode===0?highlighted(e.text):escapeHTML(e.text))+"<small>To "+escapeHTML(e.to)+'</small></div>').join('')+'</div><div class="composer"><div class="'+(mode===0?'inkEditor':'')+'"><div id="mirror" aria-hidden="true">'+(mode===0?highlighted(draftState.draft):'')+"</div><textarea id=\"draft\" aria-label=\"Message\" rows=\"2\" placeholder=\"Write a message or type @ to mention an agent…\">"+escapeHTML(draftState.draft)+"</textarea></div><div class=\"sendrow\"><span id=\"to\">To "+escapeHTML(describe(recipients()))+"</span><button class=\"send\" id=\"send\" aria-label=\"Simulate sending\" "+(draftState.draft.trim()?'':'disabled')+'>'+icon('send')+"</button></div></div></div></article><p class=\"hint\">Type @ in the message to try it · Local simulation</p>";
+}
+const variants=modes.map((_,i)=>()=>{if(dialog.open)dialog.close();token=null;mode=i;draftState=states[i];return thread()});
+function positionDialog(){
+ if(mode===1)return;
+ const anchor=document.querySelector('.composer').getBoundingClientRect();
+ const top=Math.max(8,anchor.top-dialog.offsetHeight-7);
+ dialog.style.top=top+'px';
+ dialog.style.left=Math.max(8,Math.min(innerWidth-dialog.offsetWidth-8,anchor.left))+'px';
+}
+function openPicker(start,end,q){
+ token={start,end};edit={...draftState.dest};activeID=Object.keys(edit)[0]||'claude';step=0;
+ dialog.className=mode===1?'wide':'';dialog.removeAttribute('style');
+ dialog.innerHTML="<header class=\"dialoghead\"><div class=\"stepLead\" id=\"stepLead\"></div><button class=\"close\" id=\"dismiss\" aria-label=\"Cancel\">"+icon('x')+'</button></header><label class="search">'+icon('search')+"<input autocomplete=\"off\" id=\"filter\" aria-label=\"Search agents or models\"></label><div id=\"results\"></div><footer class=\"foot\"></footer>";
+ dialog.querySelector('#filter').value=q;
+ dialog.showModal();updateDialog();dialog.querySelector('#filter').focus();
+}
+const normalized=s=>s.toLocaleLowerCase('en').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const pairs=()=>agents.flatMap(a=>a.models.map(m=>({a,m})));
+function modelRow(a,m,withAgent){
+ const checked=edit[a.id]===m;
+ return '<button class="pair" data-id="'+a.id+'" data-model="'+escapeHTML(m)+'" aria-pressed="'+checked+'">'+(withAgent?glyph(a.id):'')+'<span>'+escapeHTML(m)+'</span><span class="meta">'+(withAgent?a.name:'')+(checked?' <span class="check">'+icon('check')+'</span>':'')+'</span></button>';
+}
+function agentRow(a){return '<button class="agentRow '+(mode===1&&activeID===a.id?'selected':'')+'" data-agent="'+a.id+'" aria-label="'+a.name+'">'+glyph(a.id)+a.name+'<span class="meta chev">'+(edit[a.id]?icon('check'):'')+(mode===2?' ›':'')+'</span></button>'}
+function updateDialog(){
+ const query=normalized(dialog.querySelector('#filter').value.trim()),text= query==='ensemble'?'':query;
+ const matching=pairs().filter(({a,m})=>normalized(a.name+' '+m).includes(text));
+ const filteredAgents=agents.filter(a=>matching.some(p=>p.a===a));
+ const no="<p class=\"empty\">No results.</p>";
+ const head=document.querySelector('#stepLead'),body=document.querySelector('#results'),filter=document.querySelector('#filter');
+ head.innerHTML=(mode===2&&step===1?"<button class=\"back\" data-back aria-label=\"Back to agents\">"+icon('arrow-left')+'</button>':'')+'<h2 id="dialogTitle">'+(mode===2&&step===1?agent(activeID).name:mode===1?"Message recipients":"Mention an agent")+'</h2>';
+ filter.placeholder=mode===2&&step===1?"Search models…":"Search agents or models…";
+ if(mode===0){
+  const first=matching.filter(p=>p.m===p.a.models[0]),more=matching.filter(p=>p.m!==p.a.models[0]);
+  const section=(items,label)=>items.length?'<div class="eyebrow">'+label+'</div>'+items.map(p=>modelRow(p.a,p.m,true)).join(''):'';
+  body.innerHTML='<div class="lists">'+(section(first,"Default models")+section(more,"Other models")||no)+'</div>';
+ }else if(mode===1){
+  if(filteredAgents.length&&!filteredAgents.some(a=>a.id===activeID))activeID=filteredAgents[0].id;
+  body.innerHTML='<div class="split"><div class="lists"><div class="eyebrow">Agents</div>'+filteredAgents.map(agentRow).join('')+"</div><div class=\"lists\"><div class=\"eyebrow\">Models</div>"+(matching.filter(p=>p.a.id===activeID).map(p=>modelRow(p.a,p.m,false)).join('')||no)+'</div></div>';
+ }else{
+  const rows=step===0?filteredAgents.map(agentRow).join(''):matching.filter(p=>p.a.id===activeID).map(p=>modelRow(p.a,p.m,false)).join('');
+  body.innerHTML='<div class="stepTitle">'+(step===0?"Choose agent":"Choose model")+'</div><div class="lists">'+(rows||no)+'</div>';
+ }
+ const tags=Object.keys(edit).map(id=>'<button class="pill" data-remove="'+id+"\" aria-label=\"Remove "+agent(id).name+'" title="'+escapeHTML(edit[id])+'">'+agent(id).name+' · '+escapeHTML(edit[id])+' '+icon('x')+'</button>').join('');
+ dialog.querySelector('.foot').innerHTML='<div class="tags">'+(tags||"<span class=\"tagline\">This message only</span>")+'</div>'+(mode===1||Object.keys(draftState.dest).length?'<button class="confirm" data-confirm '+(!Object.keys(edit).length&&!Object.keys(draftState.dest).length?'disabled':'')+'>'+(Object.keys(edit).length?"Confirm":"Back to Claude Code")+'</button>':"<span class=\"meta\"><kbd>esc</kbd> Close</span>");
+ positionDialog();
+}
+function finish(apply,insertID){
+ if(!token)return;
+ if(apply)draftState.dest={...edit};
+ const d=document.querySelector('#draft');const replacement=mode===0&&insertID?'@'+insertID[0].toUpperCase()+insertID.slice(1)+(/\s/.test(d.value[token.end]??'')?'':' '):'';
+ d.setRangeText(replacement,token.start,token.end,'end');if(mode===0&&apply){for(const m of inlineTokens(d.value).reverse()){if(!edit[m[1].toLowerCase()])d.setRangeText('',m.index,m.index+m[0].length,'preserve')}}
+ draftState.draft=d.value;syncInline(d);
+ document.querySelector('#to').textContent="To "+describe(recipients());
+ document.querySelector('#send').disabled=!d.value.trim();token=null;dialog.close();d.focus();
+}
+dialog.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b){if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom)finish(false)}return}
+ if(b.id==='dismiss'){finish(false);return}
+ if(b.hasAttribute('data-confirm')){finish(true);return}
+ if(b.hasAttribute('data-back')){step=0;dialog.querySelector('#filter').value=''}
+ else if(b.dataset.remove){delete edit[b.dataset.remove]}
+ else if(b.dataset.agent){activeID=b.dataset.agent;step=1;if(mode===2){const f=dialog.querySelector('#filter');if(normalized(agent(activeID).name).includes(normalized(f.value)))f.value=''}}
+ else if(b.dataset.model){edit[b.dataset.id]=b.dataset.model;if(mode!==1){finish(true,b.dataset.id);return}}
+ updateDialog();const next=b.dataset.model?[...dialog.querySelectorAll('[data-model]')].find(x=>x.dataset.model===b.dataset.model):null;
+ (next||dialog.querySelector('#filter')).focus()
+});
+dialog.addEventListener('cancel',e=>{e.preventDefault();finish(false)});
+dialog.addEventListener('input',e=>{if(e.target.id==='filter')updateDialog()});
+dialog.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.stopPropagation();return}
+ if(e.key==='Enter'&&e.target.id==='filter'){e.preventDefault();dialog.querySelector(mode===1?'#results [data-model]':'#results button:not(:disabled)')?.click();return}
+ if(['ArrowDown','ArrowUp'].includes(e.key)){const rows=[...dialog.querySelectorAll('#results button')];if(!rows.length)return;e.preventDefault();let i=rows.indexOf(document.activeElement);rows[(i+(e.key==='ArrowDown'?1:-1)+rows.length)%rows.length].focus()}
+ if(['ArrowLeft','ArrowRight','r','R','1','2','3'].includes(e.key))e.stopPropagation();
+});
+document.addEventListener('input',e=>{
+ if(e.target.id!=='draft'||e.isComposing)return;const d=e.target;draftState.draft=d.value;syncInline(d);document.querySelector('#send').disabled=!d.value.trim();
+ const match=d.value.slice(0,d.selectionStart).match(/(?:^|[\s([{])@([\w.-]*)$/);
+ if(match){const end=d.selectionStart;openPicker(end-match[1].length-1,end,match[1])}
+});
+function send(){
+ if(dialog.open||!draftState.draft.trim())return;
+ const pending=/(?:^|[\s([{])@([\w.-]*)/.exec(draftState.draft);
+ if(mode!==0&&pending){const end=pending.index+pending[0].length;openPicker(end-1-pending[1].length,end,pending[1]);return}
+ draftState.sent.push({text:draftState.draft,to:describe(recipients())});draftState.dest={};draftState.draft='';
+ document.querySelector('#stage').innerHTML=thread();const h=document.querySelector('.history');h.scrollTop=h.scrollHeight;document.querySelector('#draft').focus()
+}
+document.addEventListener('scroll',e=>{if(e.target.id==='draft'&&mode===0)document.querySelector('#mirror').scrollTop=e.target.scrollTop},true);
+document.addEventListener('click',e=>{if(e.target.closest('#send'))send()});
+document.addEventListener('keydown',e=>{if(e.target.id==='draft'&&(e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();send()}});
+window.addEventListener('resize',()=>{if(dialog.open)positionDialog()});window.addEventListener('scroll',()=>{if(dialog.open)positionDialog()});
+document.querySelector('#theme').onclick=e=>{e.target.textContent=document.body.classList.toggle('light')?"Dark":"Light"};
+
+
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script></body></html>

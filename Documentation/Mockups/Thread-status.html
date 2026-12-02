@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cue · Thread status</title>
+<style>
+:root{color-scheme:dark;--bg:#181818;--panel:#232321;--raised:#302f2a;--line:#393935;--text:#f0efe9;--body:#d1cec6;--muted:#b3b0a7;--faint:#918f87;--gold:#f5cf76;--green:#9cb7a5;--red:#e5a099;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f7f7f7;--panel:#eeede9;--raised:#e8e5de;--line:#d5d1c8;--text:#24231f;--body:#45433d;--muted:#605d54;--faint:#6f6b61;--gold:#795607;--green:#38694a;--red:#9f483f}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}button,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}button:hover,select:hover{background:var(--panel)}[hidden]{display:none!important}.wrap{max-width:832px;padding:0 40px;margin:auto}.mast{border-bottom:1px solid var(--line)}.mast .wrap{min-height:60px;display:flex;align-items:center;gap:12px}.app{width:26px;height:26px;object-fit:contain}.appname{font-weight:650}.slash{color:var(--faint)}.pagetitle{font-size:14px;color:var(--muted)}
+main{padding-top:35px!important;padding-bottom:35px!important}h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.04em;line-height:1.15;margin:0 0 17px;font-weight:625}.variants{display:flex;gap:4px;width:fit-content;padding:3px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.variants button{color:var(--muted);padding:5px 12px;border-radius:5px;font-size:13px;font-weight:540}.variants [aria-pressed=true]{background:var(--raised);color:var(--text);box-shadow:0 1px 3px #0002}.description{font-size:14px;color:var(--muted);margin:10px 0 28px}.thread{border:1px solid var(--line);border-radius:12px;overflow:hidden}.thread-head{font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:12px 19px;color:var(--body)}.inside{padding:22px 24px}.bubble{border-radius:10px;background:var(--panel);padding:10px 14px;max-width:83%;width:fit-content;margin:0 0 20px auto}.from{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.from time,small{font-size:12px;color:var(--muted);font-weight:400}.bubble p,.reply p{font-size:14px;margin:5px 0 0;line-height:1.55}.logo{height:15px;width:15px;object-fit:contain;vertical-align:-2px}.address{display:inline-flex;gap:4px;align-items:center;padding:0 4px;line-height:1.36;vertical-align:baseline;font-size:.92em;font-weight:580;border:1px solid color-mix(in srgb,var(--body) 28%,transparent);border-radius:4px}.address .logo{width:12px;height:12px}.ic{display:inline-block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-2px}
+.band{border-block:1px solid var(--line)}.toggle{width:100%;padding:11px 1px;display:flex;gap:11px;align-items:center;text-align:left;min-height:52px}.toggle:hover{background:color-mix(in srgb,var(--body) 3%,transparent)}.statecopy{min-width:0;flex:1}.status{font-size:14px;font-weight:560}.note{font-size:12px;color:var(--muted);display:block}.count{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}.chev{color:var(--muted);transition:transform 150ms ease-out}.toggle[aria-expanded=true] .chev{transform:rotate(180deg)}.indicator{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;color:var(--body)}.active{color:var(--gold)}.done{color:var(--green)}.fault{color:var(--red)}.input{color:var(--gold)}.spin{display:inline-block;animation:rotate 1.15s linear infinite}.sweep{position:relative;display:inline-block;padding-bottom:4px;color:var(--text);font-weight:630}.sweep:after{content:"";position:absolute;bottom:1px;height:1.5px;left:0;right:0;background:linear-gradient(90deg,transparent 10%,var(--gold) 48%,transparent 84%) 100% 0 / 220% 100%;animation:underline 2s ease-in-out infinite}.people{display:flex;align-items:center;flex-wrap:wrap;gap:7px 17px}.person{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px;font-weight:540}.person .ic{width:13px;height:13px}.people+.note{margin-top:4px}.timeline{margin:0;padding:4px 1px 13px;list-style:none}.timeline li{display:grid;grid-template-columns:58px 98px minmax(0,1fr);align-items:baseline;gap:9px;padding:5px 0;font-size:13px}.timeline time{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}.by{color:var(--muted);display:inline-flex;gap:6px;align-items:center}.by .logo{width:13px;height:13px}.reply{padding:16px 0 0}.reply p{padding-left:23px;color:var(--body)}code{font: .92em ui-monospace,Menlo,monospace}.answers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0 23px}.answers button,.play{border:1px solid var(--line);border-radius:6px;padding:4px 9px;font-size:13px}.answers button:hover,.play:hover{border-color:var(--faint)}.lab{margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.lab select{max-width:100%;border:1px solid var(--line);background:var(--bg);padding:5px 8px;border-radius:5px;font-size:13px}.lab label{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}.lab .reduce{margin-left:auto}.reduce input{accent-color:var(--gold)}.play:disabled{opacity:.45;cursor:default}.play{display:inline-flex;align-items:center;gap:5px}.fresh{animation:appear 180ms ease-out}.draw{animation:appear 190ms ease-out}
+@keyframes rotate{to{transform:rotate(360deg)}}@keyframes underline{0%,12%{background-position:100% 0}88%,100%{background-position:0 0}}@keyframes appear{from{opacity:.3;transform:translateY(2px)}to{opacity:1;transform:none}}
+:root[data-reduce=true] *, :root[data-reduce=true] *:after{animation:none!important;transition:none!important}:root[data-reduce=true] .sweep:after{background:var(--gold)}
+@media(prefers-reduced-motion:reduce){*,*:after{animation:none!important;transition:none!important}.sweep:after{background:var(--gold)}}
+@media(max-width:600px){.wrap{padding-inline:16px}main{padding-top:23px!important}.inside{padding:16px 12px}.bubble{max-width:98%}.variants button{padding-inline:9px}.people{gap:4px 8px}.timeline li{grid-template-columns:48px minmax(0,1fr);row-gap:2px}.timeline .action{grid-column:2}.lab .reduce{margin-left:0}.count{font-size:11px}.description{min-height:42px;margin-bottom:16px}}
+
+/* One stable place for each agent and one 16 px status glyph. */
+.people.refined{position:relative;gap:8px 23px;min-height:23px}
+.refined .person{gap:6px;line-height:20px;transition:color 160ms ease-out}
+.person[data-state=wait],.person[data-state=done]{color:var(--muted)}.person[data-state=active]{color:var(--text)}
+.person .glyph{display:inline-grid;width:16px;height:16px;place-items:center}
+.glyph .ic,.glyph svg{width:16px;height:16px}
+.glyph .meter{fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.meter .rim{stroke:currentColor;opacity:.24}
+.meter .arc{stroke:var(--gold);transform-origin:12px 12px;animation:rotate 1.32s linear infinite,arc-length 1.76s ease-in-out infinite;stroke-dasharray:53 100}
+@keyframes arc-length{0%,100%{stroke-dasharray:34 100}50%{stroke-dasharray:74 100}}
+.meter .outline,.meter .tick{stroke:var(--green)}
+.meter .outline{opacity:.74}.meter .tick{stroke-width:2}
+.just-done .outline{animation:seal 260ms ease-out both}
+.just-done .tick{animation:ink 260ms 70ms cubic-bezier(.16,.76,.22,1) both;stroke-dasharray:1}
+@keyframes seal{from{stroke-dasharray:55 100;opacity:.32}to{stroke-dasharray:100 100;opacity:.74}}
+@keyframes ink{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.just-input svg,.just-fault svg{animation:arrive 220ms ease-out}
+@keyframes arrive{from{opacity:.45;transform:scale(.88)}to{opacity:1;transform:none}}
+.people.refined+.note{margin-top:7px;line-height:1.5}.note .delivery{color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.relay-streak{position:absolute;height:1.5px;pointer-events:none;border-radius:2px;transform-origin:left;background:linear-gradient(90deg,transparent,var(--gold));animation:pass 540ms cubic-bezier(.32,.08,.2,1) both}
+@keyframes pass{0%{opacity:0;clip-path:inset(0 100% 0 0)}20%{opacity:1}64%{clip-path:inset(0 5% 0 34%)}100%{opacity:0;clip-path:inset(0 0 0 98%)}}
+.note-in{animation:caption-in 220ms ease-out}.new-event{animation:caption-in 180ms ease-out}
+@keyframes caption-in{from{opacity:.35;transform:translateY(2px)}to{opacity:1;transform:none}}
+:root[data-reduce=true] .relay-streak{display:none}
+@media(prefers-reduced-motion:reduce){.relay-streak{display:none}}
+@media(max-width:600px){.people.refined{gap:5px 12px}.refined .person{gap:4px}}
+.logo{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}</style></head>
+<body><svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="agent-messages" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" /><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" /></symbol><symbol id="agent-terminal-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 9l3 3l-3 3" /><path d="M13 15l3 0" /><path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /></symbol><symbol id="agent-layers-intersect" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 4m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" /><path d="M4 8m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" /></symbol></defs></svg><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0" style="position:absolute"><defs><symbol id="tabler-loader-2" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 3a9 9 0 1 0 9 9" /></symbol>
+<symbol id="tabler-clock" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+  <path d="M12 7v5l3 3" /></symbol>
+<symbol id="tabler-circle-check" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M9 12l2 2l4 -4" /></symbol>
+<symbol id="tabler-messages" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" /></symbol>
+<symbol id="tabler-alert-circle" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0" />
+  <path d="M12 8v4" />
+  <path d="M12 16h.01" /></symbol>
+<symbol id="tabler-chevron-down" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 9l6 6l6 -6" /></symbol>
+<symbol id="tabler-player-play" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M7 4v16l13 -8z" /></symbol>
+<symbol id="tabler-player-pause" viewBox="0 0 24 24"><path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M6 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" />
+  <path d="M14 5m0 1a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1z" /></symbol>
+</defs></svg><header class="mast"><div class="wrap"><img class="app" src="../../Cue/Resources/AppIconSource.png" alt=""><span class="appname">Cue</span><span class="slash">/</span><span class="pagetitle">Mockups</span></div></header>
+<main class="wrap"><h1>Thread status</h1><nav class="variants" aria-label="Variant"></nav><p class="description" id="description"></p>
+<section class="thread" aria-label="Sample discussion"><header class="thread-head" id="topic"></header><div class="inside">
+<div class="bubble"><div class="from">You <time>14:32</time></div><p id="request"></p></div>
+<section class="band"><button type="button" class="toggle" aria-controls="log" aria-expanded="false"><span id="leading" aria-hidden="true"></span><span class="statecopy" id="headline"></span><span class="count"></span><span class="chev" aria-hidden="true"></span></button><ol class="timeline" id="log" hidden></ol></section>
+<div id="feed"></div></div></section>
+<div class="lab"><label>State <select id="state"></select></label><button class="play" id="play"></button><button class="play" id="demo">Replay handoff</button><label class="reduce"><input type="checkbox" id="reduce"> Reduce Motion</label></div>
+<div role="status" id="announcement" style="position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden"></div>
+</main><script>
+const $=q=>document.querySelector(q);
+const icons={codex:'terminal-2',gemini:'layers-intersect',claude:'messages'};
+const names={codex:'Codex',gemini:'Gemini',claude:'Claude Code'};
+function logo(a){return '<svg class="logo" aria-hidden="true"><use href="#agent-'+icons[a]+'"></use></svg>'}
+function icon(i,c=''){return '<svg aria-hidden="true" class="ic '+c+'" viewBox="0 0 24 24"><use href="#tabler-'+i+'"></use></svg>'}
+function chip(a){return '<span class="address">'+logo(a)+names[a]+'</span>'}
+const variants=["Circle","Underline","By agent"];
+const descriptions=["A circle rotates during work. Depending on the state, a clock, a question or a checkmark replaces it.",
+"A saffron line moves under the active agent’s name. The rest of the sentence stays in place.",
+"Follow Gemini’s reply and the start of Claude Code’s summary."];
+const symbols={active:['loader-2','spin active'],wait:['clock',''],done:['circle-check','done draw'],fault:['alert-circle','fault'],input:['messages','input']};
+const statusIcon=k=>icon(...symbols[k]);
+const agentState={active:"in progress",wait:"waiting",done:"complete",fault:"interrupted",input:"awaiting reply"};
+const stages=[
+ {option:"Work in progress",agent:'codex',states:['active','wait','wait'],title:"Codex is running the tests",sub:"Claude Code is waiting for both replies.",history:[0]},
+ {option:"First reply received",agent:'gemini',states:['done','active','wait'],title:"Gemini is checking edge cases",sub:"Claude Code is waiting for Gemini’s reply.",history:[0,1,2]},
+ {option:"Waiting for a reply",agent:'claude',states:['done','wait','wait'],title:"Claude Code is waiting for Gemini",sub:"1 of 2 replies received · Gemini is waiting for a slot to resume.",history:[0,1,2,3]},
+ {option:"Open question",agent:'gemini',states:['done','input','wait'],title:"Gemini is waiting for your answer",sub:"Claude Code is still waiting for the second reply.",history:[0,1,2,3,4]},
+ {option:"Summary in progress",agent:'claude',states:['done','done','active'],title:"Claude Code is preparing the summary",sub:"Replies from Codex and Gemini are available.",history:[0,1,2,3,4,5,6,7]},
+ {option:"Complete",agent:'claude',states:['done','done','done'],title:"Summary published",sub:"All three agents have finished.",history:[0,1,2,3,4,5,6,7,8]},
+ {option:"Interrupted",agent:'gemini',states:['done','fault','wait'],title:"Gemini needs to reconnect",sub:"Claude Code is waiting for the reply before starting.",history:[0,1,2,9]}
+];
+const events=[['14:32:01','codex',"Running the conversion tests"],['14:32:06','codex',"Reply published · 3 tests passed"],['14:32:08','gemini',"Reading the edge cases"],['14:32:10','gemini',"Resume queued"],['14:32:14','gemini',"Question about invalid rows"],['14:33:01','gemini',"Instruction received"],['14:33:05','gemini',"Reply published · handling invalid rows"],['14:33:06','claude',"Starting the summary"],['14:33:13','claude',"Summary published"],['14:32:10','gemini',"Account sign-in required"]];
+const ids=Object.keys(names);let variant=0,stage=0,expanded=false,timer,choice='';
+function reply(a,html){return '<article class="reply"><div class="from">'+logo(a)+names[a]+'</div>'+html+'</article>'}
+const glyphSVG=inner=>'<svg class="meter" aria-hidden="true" viewBox="0 0 24 24">'+inner+'</svg>';
+function glyph(state){
+ if(state==='active')return glyphSVG('<circle class="rim" cx="12" cy="12" r="9"/><circle class="arc" cx="12" cy="12" r="9" pathLength="100"/>');
+ if(state==='done')return glyphSVG('<circle class="outline" cx="12" cy="12" r="9" pathLength="100"/><path class="tick" pathLength="1" d="M8.5 12l2.4 2.4 4.8-5"/>');
+ return statusIcon(state);
+}
+// The trace only appears when the final prerequisite actually hands work to the synthesizer.
+function trace(track){
+ const source=track.querySelector('[data-agent=gemini] .glyph').getBoundingClientRect();
+ const destination=track.querySelector('[data-agent=claude] .glyph').getBoundingClientRect();
+ if(Math.abs(source.top-destination.top)>3)return;
+ const box=track.getBoundingClientRect(),line=document.createElement('span');
+ line.className='relay-streak';line.setAttribute('aria-hidden','true');
+ Object.assign(line.style,{left:(source.left-box.left+source.width/2)+'px',width:(destination.left-source.left)+'px',top:(source.bottom-box.top+2)+'px'});
+ track.append(line);
+}
+function showAgents(s){
+ const host=$('#headline');
+ if(!host.querySelector('.refined')){
+  host.innerHTML='<span class="people refined">'+ids.map(a=>'<span class="person" data-agent="'+a+'">'+logo(a)+names[a]+'<span class="glyph" aria-hidden="true"></span></span>').join('')+'</span><span class="note"></span>';
+ }
+ const track=host.querySelector('.refined'),previous=track.dataset.stage;
+ if(previous===String(stage))return;
+ track.querySelector('.relay-streak')?.remove();
+ for(const [i,node] of [...track.querySelectorAll('.person')].entries()){
+  const state=s.states[i],old=node.dataset.state;
+  if(state===old)continue;
+  const slot=node.querySelector('.glyph');
+  slot.className='glyph'+(old?' just-'+state:'');slot.innerHTML=glyph(state);
+  node.dataset.state=state;node.setAttribute('aria-label',names[ids[i]]+' · '+agentState[state]);
+ }
+ if(['1','3'].includes(previous)&&stage===4)trace(track);
+ track.dataset.stage=stage;
+ const note=host.querySelector('.note'),received=s.states.slice(0,2).filter(k=>k==='done').length;
+ note.innerHTML='<span>'+s.title+'</span> <span class="delivery">· '+received+"/2 replies</span>";
+ note.classList.remove('note-in');if(previous!==undefined&&!reducedMotion()){void note.offsetWidth;note.classList.add('note-in')}
+}
+const reducedMotion=()=>$('#reduce').checked||matchMedia('(prefers-reduced-motion: reduce)').matches;
+let quick=false;
+function render(){
+ const s=stages[stage],k=s.states[ids.indexOf(s.agent)];
+ $('#description').textContent=descriptions[variant];$('#state').value=stage;
+ document.querySelectorAll('.variants button').forEach((b,i)=>b.setAttribute('aria-pressed',i===variant));
+ $('#leading').innerHTML=variant===0?'<span class="indicator">'+statusIcon(k)+'</span>':variant===1?logo(s.agent):'';$('#leading').hidden=variant===2;
+ let title=s.title;
+ if(variant===1&&k==='active')title=title.replace(names[s.agent],'<span class="sweep">'+names[s.agent]+'</span>');
+ if(variant===1&&k!=='active')title=statusIcon(k)+' '+title;
+ if(variant===2)showAgents(s);
+ else $('#headline').innerHTML='<span class="status">'+title+'</span><span class="note">'+s.sub+'</span>';
+ $('#demo').hidden=variant!==2;
+ const history=quick?s.history.filter(i=>![3,4,5].includes(i)):s.history;
+ $('.count').textContent=history.length+" step"+(history.length>1?'s':'');$('.toggle').setAttribute('aria-label',"Summary · "+s.title+' · '+$('.count').textContent);
+ const log=$('#log');
+ for(const li of [...log.children])if(!history.includes(Number(li.dataset.event)))li.remove();
+ for(const i of history){
+  if(log.querySelector('[data-event="'+i+'"]'))continue;
+  const [t,a,action]=quick&&i===6?['14:33:05','gemini',"Reply published · empty string needs a test"]:events[i],line=document.createElement('li');
+  line.dataset.event=i;if(expanded)line.className='new-event';
+  line.innerHTML='<time>'+t+'</time><span class="by">'+logo(a)+names[a]+'</span><span class="action">'+action+'</span>';log.append(line);
+ }
+ let feed=stage?reply('codex',"<p>All three conversion tests pass.</p>"):'';
+ if(stage===3)feed+=reply('gemini',"<p>How should we handle an invalid row?</p><div class=\"answers\"><button>Skip row</button><button>Reject batch</button></div>");
+ if(stage===4||stage===5){feed+=reply('gemini',quick?"<p>The suite doesn’t cover empty strings yet.</p>":"<p>An invalid row still needs a test. Selected rule · "+(choice||"Skip row").toLowerCase()+'.</p>')}
+ if(stage===5)feed+=reply('claude',quick?"<p>All three tests pass. Let’s add an empty-string case.</p>":"<p>All three tests pass. We still need an invalid-row test to check that the parser follows the chosen rule.</p>");
+ $('#feed').innerHTML=feed;document.querySelectorAll('.answers button').forEach(b=>b.onclick=()=>{stop();choice=b.textContent;setStage(4);$('#state').focus()});
+ $('#announcement').textContent=s.title;
+}
+function setStage(n){stage=n;render();$('#play').disabled=stage===3;$('#play').title=stage===3?"Choose a reply in the thread to continue.":''}
+function stop(){clearInterval(timer);timer=null;$('#play').innerHTML=icon('player-play')+" Play the sequence"}
+function play(){
+ if(timer){stop();return}
+ if(stage>=5){quick=false;setStage(0)}
+ $('#play').innerHTML=icon('player-pause')+' Pause';
+ if(quick){
+  const next=stage===1?4:5;
+  timer=setTimeout(()=>{timer=null;setStage(next);if(next===5)stop();else play()},next===4?1500:2000);
+ }else{
+  timer=setInterval(()=>{setStage(stage+1);if(stage>=5||stage===3)stop()},2200);
+ }
+}
+$('#topic').innerHTML=icon('messages')+" Review Swift conversions";
+$('#request').innerHTML=chip('codex')+" check the tests. "+chip('gemini')+" review the edge cases. "+chip('claude')+" wait for both replies before writing the summary.";
+$('.chev').innerHTML=icon('chevron-down');
+$('.variants').innerHTML=variants.map((v,i)=>'<button type="button" data-i="'+i+'">'+v+'</button>').join('');
+document.querySelectorAll('.variants button').forEach((b,i)=>b.onclick=()=>{stop();variant=i;render();const u=new URL(location);u.searchParams.set('v',i+1);history.replaceState(null,'',u)});
+$('#state').innerHTML=stages.map((s,i)=>'<option value="'+i+'">'+s.option+'</option>').join('');
+$('#state').onchange=e=>{stop();quick=false;$('#log').replaceChildren();setStage(+e.target.value)};
+$('#demo').onclick=()=>{
+ stop();quick=true;$('#log').replaceChildren();setStage(1);
+ play();
+};
+$('.toggle').onclick=()=>{expanded=!expanded;$('.toggle').setAttribute('aria-expanded',expanded);$('#log').hidden=!expanded};
+$('#play').onclick=play;$('#reduce').checked=matchMedia('(prefers-reduced-motion:reduce)').matches;$('#reduce').onchange=e=>document.documentElement.dataset.reduce=e.target.checked;
+variant=Math.max(0,Math.min(2,(Number(new URL(location).searchParams.get('v'))||3)-1));if(variant===2)stage=1;stop();render();
+</script></body></html>
