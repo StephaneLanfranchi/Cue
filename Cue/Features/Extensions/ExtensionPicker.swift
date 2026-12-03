@@ -52,7 +52,6 @@ struct MailExtension: Codable, Identifiable, Hashable, Sendable {
 
 enum ExtensionCatalog {
     static func load(agent: String, project: String) async throws -> [MailExtension] {
-        guard agent == Agent.claude.rawValue || agent == Agent.codex.rawValue else { return [] }
         return try await installed(source: agent, project: project)
     }
 
@@ -124,7 +123,7 @@ struct ExtensionPicker: View {
     }
 
     private func recipient(for item: MailExtension) -> Agent? {
-        recipients.first { ($0 == .claude || $0 == .codex) && $0.rawValue == item.source && item.canSelect }
+        recipients.first { Agent(displayName: item.source ?? "") == $0 && item.canSelect }
     }
 
     var body: some View {

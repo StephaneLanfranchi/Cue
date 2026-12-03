@@ -42,6 +42,15 @@ class ExtensionCatalogTests(unittest.TestCase):
                     extension_catalog.manage("uninstall", "Visual Studio Code", unknown)
             self.assertEqual(run.call_count, 1)
 
+    def test_project_skills_resolve_with_the_chat_agent_names(self):
+        for agent, directory in [("Cursor Agent", ".cursor"), ("Gemini", ".gemini")]:
+            skill = self.project / directory / "skills" / "audit" / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text("# Audit")
+            row, = extension_catalog.catalog(agent, self.project)
+            self.assertEqual(row["invocation"], "/audit")
+            self.assertEqual(extension_catalog.resolve_extension(agent, self.project, row["id"])["path"], str(skill))
+
     def test_xcode_uses_installed_plugins_and_component_enabled_state(self):
         root = self.home / "Library/Developer/Xcode/CodingAssistant/AgentPlugins"
         self.save(root / "PluginsManifest.json",

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Cue · Appels de compétences</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f7f7;--panel:#faf9f6;--surface:#fff;--line:#d5d1c8;--soft:#efede7;--ink:#24231f;--body:#45433d;--muted:#605d54;--cl:#874e36;--cl-bg:#f3e7dd;--cx:#346e73;--cx-bg:#e1eeec;--ok:#38694a;--send:#795607;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#181818;--panel:#232321;--surface:#1a1a1a;--line:#45443e;--soft:#302f2a;--ink:#f0efe9;--body:#d1cec6;--muted:#b3b0a7;--cl:#e3a589;--cl-bg:#382e28;--cx:#92c9c4;--cx-bg:#243735;--ok:#9cb7a5;--send:#f5cf76;--on:#24231f}}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid #4986bb;outline-offset:3px}header{background:var(--surface);border-bottom:1px solid var(--line)}.bar{max-width:880px;margin:auto;display:flex;align-items:center;gap:12px;padding:12px 24px;color:var(--muted);font-size:13px}.brand{display:grid;place-items:center;width:25px;height:25px;background:#302d24;color:#f5cf76;border-radius:7px;font-size:19px;font-weight:650}.bar strong{font-size:16px;color:var(--ink)}main{max-width:760px;margin:clamp(28px,6vh,60px) auto;padding:0 24px 44px}h1{font-size:clamp(26px,4vw,36px);line-height:1.15;letter-spacing:-.045em;margin:0}.heading,.row,.toolbar,.evidence,.switcher,.who,.picker button{display:flex;align-items:center}.heading,.toolbar{justify-content:space-between;gap:12px}.heading{flex-wrap:wrap}.switcher{padding:3px;gap:3px;border:1px solid var(--line);border-radius:8px;background:var(--soft)}button.clean,.switcher button{border:0;background:transparent}.switcher button{font-size:13px;padding:5px 10px;border-radius:5px;color:var(--muted)}.switcher button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px #0002}.meta,.sub,.help{font-size:12px;color:var(--muted)}.meta{margin:7px 0 24px}.thread{border-top:1px solid var(--line);padding-top:24px}.bubble{max-width:90%;width:fit-content;margin:0 0 18px auto;padding:10px 14px;border:1px solid var(--line);border-radius:15px 15px 4px 15px;background:var(--panel);white-space:pre-wrap;overflow-wrap:anywhere}.call{font:600 .92em ui-monospace,Menlo,monospace;background:var(--accent-bg);color:var(--accent);border-radius:5px;padding:2px 5px}.who,.evidence,.row{gap:7px}.who{font-weight:620}.who svg{color:var(--accent)}p.answer{margin:4px 0 10px}.evidence{color:var(--ok);font-size:13px}.record{margin:0 0 24px}.composer{border:1px solid var(--line);background:var(--surface);border-radius:17px;padding:14px;position:relative}.composer:focus-within{border-color:var(--muted)}textarea{width:100%;border:0;resize:vertical;min-height:62px;background:transparent;line-height:1.55;padding:4px}textarea:focus-visible{outline-offset:0}.send,.iconbtn{display:grid;place-items:center;border:0;border-radius:50%;width:33px;height:33px}.send{background:var(--send);color:var(--on)}.send:disabled{background:var(--soft);color:var(--muted);cursor:default}.tool{display:flex;gap:6px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:13px}.picker{padding:5px;margin:4px 0 10px;width:fit-content;max-width:100%;border:1px solid var(--line);background:var(--panel);border-radius:8px}.picker button{padding:7px;gap:8px;flex-wrap:wrap;text-align:left;background:transparent;border:0}.picker small{color:var(--muted)}.help{margin:9px 2px}.state{color:var(--muted);font-size:12px;margin:2px 0 7px;text-align:right}.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.symbols{width:0;height:0;position:absolute}.cx{--accent:var(--cx);--accent-bg:var(--cx-bg)}.cl{--accent:var(--cl);--accent-bg:var(--cl-bg)}@media(max-width:480px){main{padding:0 15px 32px}.bar{padding:10px 15px}.meta{margin-bottom:18px}}
+
+.switcher{flex-wrap:wrap}
+.editor{display:grid;position:relative;margin:0 0 12px}
+.editor textarea,.ink{grid-area:1/1;box-sizing:border-box;margin:0;width:100%;min-width:0;padding:8px 5px;border:0;font:inherit;line-height:1.75;letter-spacing:normal;white-space:pre-wrap;overflow-wrap:break-word;tab-size:4}
+.ink{pointer-events:none;color:var(--ink);align-self:stretch}
+.editor textarea{position:relative;resize:none;overflow:hidden;color:transparent;caret-color:var(--ink);background:transparent}
+.editor textarea::selection{background:color-mix(in srgb,#508ee4 35%,transparent);color:transparent}
+.editor textarea:focus-visible{outline:none}.composer:focus-within{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ink .call,.bubble .call{background:var(--accent-bg);color:var(--accent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent);border-radius:4px}
+.ink .call{font:inherit;padding:1px 0;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 55%,transparent);text-underline-offset:3px}
+.gm{--accent:#70539a;--accent-bg:#eee7f6}.cu{--accent:#425979;--accent-bg:#e5ebf5}
+@media(prefers-color-scheme:dark){.gm{--accent:#cbb6e8;--accent-bg:#342c41}.cu{--accent:#bbcee9;--accent-bg:#293242}}
+@media(forced-colors:active){.ink{visibility:hidden}.editor textarea{color:CanvasText}.call{outline:1px solid CanvasText}}
+</style></head>
+<body><svg class="symbols" aria-hidden="true"><symbol id="messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="circle-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M9 12l2 2l4 -4" />
+</symbol><symbol id="book" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+  <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+  <path d="M3 6l0 13" />
+  <path d="M12 6l0 13" />
+  <path d="M21 6l0 13" />
+</symbol><symbol id="arrow-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol></svg>
+<header><div class="bar"><span class="brand" aria-hidden="true">C</span><strong>Cue</strong><span>/</span><span>Prototype interactif</span></div></header>
+<main id="main" class="cl"><div class="heading"><h1>Contrôle des lots</h1><div class="switcher" aria-label="Agent"><button data-agent="cl" aria-pressed="true">Claude Code</button><button data-agent="cx" aria-pressed="false">Codex</button><button data-agent="gm" aria-pressed="false">Gemini</button><button data-agent="cu" aria-pressed="false">Cursor</button></div></div><p class="meta">Atelier-Communication</p>
+<section class="thread" aria-label="Conversation"><div id="example"></div><div id="sent" aria-live="polite"></div></section>
+<form class="composer"><div class="editor"><div class="ink" id="ink" aria-hidden="true"></div><textarea id="draft" aria-label="Message" aria-describedby="hint" rows="2" spellcheck="false"></textarea></div><div id="picker" class="picker" hidden><button type="button" id="choice"></button></div>
+<div class="toolbar"><button type="button" class="tool" aria-expanded="false" aria-controls="picker" id="skills">Compétences</button><button class="send" type="submit" aria-label="Simuler l’envoi" title="Simuler l’envoi"><svg class="i"><use href="#arrow-up"></use></svg></button></div></form><p class="help" id="hint">Tape / pour choisir une compétence. Entrée simule l’envoi.</p></main>
+<script>
+const data={cl:{name:'Claude Code',call:'/controle-ambre',icon:'messages',example:'Vérifie les rejets du lot A.',result:'Le lot A compte 3 fiches rejetées.',evidence:'Invocation confirmée',label:'circle-check'},cx:{name:'Codex',call:'/controle-jade',icon:'terminal-2',example:'Vérifie les acceptations du lot B.',result:'Le lot B compte 5 fiches acceptées.',evidence:'Instructions lues',label:'book'}};
+data.gm={name:'Gemini',call:'/verifier-lot',icon:'book',example:'Vérifie les acceptations du lot A.',result:'Le lot A compte 7 fiches acceptées.'};
+data.cu={name:'Cursor',call:'/verifier-lot',icon:'terminal-2',example:'Vérifie les rejets du lot B.',result:'Le lot B compte 1 fiche rejetée.'};
+let current='cl';
+const drafts=Object.fromEntries(Object.entries(data).map(([id,agent])=>[id,'Utilise '+agent.call+' pour vérifier le lot B.']));
+const sent=Object.fromEntries(Object.keys(data).map(id=>[id,[]]));
+const el=id=>document.getElementById(id);
+function icon(name){return '<svg class="i" aria-hidden="true"><use href="#'+name+'"></use></svg>'}
+function highlighted(text){
+ const parts=document.createDocumentFragment(), call=data[current].call;
+ const matches=text.matchAll(/(?<![\p{L}\p{N}_/.-])\/[\p{L}\p{N}_:-]+(?![\p{L}\p{N}_:/-])/gu);
+ let end=0;
+ for(const match of matches){
+  if(match[0]!==call)continue;
+  parts.append(text.slice(end,match.index));
+  const tag=document.createElement('span');tag.className='call';tag.textContent=call;
+  parts.append(tag);end=match.index+call.length;
+ }
+ parts.append(text.slice(end));return parts;
+}
+function bubble(text){
+ const p=document.createElement('p');p.className='bubble';p.append(highlighted(text));return p;
+}
+function togglePicker(open){el('picker').hidden=!open;el('skills').setAttribute('aria-expanded',String(open))}
+function render(){
+ const agent=data[current];el('main').className=current;
+ document.querySelectorAll('[data-agent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.agent===current)));
+ const reply=document.createElement('article');reply.className='record';
+ reply.innerHTML='<div class="who">'+icon(agent.icon)+agent.name+'</div><p class="answer">'+agent.result+'</p>';
+ if(agent.evidence)reply.innerHTML+='<div class="evidence">'+icon(agent.label)+agent.evidence+'</div>';
+ el('example').replaceChildren(bubble(agent.call+' '+agent.example),reply);
+ el('sent').replaceChildren(...sent[current].map(bubble));
+ el('draft').value=drafts[current];el('draft').placeholder=agent.call+' …';
+ el('choice').innerHTML='<code class="call">'+agent.call+'</code><small>Vérifier un chiffre et signer le résultat.</small>';
+ update();togglePicker(false);
+}
+function update(){
+ const d=el('draft');
+ el('ink').replaceChildren(highlighted(d.value+'\n'));
+ document.querySelector('.send').disabled=!d.value.trim();
+}
+document.querySelectorAll('[data-agent]').forEach(b=>b.onclick=()=>{current=b.dataset.agent;render()});
+el('skills').onclick=()=>{togglePicker(el('picker').hidden);if(!el('picker').hidden)el('choice').focus()};
+el('choice').onclick=()=>{const d=el('draft'),s=data[current].call;
+ const before=d.value.slice(0,d.selectionStart),after=d.value.slice(d.selectionEnd);
+ const query=before.match(/(?:^|\s)(\/[\w-]*)$/);
+ const start=query?d.selectionStart-query[1].length:d.selectionStart;
+ const left=before.slice(0,start);
+ const insertion=(left&&!/\s$/.test(left)?' ':'')+s+(/^\s/.test(after)?'':' ');
+ d.setRangeText(insertion,start,d.selectionEnd,'end');
+ drafts[current]=d.value;togglePicker(false);d.focus();update()};
+el('draft').oninput=e=>{
+ const d=e.target;drafts[current]=d.value;
+ const q=d.value.slice(0,d.selectionStart).match(/(?:^|\s)(\/[\w-]*)$/);
+ togglePicker(!!q&&data[current].call.startsWith(q[1])&&q[1]!==data[current].call);
+ update();
+};
+document.querySelector('form').onsubmit=e=>{e.preventDefault();const text=el('draft').value.trim();if(!text)return;sent[current].push(text);drafts[current]='';render();el('draft').focus()};
+el('draft').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!el('picker').hidden)el('choice').click();else document.querySelector('form').requestSubmit()}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!el('picker').hidden){togglePicker(false);el('draft').focus()}});
+render();
+</script></body></html>

@@ -121,13 +121,33 @@ struct AddressedDraft: Codable {
         return result
     }
 
+    mutating func editText(_ value: String) {
+        let before = ComposerToken.tokens(in: text)
+        let after = ComposerToken.tokens(in: value)
+        extensions = extensions.filter { _, item in
+            item.kind == "plugin" || !before.contains { $0.matchesSkill(item.name) } || after.contains { $0.matchesSkill(item.name) }
+        }
+        text = value
+    }
+
+    mutating func attach(_ item: MailExtension, to agent: Agent) {
+        if let previous = extensions[agent], previous.kind != "plugin",
+           let token = ComposerToken.tokens(in: text).first(where: { $0.matchesSkill(previous.name) }) {
+            text.removeSubrange(token.range)
+        }
+        extensions[agent] = item
+        if item.kind != "plugin", !ComposerToken.tokens(in: text).contains(where: { $0.matchesSkill(item.name) }) {
+            text += (text.isEmpty || text.last?.isWhitespace == true ? "" : " ") + "/" + item.name + " "
+        }
+    }
+
     var messageBody: String {
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return text }
         let consultations = (references ?? []).filter { $0.replyAgent != nil }
         if !consultations.isEmpty {
             return consultations.allSatisfy { !($0.question ?? "").isEmpty } ? String(localized: "Combine the replies from the consulted conversations.") : ""
         }
-        let skills = recipients.compactMap { extensions[$0]?.invocation }.joined(separator: " ")
+        let skills = recipients.compactMap { extensions[$0].map { $0.kind == "plugin" ? $0.invocation : "/" + $0.name } }.joined(separator: " ")
         if skills.isEmpty, let references, !references.isEmpty { return references.map { String(localized: "“\($0.title)”") }.joined(separator: ", ") }
         return skills
     }
@@ -189,7 +209,8 @@ struct ChatComposer: View {
                 }.font(.caption)
             }
             ForEach(Agent.allCases) { agent in
-                if let item = draft.extensions[agent], draft.recipients.contains(agent) {
+                if let item = draft.extensions[agent], draft.recipients.contains(agent),
+                   item.kind == "plugin" || !ComposerToken.tokens(in: draft.text).contains(where: { $0.matchesSkill(item.name) }) {
                     HStack(spacing: 6) {
                         AgentIdentityLabel(agent, title: "\(agent.rawValue) · \(item.name)").lineLimit(1)
                         Button { draft.extensions.removeValue(forKey: agent) } label: { TablerIcon("circle-x", size: 16) }
@@ -225,7 +246,7 @@ struct ChatComposer: View {
         .sheet(isPresented: $showsExtensions) {
             ExtensionPicker(project: project, recipients: draft.recipients, initialAgent: recipient) { agent, item in
                 if !consulting { draft.agent = agent }
-                draft.extensions[agent] = item
+                draft.attach(item, to: agent)
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 15).padding(.top, 6)

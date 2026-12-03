@@ -225,6 +225,15 @@ struct DiscussionModelTests {
             precondition(ComposerToken.reference(in: text, at: text.endIndex)?.name == "Parcours")
         }
         let old = Data(#"{"text":"Analyse.","agent":"Codex","extensions":[],"consultationLead":"Codex","consult":true}"#.utf8)
+        let skill = try JSONDecoder().decode(MailExtension.self, from: Data(
+            #"{"id":"jade","name":"controle-jade","kind":"skill","scope":"project","invocation":"$controle-jade","description":"","pluginID":"","enabled":true}"#.utf8))
+        var skillDraft = AddressedDraft(text: "Vérifie", agent: .codex)
+        skillDraft.attach(skill, to: .codex)
+        precondition(skillDraft.messageBody == "Vérifie /controle-jade ")
+        skillDraft.editText("Vérifie /controle-jade.")
+        precondition(skillDraft.extensions[.codex] == skill)
+        skillDraft.editText("Vérifie le chemin /tmp/controle-jade")
+        precondition(skillDraft.extensions.isEmpty)
         let restored = try JSONDecoder().decode(AddressedDraft.self, from: old)
         precondition(restored.recipients == [.codex])
         precondition(ChatMode(topicMode: "consult-codex")?.turns == [.codex, .claude, .codex])

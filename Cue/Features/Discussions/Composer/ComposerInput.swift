@@ -81,16 +81,18 @@ struct ComposerToken: Equatable {
         let commands = tokens(in: draft.commandText).filter { $0.trigger == "/" && !$0.name.isEmpty }
         guard !commands.isEmpty else { return selected }
         var catalogs: [Agent: [MailExtension]] = [:]
-        for agent in draft.recipients where Agent.collaborators.contains(agent) {
+        for agent in draft.recipients {
             catalogs[agent] = try await ExtensionCatalog.load(agent: agent.rawValue, project: project.directory)
         }
         for command in commands {
             let matches = recipients(before: command, in: draft.commandText, fallback: draft.recipients).compactMap { agent -> (Agent, MailExtension)? in
                 guard let item = catalogs[agent]?.first(where: {
-                    $0.canSelect && $0.kind != "plugin" && $0.name.caseInsensitiveCompare(command.name) == .orderedSame
+                    $0.canSelect && $0.kind != "plugin" && command.matchesSkill($0.name)
                 }) else { return nil }
                 return (agent, item)
             }
+            let picked = matches.filter { selected[$0.0]?.id == $0.1.id }
+            if !picked.isEmpty { continue }
             guard matches.count <= 1 else {
                 throw MailError(String(localized: "Both agents offer /\(command.name). Choose its recipient from the suggestions."))
             }
@@ -106,6 +108,11 @@ struct ComposerToken: Equatable {
 }
 
 extension ComposerToken {
+    func matchesSkill(_ skill: String) -> Bool {
+        trigger == "/" && (name.caseInsensitiveCompare(skill) == .orderedSame ||
+            name.trimmingCharacters(in: CharacterSet(charactersIn: ".:")).caseInsensitiveCompare(skill) == .orderedSame)
+    }
+
     var mentionedAgent: Agent? {
         guard trigger == "@" else { return nil }
         return Agent.allCases.first { $0.mention.caseInsensitiveCompare(name.trimmingCharacters(in: CharacterSet(charactersIn: ".:"))) == .orderedSame }
@@ -119,6 +126,7 @@ private struct MentionEditor: NSViewRepresentable {
     @Binding var selection: TextSelection?
     var focus: FocusState<Bool>.Binding
     let enabled: Bool
+    let skills: [Agent: String]
     let lookupOpen: Bool
     let onCommand: (Selector) -> Bool
 
@@ -148,6 +156,7 @@ private struct MentionEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let editor = scroll.documentView as! NSTextView
         let coordinator = context.coordinator
+        let skillsChanged = coordinator.parent.skills != skills
         coordinator.parent = self
         editor.isEditable = enabled
         if editor.string != text && !editor.hasMarkedText() {
@@ -159,6 +168,8 @@ private struct MentionEditor: NSViewRepresentable {
             }
             coordinator.style(editor)
             coordinator.updating = false
+        } else if skillsChanged && !editor.hasMarkedText() {
+            coordinator.style(editor)
         }
         if focus.wrappedValue && !lookupOpen && editor.window?.isKeyWindow == true && editor.window?.firstResponder !== editor {
             DispatchQueue.main.async { [weak editor] in
@@ -188,7 +199,7 @@ private struct MentionEditor: NSViewRepresentable {
             let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
             storage.beginEditing()
             storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
-            AgentCartoucheLayout.style(storage, allowed: Agent.allCases, font: font)
+            AgentCartoucheLayout.style(storage, allowed: Agent.allCases, skills: parent.skills, font: font)
             storage.endEditing()
             editor.typingAttributes = base
         }
@@ -400,6 +411,19 @@ struct ComposerInput<Controls: View>: View {
         return ComposerToken.recipients(before: token, in: draft.text, fallback: draft.recipients)
     }
 
+    private var visibleSkills: [Agent: String] {
+        var skills = draft.extensions.filter { $0.value.kind != "plugin" }.mapValues(\.name)
+        for token in ComposerToken.tokens(in: draft.text) where token.trigger == "/" {
+            let agents = ComposerToken.recipients(before: token, in: draft.text, fallback: draft.recipients)
+            for agent in agents where skills[agent] == nil {
+                if let item = catalogs[agent]?.first(where: { $0.canSelect && $0.kind != "plugin" && token.matchesSkill($0.name) }) {
+                    skills[agent] = item.name
+                }
+            }
+        }
+        return skills.filter { draft.recipients.contains($0.key) }
+    }
+
     private func suggestions(for token: ComposerToken) -> [ComposerSuggestion] {
         if token.trigger == "#" {
             return inbox.referenceMatches(token.name, excluding: location).map {
@@ -471,7 +495,7 @@ struct ComposerInput<Controls: View>: View {
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
             }
             VStack(alignment: .leading, spacing: 9) {
-                MentionEditor(text: $draft.text, selection: $selection, focus: focus, enabled: !sending, lookupOpen: lookup != nil) { command in
+                MentionEditor(text: Binding(get: { draft.text }, set: { draft.editText($0) }), selection: $selection, focus: focus, enabled: !sending, skills: visibleSkills, lookupOpen: lookup != nil) { command in
                     guard let current, current.trigger != "@", !rows.isEmpty else {
                         guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
                         onSend()
@@ -584,12 +608,10 @@ struct ComposerInput<Controls: View>: View {
         var updated = draft
         guard let live = ComposerToken.tokens(in: updated.text).first(where: { $0 == token }) else { return }
         let offset = updated.text.distance(from: updated.text.startIndex, to: live.range.lowerBound)
-        let replacement: String
-        if case let .skill(agent, item) = row {
-            updated.extensions[agent] = item
-            replacement = ""
-        } else { return }
+        guard case let .skill(agent, item) = row else { return }
+        let replacement = "/" + item.name + " "
         updated.text.replaceSubrange(live.range, with: replacement)
+        updated.extensions[agent] = item
         draft = updated
         selection = TextSelection(insertionPoint: updated.text.index(updated.text.startIndex, offsetBy: offset + replacement.count))
         highlighted = 0

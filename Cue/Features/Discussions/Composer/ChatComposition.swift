@@ -12,7 +12,13 @@ import SwiftUI
     init() {
         if let data = UserDefaults.standard.data(forKey: draftKey),
            let saved = try? PropertyListDecoder().decode([String: AddressedDraft].self, from: data) {
-            for (key, draft) in saved { drafts[.recent(key)] = draft }
+            for (key, var draft) in saved {
+                for (agent, item) in draft.extensions where item.kind != "plugin" &&
+                        !ComposerToken.tokens(in: draft.text).contains(where: { $0.matchesSkill(item.name) }) {
+                    draft.attach(item, to: agent)
+                }
+                drafts[.recent(key)] = draft
+            }
         }
     }
 
