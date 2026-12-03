@@ -4,7 +4,6 @@ struct Transcript: View {
     let conversation: Conversation
     let project: Project
     let mailbox: Mailbox
-    @State private var opinions: OpinionThread
 
     let inbox: Inbox?
     let archive: NotificationDestination?
@@ -17,7 +16,6 @@ struct Transcript: View {
         self.conversation = conversation
         self.project = project
         self.mailbox = mailbox
-        _opinions = State(initialValue: OpinionThread(project: project.directory, thread: conversation.messages.first?.thread ?? conversation.id.pinKey))
     }
 
     @State private var activities: [Int: [InlineActivity]] = [:]
@@ -114,75 +112,8 @@ struct Transcript: View {
                 VStack(alignment: .leading, spacing: 32) {
                     ForEach(conversation.messages) { message in
                         VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                if message.fromUser { Spacer(minLength: 36) }
-                                VStack(alignment: .leading, spacing: 10) {
-                                    HStack(alignment: .firstTextBaseline, spacing: 9) {
-                                        if let author = Agent(rawValue: message.author) {
-                                            HStack(spacing: 7) {
-                                                AgentIcon(author, size: 17)
-                                                Text(author.rawValue).font(.subheadline.bold()).foregroundStyle(ReviewColor.text)
-                                                if let peer = message.peerRecipient {
-                                                    Text(String(localized: "to \(peer.rawValue)")).font(.subheadline).foregroundStyle(ReviewColor.muted)
-                                                }
-                                            }.accessibilityElement(children: .combine)
-                                        } else {
-                                            Text(message.references.first(where: { $0.fromDiscussion == true }).map {
-                                                ($0.askedBy?.rawValue ?? String(localized: "Request")) + " · " + $0.title
-                                            } ?? message.displayAuthor).font(.subheadline.bold())
-                                        }
-                                        Text(message.date.formatted(date: datedMessages.contains(message.id) ? .abbreviated : .omitted, time: .shortened))
-                                            .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
-                                            .help(message.date.formatted(date: .complete, time: .shortened))
-                                            .accessibilityLabel(message.date.formatted(date: .complete, time: .shortened))
-                                    }
-                                    if archive != nil {
-                                        Text(verbatim: message.body).textSelection(.enabled)
-                                    } else {
-                                        MessageBody(source: message.opinionSource, directory: project.directory)
-                                            .environment(\.messageRecipients, message.fromUser ? message.mode?.recipients ?? [] : [])
-                                        ForEach(message.references) { ref in
-                                            Button { openReference(ref.id) } label: {
-                                                Label(ref.title, tabler: "external-link", size: 14).lineLimit(2)
-                                            }.buttonStyle(.link).help(String(localized: "Open referenced conversation"))
-                                            if let agent = ref.replyAgent {
-                                                if let response = ref.response {
-                                                    DisclosureGroup {
-                                                        Text(verbatim: response).textSelection(.enabled).font(.callout)
-                                                    } label: { AgentIdentityLabel(agent, title: String(localized: "Reply from \(agent.rawValue)")) }
-                                                } else {
-                                                    AgentIdentityLabel(agent, title: String(localized: "Waiting for a reply from \(agent.rawValue)"))
-                                                        .font(.caption).foregroundStyle(ReviewColor.muted)
-                                                }
-                                            }
-                                            if let question = ref.followUpQuestion {
-                                                DisclosureGroup(String(localized: "Clarifying question")) {
-                                                    VStack(alignment: .leading, spacing: 6) {
-                                                        Text(verbatim: question)
-                                                        Text(verbatim: ref.followUpResponse ?? String(localized: "Waiting for a reply"))
-                                                            .foregroundStyle(ReviewColor.muted)
-                                                    }.textSelection(.enabled).font(.callout)
-                                                }
-                                            }
-                                            if !ref.text.isEmpty {
-                                                DisclosureGroup(ref.scope.sharedLabel) {
-                                                    Text(verbatim: ref.text).textSelection(.enabled).font(.callout)
-                                                }.font(.caption)
-                                            }
-                                        }
-                                        OpinionAction(source: message.opinionSource,
-                                                      copyButton: .init(title: String(localized: "Copy Message"), text: message.body))
-                                    }
-                                    if message.readerConfirmed, let mode = message.mode, mode.wasAddressedDirectly, message.parent != nil {
-                                        AgentIdentityLabel(mode.primary.other, title: String(localized: "Read by \(mode.primary.other.rawValue)"))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }.padding(message.fromUser ? 15 : 0)
-                                    .background { if message.fromUser { RoundedRectangle(cornerRadius: 12).fill(.quaternary.opacity(0.4)) } }
-                                if !message.fromUser { Spacer(minLength: 0) }
-                            }
-                            .frame(maxWidth: 680, alignment: .leading)
-                            .frame(maxWidth: .infinity, alignment: message.fromUser ? .trailing : .leading)
+                            TranscriptMessageRow(message: message, directory: project.directory, archived: archive != nil,
+                                                 showsDate: datedMessages.contains(message.id), openReference: openReference)
                             .onScrollVisibilityChange(threshold: 0.01) { visibility(.init(message: message.id), $0) }
                             .onDisappear { visibility(.init(message: message.id), false) }
                             if message.fromUser, message.parent == nil, let mode = message.mode {
@@ -205,7 +136,6 @@ struct Transcript: View {
                             }
                         }.id(message.id)
                     }
-                    if let error = opinions.loadError { Text(error).font(.caption).foregroundStyle(.secondary) }
                     if let reportError { Text(reportError).font(.caption).foregroundStyle(.secondary) }
                     if conversation.pendingRequest(where: { !$0.fromUser || $0.mode == nil }) != nil {
                         Label(String(localized: "Waiting for a reply"), tabler: "clock", size: 14).font(.caption).foregroundStyle(.secondary)
@@ -263,10 +193,130 @@ struct Transcript: View {
                 if let id, destination == nil { proxy.scrollTo(id, anchor: .center) }
             }
         }
-        .environment(\.opinionThread, opinions)
-        .task(id: opinions.revision) { await opinions.observe() }
-        .sheet(item: Bindable(opinions).preview) { source in
-            OpinionPreview(source: source, thread: opinions)
+    }
+}
+
+private struct TranscriptMessageRow: View {
+    let message: Message
+    let directory: String
+    let archived: Bool
+    let showsDate: Bool
+    let openReference: (Location) -> Void
+    @State private var hovering = false
+    @FocusState private var copyFocused: Bool
+
+    private var referenceOrigin: String? {
+        message.references.first(where: { $0.fromDiscussion == true }).map {
+            ($0.askedBy?.rawValue ?? String(localized: "Request")) + " · " + $0.title
+        }
+    }
+
+    private var timestamp: Text {
+        Text(message.date.formatted(date: showsDate ? .abbreviated : .omitted, time: .shortened))
+    }
+
+    var body: some View {
+        if message.fromUser {
+            VStack(alignment: .trailing, spacing: 4) {
+                VStack(alignment: .leading, spacing: 7) {
+                    if let referenceOrigin {
+                        Text(referenceOrigin).font(.subheadline.bold())
+                    }
+                    content
+                }
+                .padding(.horizontal, 15).padding(.top, 12).padding(.bottom, 14)
+                .background(ReviewColor.button, in: UnevenRoundedRectangle(
+                    topLeadingRadius: 15, bottomLeadingRadius: 15, bottomTrailingRadius: 4, topTrailingRadius: 15))
+
+                HStack(spacing: 4) {
+                    timestamp
+                        .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
+                        .accessibilityHidden(true)
+                    if !archived {
+                        TranscriptCopyButton(title: String(localized: "Copy Message"), text: message.body)
+                            .labelStyle(.iconOnly)
+                            .focused($copyFocused)
+                    }
+                }
+                .padding(.trailing, 4)
+                .opacity(hovering || copyFocused ? 1 : 0)
+            }
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(String(localized: "Message from \(message.displayAuthor)"))
+            .accessibilityValue(message.date.formatted(date: .complete, time: .shortened))
+            .containerRelativeFrame(.horizontal, alignment: .trailing) { width, _ in
+                // The reading column has 24 pt margins and a 680 pt maximum width.
+                min(680, max(0, width - 48)) * 0.9
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                    if let author = Agent(rawValue: message.author) {
+                        HStack(spacing: 7) {
+                            AgentIcon(author, size: 17)
+                            Text(author.rawValue).font(.subheadline.bold()).foregroundStyle(ReviewColor.text)
+                            if let peer = message.peerRecipient {
+                                Text(String(localized: "to \(peer.rawValue)")).font(.subheadline).foregroundStyle(ReviewColor.muted)
+                            }
+                        }.accessibilityElement(children: .combine)
+                    } else {
+                        Text(referenceOrigin ?? message.displayAuthor).font(.subheadline.bold())
+                    }
+                    timestamp
+                        .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
+                        .help(message.date.formatted(date: .complete, time: .shortened))
+                        .accessibilityLabel(message.date.formatted(date: .complete, time: .shortened))
+                }
+                content
+            }
+            .frame(maxWidth: 680, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        if archived {
+            Text(verbatim: message.body).textSelection(.enabled)
+        } else {
+            MessageBody(text: message.body, accessibilityName: String(localized: "Message from \(message.displayAuthor)"),
+                        directory: directory)
+                .environment(\.messageRecipients, message.fromUser ? message.mode?.recipients ?? [] : [])
+            ForEach(message.references) { ref in
+                Button { openReference(ref.id) } label: {
+                    Label(ref.title, tabler: "external-link", size: 14).lineLimit(2)
+                }.buttonStyle(.link).help(String(localized: "Open referenced conversation"))
+                if let agent = ref.replyAgent {
+                    if let response = ref.response {
+                        DisclosureGroup {
+                            Text(verbatim: response).textSelection(.enabled).font(.callout)
+                        } label: { AgentIdentityLabel(agent, title: String(localized: "Reply from \(agent.rawValue)")) }
+                    } else {
+                        AgentIdentityLabel(agent, title: String(localized: "Waiting for a reply from \(agent.rawValue)"))
+                            .font(.caption).foregroundStyle(ReviewColor.muted)
+                    }
+                }
+                if let question = ref.followUpQuestion {
+                    DisclosureGroup(String(localized: "Clarifying question")) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: question)
+                            Text(verbatim: ref.followUpResponse ?? String(localized: "Waiting for a reply"))
+                                .foregroundStyle(ReviewColor.muted)
+                        }.textSelection(.enabled).font(.callout)
+                    }
+                }
+                if !ref.text.isEmpty {
+                    DisclosureGroup(ref.scope.sharedLabel) {
+                        Text(verbatim: ref.text).textSelection(.enabled).font(.callout)
+                    }.font(.caption)
+                }
+            }
+        }
+        if message.readerConfirmed, let mode = message.mode, mode.wasAddressedDirectly, message.parent != nil {
+            AgentIdentityLabel(mode.primary.other, title: String(localized: "Read by \(mode.primary.other.rawValue)"))
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

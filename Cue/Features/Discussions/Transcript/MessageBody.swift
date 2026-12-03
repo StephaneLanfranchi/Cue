@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct MessageBody: View {
-    let source: OpinionSource
+    let text: String
+    let accessibilityName: String
     var directory: String? = nil
 
     var body: some View {
-        let chunks = source.text.components(separatedBy: "```")
+        let chunks = text.components(separatedBy: "```")
         VStack(alignment: .leading, spacing: 12) {
             ForEach(chunks.indices, id: \.self) { index in
                 if !index.isMultiple(of: 2) {
@@ -13,15 +14,13 @@ struct MessageBody: View {
                     let content = lines.last ?? ""
                     let hasClosingFence = index + 1 < chunks.count
                     let snippet = String(hasClosingFence && content.last?.isNewline == true ? content.dropLast() : content)
-                    let code = OpinionSource(id: "\(source.id)-code-\(index)", label: String(localized: "Code snippet"),
-                                             text: snippet, recipient: source.recipient)
                     let fence = lines.first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
                     if let language = DiagramLanguage(fence: fence) {
-                        InlineDiagram(source: code, media: .rendered(language, snippet)).id(code.text)
+                        InlineDiagram(text: snippet, media: .rendered(language, snippet)).id(snippet)
                     } else if fence == "svg" {
-                        InlineDiagram(source: code, media: .diagram(snippet))
+                        InlineDiagram(text: snippet, media: .diagram(snippet))
                     } else {
-                        OpinionCodeBlock(source: code)
+                        TranscriptCodeBlock(text: snippet)
                     }
                 } else {
                     let parts = MarkdownParagraph.readingBlocks(chunks[index])
@@ -29,7 +28,7 @@ struct MessageBody: View {
                         if let image = TranscriptMedia.markdownImage(parts[i]) {
                             TranscriptMediaPreview(media: image, directory: directory)
                         } else {
-                            MarkdownParagraph(value: parts[i], source: source)
+                            MarkdownParagraph(value: parts[i], accessibilityName: accessibilityName)
                         }
                     }
                 }
@@ -39,7 +38,7 @@ struct MessageBody: View {
 }
 
 private struct InlineDiagram: View {
-    let source: OpinionSource
+    let text: String
     let media: TranscriptMedia
     @State private var showsSource = false
     @State private var useCodeBlock = false
@@ -48,40 +47,38 @@ private struct InlineDiagram: View {
         VStack(alignment: .leading, spacing: 6) {
             let label = String(localized: "\(media.language?.rawValue ?? "SVG") source")
             if useCodeBlock {
-                OpinionCodeBlock(source: source)
+                TranscriptCodeBlock(text: text)
             } else {
                 TranscriptMediaPreview(media: media, directory: nil, sourceLabel: label,
                                        onDiagramUnavailable: { useCodeBlock = true }) { showsSource = true }
                 if media.language != nil || showsSource {
                     DisclosureGroup(label, isExpanded: $showsSource) {
-                        OpinionCodeBlock(source: source)
+                        TranscriptCodeBlock(text: text)
                     }.font(.callout)
                 }
             }
         }
-        .onChange(of: source.id) { showsSource = false }
+        .onChange(of: text) { showsSource = false }
     }
 }
 
-private struct OpinionCodeBlock: View {
-    let source: OpinionSource
-    @State private var selection = ""
+private struct TranscriptCodeBlock: View {
+    let text: String
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            OpinionText(source.text, style: .code, source: source, selection: $selection)
+            TranscriptText(text, style: .code, accessibilityName: String(localized: "Code snippet"))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
-            OpinionAction(source: selection.isEmpty ? source : source.excerpt(selection, code: true),
-                          copyButton: .init(title: String(localized: "Copy Code"), text: source.text))
+            TranscriptCopyButton(title: String(localized: "Copy Code"), text: text)
         }
     }
 }
 
 struct MarkdownParagraph: View {
     let value: String
-    var source: OpinionSource?
-    var style: OpinionText.Style = .message
+    var accessibilityName: String?
+    var style: TranscriptText.Style = .message
 
     private static func isTable(_ lines: [String]) -> Bool {
         lines.count >= 2 && lines[1].contains("---") && lines.allSatisfy { $0.hasPrefix("|") }
@@ -126,9 +123,9 @@ struct MarkdownParagraph: View {
         return blocks
     }
 
-    @ViewBuilder private func inline(_ value: String, style: OpinionText.Style) -> some View {
-        if let source {
-            OpinionText(value, style: style, source: source)
+    @ViewBuilder private func inline(_ value: String, style: TranscriptText.Style) -> some View {
+        if let accessibilityName {
+            TranscriptText(value, style: style, accessibilityName: accessibilityName)
         } else {
             Text((try? AttributedString(markdown: value, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
                  ?? AttributedString(value))

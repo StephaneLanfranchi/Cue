@@ -50,13 +50,13 @@ Text and icons on solid saffron use `onSaffron` (#24231F in dark appearance, #FA
 
 In Walkthrough, “Fix and request a review” acts on the selected finding. The proposal keeps the diff, the results of running the same test before and after the fix, and the other agent’s assessment. Explicit confirmation applies the reviewed version to the file. The read marker remains independent of this decision.
 
-A second opinion attaches to a message, code block or finding. Before sending, show the recipient, question, editable excerpt and selected text files. List the recipient’s personal instructions followed by the project instructions. These instructions are read-only. Cue rereads all applicable files for each request and saves the transmitted version with the opinion. Offer Claude Code and Codex in the text-selection popover and the context menu. Open the preview with the chosen recipient and allow changes before sending. Keep the reply below its source, with access to the exact content shared.
-
 Pin the shared plan just above its thread’s composer. The collapsed summary shows one completed step, the current step and the next step from their recorded statuses. Clicking the header expands all steps. On each revision, animate the counter and status icons over 180 ms. With Reduce Motion, update them immediately. Session shows the plan version, the last agent and each step’s status. Updating a plan sends the current plan and instruction to the selected agent. When a step is assigned in the thread, show its owner in secondary text beside the step. The status continues to describe work progress. An explicit request for parallel work shows both assignments in the plan. The detail view shows each agent’s report and the diff for each file awaiting approval.
 
 **Decisions.** Use In the thread when an agent needs user input. Show the agent, observed steps, question, consequences of each option and a free-text answer. Enable sending after a valid selection. Address the answer to the agent that asked and show resumed work on the same request.
 
 **States.** In progress shows the observed action and active agent. Waiting identifies the question or dependency. Completed uses a checkmark and label. Interrupted or failed offers an explanation and a resume action when available. Show missing data as unavailable. Reserve zero for a measured value. Use the names “Claude Code” and “Codex” in interface text.
+
+**Composer.** Return sends the message. Shift-Return inserts a new line. With a suggestion highlighted, Return accepts the suggestion.
 
 **Controls.** Make hover, keyboard focus, selection and disabled states visually distinct. Row actions revealed on hover must also be reachable by keyboard and context menu. Respond immediately to a press and respect Reduce Motion. Preserve macOS menus, shortcuts, system settings and window behavior.
 
@@ -100,11 +100,9 @@ In Activity, each agent’s action label in a group request crossfades over 140 
 
 Typing “#” or “the discussion” in the composer suggests matching titles and messages. Selecting a result opens a local preview. “Link only” sends its title. “Passage” sends editable text. “Entire discussion” sends the messages shown in the preview. The attached reference retains this snapshot. Its title remains clickable in the thread. “Request a reply” addresses a question to the selected thread, using that thread’s context and agent. Several threads can answer the same request. Each reply stays attached to its source. Before synthesizing, the agent can ask each consulted thread for clarification. The follow-up question and answer appear in both discussions.
 
-## Pickers and second opinions
+## Agent picker
 
 Typing @ opens [Search](Documentation/Mockups/Agent-mentions.html), a list filterable by agent and model. The selection applies to the message being drafted. A second mention adds a recipient. Insert the mention as a [segmented label](Documentation/Mockups/Inline-mentions.html) at the cursor and retain that appearance in the transcript. The tinted segment contains the agent’s Tabler icon, and the text uses its short name. Copy and paste preserve the @ address. The response starts with the same icon and the full name in bold. Deleting a mention removes that recipient. Put shared instructions before the mentions. Instructions after a mention belong to that agent. Adjacent mentions share the instruction that follows.
-
-The [second-opinion mockup](Documentation/Mockups/Pickers-and-feedback.html) shows an editable quotation followed by a free-text question. A compact picker, attachment button and Send action share the final row. The model selection applies to this request.
 
 ## Installed agents and discussion models
 
@@ -116,7 +114,9 @@ Installed Extensions shows the source and scope of each installation. Removing a
 
 Local images and standalone SVG diagrams appear as previews in the thread. Replies and files stay associated with the discussion that produced them.
 
-Under a code block, Copy code preserves indentation. Under a message, Copy message copies its full Markdown. The selection popover offers Copy for the highlighted passage. “Copied” replaces the action label to confirm.
+Use the approved [right-aligned bubble](Documentation/Mockups/User-messages.html#bubble) for outgoing user messages. Size the bubble to its content up to 90% of the reading column. Use the adaptive button surface, 15 pt corners and a tighter 4 pt lower trailing corner. Omit the visible author label. Reveal the timestamp and adjacent copy icon together below the bubble on hover or keyboard focus. Reserve space for this row and keep it visible while the pointer moves onto the copy button. VoiceOver has access to the author and full date. Agent replies show the author and timestamp in their header and omit the message copy button.
+
+Under a code block, Copy code preserves indentation. The copy icon below an outgoing bubble copies its full Markdown. The selection popover offers Copy for the highlighted passage. “Copied” replaces the action label to confirm.
 
 ## macOS notifications
 

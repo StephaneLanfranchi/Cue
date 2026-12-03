@@ -28,7 +28,6 @@
 "%@ · Since %@" = "%@ · Depuis %@";
 "%@ · System" = "%@ · Système";
 "%@ · User" = "%@ · Utilisateur";
-"%@ · auto" = "%@ · auto";
 "%@, %@" = "%@, %@";
 "%@, line %lld" = "%@, ligne %lld";
 "%@. Undo available." = "%@. Annulation disponible.";
@@ -76,7 +75,6 @@
 "After" = "Après";
 "Ag" = "Ag";
 "Agent" = "Agent";
-"Agent and model" = "Agent et modèle";
 "Agent log unavailable." = "Le journal des agents est indisponible.";
 "Agent questions and replies" = "Questions et réponses des agents";
 "Agents and models" = "Agents et modèles";
@@ -101,18 +99,12 @@
 "Archived conversation · Read only" = "Discussion archivée · Lecture seule";
 "Archived conversations" = "Discussions archivées";
 "Archives" = "Archives";
-"Ask" = "Demander à";
 "Ask %@" = "Demander à %@";
-"Ask %@ about the selection" = "Demander à %@ au sujet de la sélection";
-"Ask for an Opinion" = "Demander un avis";
-"Ask your question…" = "Pose ta question…";
 "At the last update" = "Au dernier relevé";
 "Attach" = "Joindre";
-"Attach a text file" = "Joindre un fichier texte";
 "Auto" = "Auto";
 "Automatic summarization at %@ tokens (%@)" = "Résumé automatique à %@ jetons (%@)";
 "Automatic summarization off" = "Résumé automatique désactivé";
-"Automatically applied instructions" = "Consignes appliquées automatiquement";
 "Available" = "Disponible";
 "Available to all projects for this user." = "Disponible dans tous les projets de cet utilisateur.";
 "Awaiting a reply" = "Réponse attendue";
@@ -135,11 +127,9 @@
 "Changes" = "Modifications";
 "Checked on %@" = "Vérifié le %@";
 "Choose Folder…" = "Choisir un dossier…";
-"Choose a UTF-8 text file smaller than 96 KB." = "Choisis un fichier texte UTF-8 de moins de 96 Ko.";
 "Choose a device" = "Choisir un appareil";
 "Choose a tab" = "Choisir un onglet";
 "Choose a tool" = "Choisir un outil";
-"Choose an agent and model" = "Choisir l’agent et le modèle";
 "Choose one skill per message for %@." = "Choisis une seule compétence par message pour %@.";
 "Choose photos, videos, or vCard contact files (.vcf)." = "Choisissez des photos, des vidéos ou des fiches de contact vCard (.vcf).";
 "Choose which model each agent uses." = "Choisis le modèle utilisé par chaque agent.";
@@ -156,7 +146,6 @@
 "Close (Esc)" = "Fermer (Échap)";
 "Close Preview" = "Fermer l’aperçu";
 "Close Session" = "Fermer la session";
-"Close request" = "Fermer la demande";
 "Close tab %@" = "Fermer l’onglet %@";
 "Closed" = "Fermé";
 "Code snippet" = "Extrait de code";
@@ -177,7 +166,6 @@
 "Concerns raised by %@" = "Réserves de %@";
 "Confirmed" = "Confirmé";
 "Conflict" = "En conflit";
-"Consultation interrupted." = "Consultation interrompue.";
 "Context is available after Cue measures a Codex reply." = "Contexte disponible après une réponse mesurée de Codex.";
 "Conversation" = "Discussion";
 "Conversation archived" = "Discussion archivée";
@@ -263,8 +251,6 @@
 "Failed (%lld)" = "Échec (%lld)";
 "Failed to publish the reply from %@" = "Publication de la réponse de %@ en échec";
 "Failed to send the request to %@" = "Envoi de la demande à %@ en échec";
-"File" = "Fichier";
-"File · %@" = "Fichier · %@";
 "Files" = "Fichiers";
 "Find conversations removed from the sidebar." = "Retrouve les fils retirés de la barre latérale.";
 "Finding" = "Constat";
@@ -378,7 +364,6 @@
 "No differences for this file." = "Aucune différence pour ce fichier.";
 "No extensions installed" = "Aucune extension installée";
 "No extensions match the selected filters." = "Aucune extension ne correspond aux critères choisis.";
-"No instruction file for this agent." = "Aucun fichier de consignes pour cet agent.";
 "No issues reported" = "Aucun problème signalé";
 "No matches" = "Aucune correspondance";
 "No matching agents or models" = "Aucun agent ou modèle correspondant";
@@ -406,8 +391,6 @@
 "Open the project diff. Line counts cover tracked files." = "Ouvrir les différences du projet. Les lignes comptent les fichiers suivis.";
 "Operation failed" = "Opération impossible";
 "Operation in progress" = "Opération en cours";
-"Opinion from %@" = "Avis de %@";
-"Opinion requested" = "Avis demandé";
 "Options for conversation %@" = "Options de la discussion %@";
 "Options for project %@" = "Options du projet %@";
 "Opus · 7 days" = "Opus · 7 jours";
@@ -456,7 +439,6 @@
 "Read" = "Lu";
 "Read by %@" = "Lu par %@";
 "Read: %lld / %lld" = "Vus : %lld / %lld";
-"Reading instructions…" = "Lecture des consignes…";
 "Reading was interrupted. Retrying…" = "Lecture interrompue. Nouvel essai en cours.";
 "Recent" = "Récent";
 "Record video…" = "Enregistrer une vidéo…";
@@ -469,7 +451,6 @@
 "Remove %@" = "Retirer %@";
 "Remove %lld characters to send your reply (limit: %lld)." = "Retire %lld caractères pour envoyer ta réponse (limite de %lld).";
 "Remove 1 character to send your reply (limit: %lld)." = "Retire 1 caractère pour envoyer ta réponse (limite de %lld).";
-"Remove file" = "Retirer le fichier";
 "Remove from Cue" = "Retirer de Cue";
 "Remove from Cue…" = "Retirer de Cue…";
 "Remove reference to %@" = "Retirer la référence %@";
@@ -498,7 +479,6 @@
 "Retrying" = "Nouvel essai";
 "Retrying automatically. %@" = "Nouvel essai automatique. %@";
 "Review in progress" = "Relecture en cours";
-"Review the shared content before sending" = "Vérifier le contenu partagé avant l’envoi";
 "Review · %@" = "Relecture · %@";
 "Reviewing…" = "Relecture en cours…";
 "RocketSim is required to control this screen." = "RocketSim est nécessaire pour contrôler cet écran.";
@@ -525,11 +505,7 @@
 "Select an open tab" = "Choisir un onglet ouvert";
 "Selected conversations" = "Discussions sélectionnées";
 "Selected in Cue" = "Sélectionnée dans Cue";
-"Selected text" = "Texte sélectionné";
 "Send" = "Envoyer";
-"Send (⌘↩)" = "Envoyer (⌘↩)";
-"Send to %@" = "Envoyer à %@";
-"Sending request…" = "Envoi de la demande…";
 "Sending…" = "Envoi en cours…";
 "Session" = "Session";
 "Settings" = "Paramètres";
@@ -537,11 +513,9 @@
 "Shared content" = "Contenu partagé";
 "Shared conversation" = "Discussion partagée";
 "Shared excerpt" = "Extrait partagé";
-"Shared excerpt, editable" = "Extrait partagé, modifiable";
 "Shared files" = "Fichiers partagés";
 "Shared link" = "Lien partagé";
 "Shared plan" = "Plan partagé";
-"Shorten the selection or your question before sending." = "Raccourcis la sélection ou la question avant l’envoi.";
 "Show All (%lld)" = "Tout afficher (%lld)";
 "Show All Steps" = "Afficher toutes les étapes";
 "Show Less" = "Afficher moins";
@@ -594,7 +568,6 @@
 "The local database is unavailable." = "Base locale inaccessible.";
 "The mailbox did not confirm publication." = "La messagerie n’a pas confirmé la publication.";
 "The model list is unavailable." = "La liste des modèles est indisponible.";
-"The opinions component could not be found." = "Composant des avis introuvable.";
 "The page stopped responding. Reload it to continue browsing." = "La page s’est interrompue. Rechargez-la pour reprendre la navigation.";
 "The plan changed. Review the new version before resending your instructions." = "Le plan a changé. Vérifie la nouvelle version avant de renvoyer ta consigne.";
 "The plugin %@ will be removed from this user’s installations in %@." = "Le plugin %@ sera retiré des installations de cet utilisateur dans %@.";
@@ -633,7 +606,6 @@
 "Tool" = "Outil";
 "Tools" = "Outils";
 "Total" = "Total";
-"Try Again" = "Réessayer";
 "Try again" = "Réessayer";
 "Turn Off Global Mode" = "Désactiver le mode global";
 "Type" = "Type";
@@ -644,9 +616,7 @@
 "Unable to open conversations for reading." = "Impossible d’ouvrir les discussions en lecture.";
 "Unable to read Cue conversations." = "Impossible de lire les discussions de Cue.";
 "Unable to read files" = "Lecture des fichiers indisponible";
-"Unable to read instructions." = "Lecture des consignes indisponible.";
 "Unable to read local conversation preferences." = "Impossible de lire les préférences locales des discussions.";
-"Unable to read opinions." = "Lecture des avis indisponible.";
 "Unable to read the plan." = "Lecture du plan indisponible.";
 "Unable to save local conversation preferences." = "Impossible d’enregistrer les préférences locales des discussions.";
 "Unarchive" = "Désarchiver";
@@ -678,7 +648,6 @@
 "Waiting for a conversation reply" = "Réponse d’une discussion attendue";
 "Waiting for a reply" = "En attente de réponse";
 "Waiting for a reply from %@" = "Réponse attendue de %@";
-"Waiting for a reply…" = "En attente de la réponse…";
 "Waiting for the first step." = "En attente de la première étape.";
 "Waiting for your reply" = "En attente de ta réponse";
 "Web address" = "Adresse web";
@@ -686,7 +655,6 @@
 "Work started" = "Début de l’intervention";
 "Write a message… Type @ to mention an agent" = "Écrire un message… @ pour appeler un agent";
 "You" = "Vous";
-"Your question" = "Ta question";
 "Your reply to %@" = "Votre réponse à %@";
 "Your reply · %@" = "Votre réponse · %@";
 "Your reply…" = "Votre réponse…";
@@ -711,3 +679,4 @@
 "“%@” will be removed from Cue. The agents’ local history will be kept." = "« %@ » disparaîtra de Cue. Le journal local des agents sera conservé.";
 "“%@” will be uninstalled from the default profile in %@." = "« %@ » sera désinstallé du profil par défaut dans %@.";
 "−%lld" = "−%lld";
+"Return to send, Shift-Return for a new line" = "Entrée pour envoyer, Maj + Entrée pour aller à la ligne";

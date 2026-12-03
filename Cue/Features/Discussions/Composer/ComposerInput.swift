@@ -216,7 +216,14 @@ private struct MentionEditor: NSViewRepresentable {
         }
 
         func textView(_ textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            parent.onCommand(commandSelector)
+            guard !textView.hasMarkedText(), !parent.lookupOpen else { return false }
+            if commandSelector == #selector(NSResponder.insertNewline(_:)),
+               let event = NSApp.currentEvent {
+                let modifiers = event.modifierFlags.intersection([.shift, .option, .control, .command])
+                guard modifiers.isEmpty else { return false }
+                if event.isARepeat { return true }
+            }
+            return parent.onCommand(commandSelector)
         }
     }
 }
@@ -361,6 +368,7 @@ struct ComposerInput<Controls: View>: View {
     let location: Location
     let sending: Bool
     var focus: FocusState<Bool>.Binding
+    let onSend: () -> Void
     @ViewBuilder let controls: () -> Controls
     @State private var selection: TextSelection?
     @State private var highlighted = 0
@@ -464,7 +472,11 @@ struct ComposerInput<Controls: View>: View {
             }
             VStack(alignment: .leading, spacing: 9) {
                 MentionEditor(text: $draft.text, selection: $selection, focus: focus, enabled: !sending, lookupOpen: lookup != nil) { command in
-                    guard let current, current.trigger != "@", !rows.isEmpty else { return false }
+                    guard let current, current.trigger != "@", !rows.isEmpty else {
+                        guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
+                        onSend()
+                        return true
+                    }
                     switch command {
                     case #selector(NSResponder.moveUp(_:)): highlighted = max(0, highlighted - 1)
                     case #selector(NSResponder.moveDown(_:)): highlighted = min(rows.count - 1, highlighted + 1)
