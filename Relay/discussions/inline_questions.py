@@ -31,6 +31,10 @@ MESSAGE_FORMAT = (
         "Respect the length limit. Leave this text empty when cue_question is set.")
 )
 
+MOCKUP_FORMAT = tr("When the user asks to create or revise a UI mockup or prototype, deliver a complete standalone HTML document in mockup_html. "
+    "Follow the project's design and use realistic content. Show a static layout for a visual request. For a flow, make the relevant controls, navigation and state changes work. "
+    "Embed styles, scripts and assets for offline use. Briefly describe what to view or try in message. Otherwise set mockup_html to null.")
+
 
 def reply_budget(guides):
     """Recognize the per-message target in the writing guides, in precedence order."""
@@ -66,6 +70,8 @@ def output_schema(review=None, *, has_guides=False, budget=None):
                     "detail. Specify that detail in reason. File rule: ") + exception)
             message = {"anyOf": [short, extended]}
         fields["message"] = {**message, "description": MESSAGE_FORMAT + tr(" Give the report directly if sufficient. Keep verified results, decisions and relevant limitations. Avoid unrequested code.")}
+    if review is None:
+        fields["mockup_html"] = {"type": ["string", "null"], "description": MOCKUP_FORMAT}
     return obj(fields | {"cue_question":{"anyOf":[question,{"type":"null"}]}})
 
 
@@ -75,12 +81,17 @@ def unpack(output, *, budget=None):
     message = output["message"]
     if budget:
         maximum, exception = budget
-        if isinstance(message, dict) and exception:
-            reason = message.get("reason")
-            if isinstance(reason, str) and reason.strip() and isinstance(message.get("text"), str):
-                return message["text"].strip()
-        if not isinstance(message, str) or len(message.strip()) > maximum:
+        if (isinstance(message, dict) and exception and isinstance(message.get("reason"), str)
+                and message["reason"].strip() and isinstance(message.get("text"), str)):
+            message = message["text"]
+        elif not isinstance(message, str) or len(message.strip()) > maximum:
             raise RuntimeError(tr("Claude exceeded the {0}-character target without justifying an exception.").format(maximum + 1))
+    html = output.get("mockup_html")
+    if isinstance(html, str) and html.strip():
+        # A prototype may itself demonstrate Markdown fences.
+        ticks = re.findall(r"(?m)^[ \t]*(`+)[ \t]*\r?$", html)
+        fence = "`" * max(3, 1 + max(map(len, ticks), default=0))
+        return "\n\n".join(filter(None, (message.strip(), f"{fence}cue-prototype\n{html.strip()}\n{fence}")))
     return message.strip()
 
 

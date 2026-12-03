@@ -46,3 +46,8 @@ xcrun swiftc -target "$target" -parse-as-library -I "$products" \
     "$app/Contents/MacOS/Cue.debug.dylib" -Xlinker -rpath -Xlinker "$app/Contents/MacOS" \
     Tests/Swift/SkillRunTests.swift -o "$work/skills"
 "$work/skills"
+
+xcrun swiftc -target "$target" -parse-as-library -I "$products" \
+    "$app/Contents/MacOS/Cue.debug.dylib" -Xlinker -rpath -Xlinker "$app/Contents/MacOS" \
+    Tests/Swift/MockupTests.swift -o "$work/mockups"
+"$work/mockups"

@@ -782,7 +782,7 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
                        str(root / "runtime.sqlite3"), turn.id, "--plan", plan_thread]}
         prompt += "\n" + step_assignments.INSTRUCTIONS
     if interactive and not native_review and not structured_review:
-        prompt += "\n" + GRAPH_INSTRUCTIONS
+        prompt += "\n" + GRAPH_INSTRUCTIONS + "\n" + inline_questions.MOCKUP_FORMAT
         if turn.agent == "Codex":
             prompt += (tr(" For a requested generated image, use the native image generation tool if available. Put each "
                 "resulting file on its own line as ![description](<absolute path>). Report generation failures."))

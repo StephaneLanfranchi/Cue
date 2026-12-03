@@ -1,6 +1,7 @@
 """French translations of relay messages. Numbered fields preserve runtime values."""
 
 MESSAGES = {
+    "When the user asks to create or revise a UI mockup or prototype, deliver a complete standalone HTML document in mockup_html. Follow the project's design and use realistic content. Show a static layout for a visual request. For a flow, make the relevant controls, navigation and state changes work. Embed styles, scripts and assets for offline use. Briefly describe what to view or try in message. Otherwise set mockup_html to null.": "Si l’utilisateur demande de créer ou de modifier une maquette d’interface ou un prototype, livre un document HTML autonome complet dans mockup_html. Respecte le design du projet et utilise un contenu réaliste. Pour une demande visuelle, présente une maquette statique. Pour un parcours, rends les contrôles, la navigation et les changements d’état fonctionnels. Intègre styles, scripts et ressources pour une utilisation hors ligne. Indique brièvement dans message ce qu’on peut voir ou essayer. Dans les autres cas, mets mockup_html à null.",
     "Approve the result and continue with {0}?": "Valider le résultat et passer la main à {0} ?",
     "Review the published result. Only approval starts the next step.": "Vérifie le résultat publié. La suite démarre uniquement si tu choisis de le valider.",
     "Approve and continue": "Valider et continuer",

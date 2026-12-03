@@ -59,6 +59,7 @@
 		6FAA5E73084296A9AAE473EA /* CueAppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 142F693FF02303CE20A465A4 /* CueAppDelegate.swift */; };
 		847521E20F09B635F42DD842 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1ED86BAA087BA1614394B9 /* SettingsView.swift */; };
 		99208C78578C455158162DA3 /* MessageBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3CAADA615253B84665B7F4 /* MessageBody.swift */; };
+		CB173AEC571D45188C1F0001 /* MockupPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB173AEC571D45188C1F0002 /* MockupPreview.swift */; };
 		F5E705149A408716C41B8B09 /* Transcript.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F71E87675D4808B6EDBF56F /* Transcript.swift */; };
 		3DC63B2FAF27DDBD0D96D7BC /* ChatComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDC8734B16ABD8B576BB5989 /* ChatComposition.swift */; };
 		2745D7458F3FAD5AE9CF9FA2 /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DA04E9B1A5C87F4F6B66B93 /* Inbox.swift */; };
@@ -123,6 +124,7 @@
 		142F693FF02303CE20A465A4 /* CueAppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CueAppDelegate.swift"; sourceTree = "<group>"; };
 		2D1ED86BAA087BA1614394B9 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsView.swift"; sourceTree = "<group>"; };
 		6A3CAADA615253B84665B7F4 /* MessageBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MessageBody.swift"; sourceTree = "<group>"; };
+		CB173AEC571D45188C1F0002 /* MockupPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MockupPreview.swift"; sourceTree = "<group>"; };
 		7F71E87675D4808B6EDBF56F /* Transcript.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Transcript.swift"; sourceTree = "<group>"; };
 		DDC8734B16ABD8B576BB5989 /* ChatComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ChatComposition.swift"; sourceTree = "<group>"; };
 		8DA04E9B1A5C87F4F6B66B93 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Inbox.swift"; sourceTree = "<group>"; };
@@ -257,6 +259,7 @@
 				C011CDAA0000000000000102 /* NativeGraphParser.swift */,
 				1931686A1FDA401595E21CE5 /* InlineActivity.swift */,
 				6A3CAADA615253B84665B7F4 /* MessageBody.swift */,
+				CB173AEC571D45188C1F0002 /* MockupPreview.swift */,
 				7F71E87675D4808B6EDBF56F /* Transcript.swift */,
 				9533A881A47843558CA20002 /* TranscriptMedia.swift */,
 				9533A881A47843558CA2A002 /* TranscriptMediaPreview.swift */,
@@ -487,6 +490,7 @@
 				6FAA5E73084296A9AAE473EA /* CueAppDelegate.swift in Sources */,
 				847521E20F09B635F42DD842 /* SettingsView.swift in Sources */,
 				99208C78578C455158162DA3 /* MessageBody.swift in Sources */,
+				CB173AEC571D45188C1F0001 /* MockupPreview.swift in Sources */,
 				F5E705149A408716C41B8B09 /* Transcript.swift in Sources */,
 				3DC63B2FAF27DDBD0D96D7BC /* ChatComposition.swift in Sources */,
 				2745D7458F3FAD5AE9CF9FA2 /* Inbox.swift in Sources */,
