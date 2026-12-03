@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cue · Utilisation des compétences</title>
+<style>
+:root{color-scheme:light dark;--paper:#f7f7f7;--panel:#faf9f6;--surface:#fff;--line:#d5d1c8;--soft:#efede7;--text:#24231f;--body:#45433d;--muted:#605d54;--green:#38694a;--gold:#795607;--cl:#955b40;--cx:#346e73}
+@media(prefers-color-scheme:dark){:root{--paper:#181818;--panel:#232321;--surface:#1a1a1a;--line:#45443e;--soft:#302f2a;--text:#f0efe9;--body:#d1cec6;--muted:#b3b0a7;--green:#9cb7a5;--gold:#f5cf76;--cl:#d99c7e;--cx:#88b9b8}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,select{font:inherit;color:inherit}button,summary,select{cursor:pointer}button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid #528abd;outline-offset:3px}button{border:0;background:none}svg.i{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.symbols{position:absolute;width:0;height:0;overflow:hidden}header{border-bottom:1px solid var(--line);background:var(--surface)}.bar{height:52px;display:flex;align-items:center;gap:12px;max-width:940px;margin:auto;padding:0 26px;color:var(--muted);font-size:13px}.brand{font-weight:680;letter-spacing:-.03em;color:var(--text);font-size:17px}.brandmark{display:grid;place-items:center;width:25px;height:25px;background:#302d24;color:#f5cf76;border-radius:7px}.brandmark:after{content:"";width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%}.slash{color:var(--muted)}main{max-width:860px;margin:clamp(28px,6vh,68px) auto 96px;padding:0 28px}.date,time,.mono,code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}.date,.minor,time{color:var(--muted)}h1{font-size:clamp(28px,4vw,39px);line-height:1.15;letter-spacing:-.05em;margin:8px 0 25px}h2,h3,p{margin:0}h2{font-size:19px;letter-spacing:-.035em}h3{font-size:15px}.minor,small{font-size:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}.panelHead,.row,summary,.agent,.flag,.tools,.result,.bar,.filter{display:flex;align-items:center}.panelHead{padding:16px 20px;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}.agent,.flag,.tools,.result{gap:7px}.agent{font-weight:600}.claude{color:var(--cl)}.codex{color:var(--cx)}.flag{font-size:13px;font-weight:600;color:var(--green)}.flag.idle{color:var(--muted)}.flag .i{width:15px;height:15px}.bubble{margin:0 0 14px auto;background:var(--soft);border:1px solid var(--line);border-radius:13px 13px 3px 13px;width:fit-content;padding:8px 13px;font-size:14px}.reply{padding:12px 0 0}.reply .answer{color:var(--body);margin:4px 0 9px}.reply+.bubble{margin-top:22px}.compact{border-left:2px solid var(--line);padding-left:12px}.compact summary{gap:9px;flex-wrap:wrap;width:fit-content;font-size:13px}.compact .detail{padding:7px 0 2px;color:var(--muted);font-size:13px}summary{list-style:none}summary::-webkit-details-marker{display:none}.chev{display:inline-flex;color:var(--muted)}.chev .i{width:13px;height:13px}details[open]>summary .chev{transform:rotate(90deg)}.log{padding:0 20px}.entry+.entry{border-top:1px solid var(--line)}.entry summary{gap:14px;padding:15px 0;flex-wrap:wrap}.entry summary .flag{margin-left:auto}.events{margin:0 0 16px 12px;padding:0 0 0 17px;border-left:1px solid var(--line);list-style:none}.events li{position:relative;margin:10px 0;font-size:13px;color:var(--body)}.events li:before{content:"";position:absolute;left:-21px;top:7px;width:6px;height:6px;background:var(--panel);border:1px solid var(--muted);border-radius:50%}.events b{color:var(--text)}.split{display:grid;grid-template-columns: minmax(190px,.82fr) minmax(0,1.35fr)}.chooser{background:var(--paper);border-right:1px solid var(--line);padding:8px}.chooser button{width:100%;text-align:left;padding:11px;border-radius:7px;display:grid;gap:4px}.chooser button[aria-pressed=true]{background:var(--soft);box-shadow:inset 2px 0 var(--gold)}.chooser .minor{padding-left:24px}.inspector{padding:24px;min-width:0}.inspector h3{font-size:22px;margin:10px 0 18px;font-weight:650;letter-spacing:-.03em}.inspector dl{margin:0}.inspector dt{font-size:12px;color:var(--muted);margin:12px 0 3px}.inspector dd{margin:0;font-size:14px}.detail code,.inspector code{overflow-wrap:anywhere}.filter{gap:6px;font-size:12px;color:var(--muted)}select{font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px}.result{border-top:1px solid var(--line);margin-top:18px;padding-top:12px;color:var(--muted);font-size:13px}.lead{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-bottom:15px}.explain{margin-top:8px;font-size:13px;color:var(--muted)}@media(max-width:600px){main{padding:0 15px}.bar{padding:0 15px}.split{display:block}.chooser{border-right:0;border-bottom:1px solid var(--line)}.chooser button{padding:6px 10px}.panelHead,.entry summary{align-items:flex-start}.entry summary{gap:7px}.entry summary .flag{flex-basis:100%;margin-left:20px}.inspector{padding:16px}.bar{gap:8px}.log{padding:0 12px}.lead{flex-wrap:wrap}.panelHead{flex-wrap:wrap}}
+.proto-picker {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(10, 10, 10, 0.82);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 8px 24px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.proto-picker-highlight {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* The slide is enabled only after first paint (data-ready), so load doesn't animate. */
+.proto-picker[data-ready] .proto-picker-highlight {
+  transition:
+    transform 250ms cubic-bezier(0.23, 1, 0.32, 1),
+    width 250ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proto-picker[data-ready] .proto-picker-highlight { transition: none; }
+}
+
+.proto-picker-item {
+  position: relative; /* sits above the highlight */
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color 150ms ease-out,
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .proto-picker-item:hover {
+    color: rgba(255, 255, 255, 0.85);
+  }
+}
+
+.proto-picker-item:active {
+  transform: scale(0.97);
+}
+
+.proto-picker-item:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.proto-picker-item[data-active] {
+  color: #fff;
+}
+
+.proto-picker-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.proto-picker-replay {
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.proto-picker[data-position="top"] {
+  bottom: auto;
+  top: 24px;
+}
+</style></head><body>
+<svg class="symbols" aria-hidden="true"><symbol id="messages" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" />
+  <path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />
+</symbol><symbol id="terminal-2" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M8 9l3 3l-3 3" />
+  <path d="M13 15l3 0" />
+  <path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+</symbol><symbol id="circle-check" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+  <path d="M9 12l2 2l4 -4" />
+</symbol><symbol id="circle" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+</symbol><symbol id="book" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+  <path d="M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0" />
+  <path d="M3 6l0 13" />
+  <path d="M12 6l0 13" />
+  <path d="M21 6l0 13" />
+</symbol><symbol id="chevron-right" viewBox="0 0 24 24">
+  <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
+  <path d="M9 6l6 6l-6 6" />
+</symbol></svg>
+<header><div class="bar"><span class="brandmark" aria-hidden="true"></span><span class="brand">Cue</span><span class="slash">/</span><span>Atelier-Communication</span></div></header>
+<main><div class="date">Jeudi 3 décembre 2026</div><h1>Contrôle des lots</h1><div id="stage"></div></main>
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Dans le fil</button>
+  <button class="proto-picker-item">Journal</button>
+  <button class="proto-picker-item">Comparatif</button>
+</nav>
+<script>
+const runs=[
+ {agent:'Claude Code',skill:'controle-ambre',icon:'messages',style:'claude',state:'Invocation confirmée',symbol:'circle-check',time:'19:50',ask:'Vérifie les acceptations du lot A.',answer:'7 fiches acceptées',signature:'AMBRE-731',source:'Appel réussi de l’outil Skill',detail:'Claude Code a appelé la compétence avec son outil Skill. Cue a reçu le résultat de cet appel.'},
+ {agent:'Codex',skill:'controle-jade',icon:'terminal-2',style:'codex',state:'Usage non confirmé',symbol:'circle',time:'19:52',ask:'Vérifie les rejets du lot B.',answer:'1 fiche rejetée',signature:'JADE-284',source:'Sélection dans Cue',detail:'Cue a enregistré la sélection. Aucune lecture ni invocation attribuée à cette compétence ne figure dans les événements de la carte.'},
+ {agent:'Codex',skill:'controle-jade',icon:'terminal-2',style:'codex',state:'Instructions lues',symbol:'book',time:'19:53',ask:'Vérifie les acceptations du lot B.',answer:'5 fiches acceptées',signature:'JADE-284',source:'Lecture de .agents/skills/controle-jade/SKILL.md',detail:'Codex a lu le fichier SKILL.md de la compétence du projet. Cue a observé la réussite de cette lecture.'}
+];
+const icon=name=>'<svg class="i" aria-hidden="true"><use href="#'+name+'"></use></svg>';
+const agent=r=>'<span class="agent"><span class="tools '+r.style+'">'+icon(r.icon)+'</span>'+r.agent+'</span>';
+const flag=r=>'<span class="flag '+(r.symbol==='circle'?'idle':'')+'">'+icon(r.symbol)+r.state+'</span>';
+const chev='<span class="chev">'+icon('chevron-right')+'</span>';
+const skill=r=>'<code>/'+r.skill+'</code>';
+function compact(){
+ return runs.map(r=>'<p class="bubble">'+r.ask+'</p><article class="reply">'+agent(r)+'<p class="answer">'+r.answer+' · <span class="mono">'+r.signature+'</span></p><details class="compact"><summary>'+chev+skill(r)+flag(r)+'</summary><p class="detail">'+r.detail+'</p></details></article>').join('');
+}
+function journal(){
+ return '<section class="panel"><div class="panelHead"><h2>Journal des compétences</h2><label class="filter">Agent <select id="agentFilter"><option>Tous</option><option>Claude Code</option><option>Codex</option></select></label></div><div class="log">'+runs.map((r,i)=>'<details class="entry" data-agent="'+r.agent+'" '+(i===0?'open':'')+'><summary>'+chev+'<time>'+r.time+'</time>'+agent(r)+skill(r)+flag(r)+'</summary><ol class="events"><li>Compétence sélectionnée dans Cue</li>'+(r.symbol==='circle'?'':'<li><b>'+r.source+'</b></li>')+'<li>Réponse publiée · '+r.answer+'</li></ol></details>').join('')+'</div></section>';
+}
+function inspect(r){
+ return '<div class="tools">'+agent(r)+'<time>'+r.time+'</time></div><h3>'+skill(r)+'</h3>'+flag(r)+'<p class="explain">'+r.detail+'</p><dl><dt>Source disponible dans Cue</dt><dd><code>'+r.source+'</code></dd><dt>Demande</dt><dd>'+r.ask+'</dd></dl><div class="result">'+icon('messages')+'<span>'+r.answer+' · '+r.signature+'</span></div>';
+}
+function compare(){
+ return '<section class="panel"><div class="panelHead"><h2>Compétences par demande</h2><span class="minor">2 agents · 3 demandes</span></div><div class="split"><div class="chooser" aria-label="Demandes">'+runs.map((r,i)=>'<button type="button" data-run="'+i+'" aria-pressed="'+(i===0)+'">'+agent(r)+'<span class="minor">'+r.time+' · '+r.answer+'</span></button>').join('')+'</div><article id="inspector" class="inspector" aria-live="polite">'+inspect(runs[0])+'</article></div></section>';
+}
+const variants=[compact,journal,compare];
+document.addEventListener('change',e=>{
+ if(e.target.id==='agentFilter')document.querySelectorAll('.entry').forEach(row=>row.hidden=e.target.value!=='Tous'&&row.dataset.agent!==e.target.value);
+});
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-run]');if(!button)return;
+ document.querySelectorAll('[data-run]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
+ document.querySelector('#inspector').innerHTML=inspect(runs[Number(button.dataset.run)]);
+});
+// `variants` is an array of render functions, one per variant, in picker order.
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  // Clear first, render next frame, so entrance animations re-run.
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+// Enable the slide only after first paint, so load doesn't animate.
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script></body></html>

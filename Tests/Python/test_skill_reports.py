@@ -109,3 +109,34 @@ class SkillReportTests(unittest.TestCase):
                           "command_actions": [{"type": "read", "path": path}], "exit_code": 0}})
         self.assertEqual(self.db.execute("SELECT skill,evidence,scope FROM skill_observations").fetchall(),
                          [("controle-jade", "read", "project")])
+
+    def test_codex_grouped_reads_require_success_or_corroborating_output(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root)
+            skill = ".agents/skills/controle-jade/SKILL.md"
+            path = project / skill
+            path.parent.mkdir(parents=True)
+            content = "---\nname: controle-jade\n---\nRead the lot and sign the result.\n"
+            path.write_text(content)
+            turn = runtime_events.Turn(self.db, "Codex")
+            turn.start(project, 44, "", False, "check")
+            loop = f'cat {skill}; for f in AGENTS.md CLAUDE.md; do if test -f "$f"; then cat "$f"; fi; done'
+
+            def observed(command, output="", code=0):
+                self.db.execute("DELETE FROM skill_observations")
+                turn.codex_event({"type": "item.completed", "item": {
+                    "type": "command_execution", "id": "read", "command": command,
+                    "aggregated_output": output, "exit_code": code}})
+                return self.db.execute("SELECT skill FROM skill_observations").fetchall()
+
+            for command in [f"cat observations.txt {skill}", f"cat {skill} observations.txt",
+                            f"cat observations.txt && cat {skill}", f"cat observations.txt; cat {skill}"]:
+                with self.subTest(command=command):
+                    self.assertEqual(observed(command), [("controle-jade",)])
+            self.assertEqual(observed(loop, content + "more instructions"), [("controle-jade",)])
+            for command in [f"echo 'cat {skill}'", f"false && cat {skill}", f"cd elsewhere; cat {skill}",
+                            f"cat {skill} || true", f"if false; then cat {skill}; fi"]:
+                self.assertEqual(observed(command, content), [])
+            self.assertEqual(observed(loop, "cat: file unavailable"), [])
+            self.assertEqual(observed(f"cat {skill} observations.txt", content, 1), [])
