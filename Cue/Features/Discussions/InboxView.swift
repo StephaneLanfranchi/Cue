@@ -61,6 +61,7 @@ struct InboxView: View {
     private var conversation: Conversation? { inbox.conversations.first { $0.id == selection } }
     @State private var search = ""
     @FocusState private var searching: Bool
+    @FocusState private var sidebarFocused: Bool
     @State private var error: String?
     @State private var choosingFolder = false
     @Environment(\.openWindow) private var openWindow
@@ -545,6 +546,7 @@ struct InboxView: View {
                         .accessibilityLabel(String(localized: "No projects or conversations match your search."))
                 }
             }.listStyle(.sidebar).scrollContentBackground(.hidden)
+            .focused($sidebarFocused)
             .onChange(of: search) { batch.removeAll() }
             .onChange(of: collapsed) { batch.removeAll() }
             Divider()
@@ -653,16 +655,28 @@ struct InboxView: View {
         let active = batch.isEmpty && selected
         let unread = inbox.isUnread(thread.id)
         let title = inbox.title(for: thread)
+        let pinned = pins.contains(thread.id.pinKey)
+        let showsActions = hoveredLocation == thread.id || (hoveredLocation == nil && sidebarFocused && active)
         return HStack(spacing: 6) {
-            sidebarTitle(inbox.sidebarTitle(for: thread), weight: unread ? .semibold : (active ? .medium : .regular),
-                         location: thread.id, menuLabel: String(localized: "Options for conversation \(title)")) {
-                rowActions(thread)
-            }
+            SidebarTitle(title: inbox.sidebarTitle(for: thread))
+                .fontWeight(unread ? .semibold : (active ? .medium : .regular))
+                .frame(maxWidth: .infinity, alignment: .leading)
             if unread { unreadDot.accessibilityHidden(true) }
-            if pins.contains(thread.id.pinKey) { TablerIcon("pinned", size: 13).accessibilityLabel(String(localized: "Pinned")) }
+            if pinned && !showsActions {
+                TablerIcon("pinned", size: 13).accessibilityLabel(String(localized: "Pinned"))
+            }
             if thread.pending { TablerIcon("clock", size: 13).accessibilityLabel(String(localized: "Waiting")) }
             if selected && !batch.isEmpty {
                 TablerIcon("check", size: 12).foregroundStyle(ReviewColor.saffron).accessibilityHidden(true)
+            }
+            if showsActions {
+                HStack(spacing: 1) {
+                    threadShortcut(pinned ? String(localized: "Unpin") : String(localized: "Pin"),
+                                   icon: pinned ? "pinned-off" : "pinned") { togglePin(thread.id) }
+                    threadShortcut(String(localized: "Archive"), icon: "archive") {
+                        changeVisibility(of: [thread.id], to: .archived)
+                    }
+                }
             }
         }
         .modifier(SidebarRowAppearance(selected: selected, location: thread.id, hovered: $hoveredLocation))
@@ -670,6 +684,14 @@ struct InboxView: View {
             .accessibilityValue(unread ? String(localized: "Unread") : String(localized: "Read"))
             .contextMenu { rowActions(thread).labelStyle(.titleAndIcon) }
             .accessibilityActions { rowActions(thread) }
+    }
+
+    private func threadShortcut(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            TablerIcon(icon, size: 14).frame(width: 24, height: 24)
+        }
+        .buttonStyle(WorkspaceRowStyle())
+        .accessibilityLabel(title).help(title)
     }
 
     @ViewBuilder private func rowActions(_ thread: Conversation) -> some View {
