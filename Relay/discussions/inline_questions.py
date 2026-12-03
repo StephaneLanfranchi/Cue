@@ -121,7 +121,7 @@ def parse(text):
 def latest(db, project, request, parent, agent):
     return db.execute("""SELECT q.turn_id,t.session_id,q.payload,q.response,t.model FROM chat_questions q
           JOIN turns t ON t.id=q.turn_id WHERE t.project=? AND t.request_id=? AND q.parent=? AND t.agent=?
-          ORDER BY q.created DESC LIMIT 1""", (str(project),request,parent,agent)).fetchone()
+          AND t.session_id IS NOT NULL ORDER BY q.created DESC LIMIT 1""", (str(project),request,parent,agent)).fetchone()
 
 
 def respond(db, project, request, turn_id, option, text):

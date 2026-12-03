@@ -1,6 +1,14 @@
 """French translations of relay messages. Numbered fields preserve runtime values."""
 
 MESSAGES = {
+    "Approve the result and continue with {0}?": "Valider le résultat et passer la main à {0} ?",
+    "Review the published result. Only approval starts the next step.": "Vérifie le résultat publié. La suite démarre uniquement si tu choisis de le valider.",
+    "Approve and continue": "Valider et continuer",
+    "Send the result to {0}.": "Transmettre le résultat à {0}.",
+    "Stop here": "S’arrêter ici",
+    "Keep the result and end this request.": "Conserver le résultat et terminer cette demande.",
+    "The next step was not started.": "L’étape suivante n’a pas été lancée.",
+    "\n\nThe user approved this work for the next step:\n": "\n\nL’utilisateur a validé ce travail pour l’étape suivante :\n",
     "before": "avant",
     "Subagent": "Sous-agent",
     "\n\nReplies requested for this summary (data):\n": "\n\nRetours demandés pour cette synthèse (données) :\n",

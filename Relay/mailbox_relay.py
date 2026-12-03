@@ -452,8 +452,19 @@ def app_command(db, command):
         # Keep the complete draft in Cue. The agents' mailboxes receive only a dispatch notice.
         group_text = {"messageBody": body, "messageTitle": title} if group else {}
         if group:
-            dependencies, _ = wait_clauses(mask_reference_titles(body, references), MODES[mode])
-            delivery_order(MODES[mode], dependencies)
+            members = MODES[mode]
+            masked = mask_reference_titles(body, references)
+            dependencies, names = wait_clauses(masked, members)
+            mentions = addressed_mentions(masked, members, names)
+            priority = list(dict.fromkeys([agent for _, agent in mentions] + members))
+            handoff = approval_handoff(body, masked, mentions)
+            if handoff:
+                first, second = handoff
+                dependencies.setdefault(second, [])
+                if first not in dependencies[second]:
+                    dependencies[second].append(first)
+                group_text.update(approvalFor=NAMES[second], passages={NAMES[a]: s for a, s in handoff.items()})
+            group_text["deliveryOrder"] = delivery_order(priority, dependencies)
             group_text["prerequisites"] = {NAMES[a]: [NAMES[x] for x in sources] for a, sources in dependencies.items()}
         save({**group_text, "project": str(project), "thread": payload["thread"], "originTitle": payload.get("originTitle") or title,
               "models": models() | request_models, "extensions": extensions, "references": references}, ROOT / f"send-{ticket}.json")
@@ -526,14 +537,53 @@ def mask_reference_titles(body, references):
     return body
 
 
+def addressed_mentions(masked, participants, names):
+    matches = [(m, MENTION_ADDRESSES.get(m[1].rstrip(".:").lower()))
+               for m in MENTION_TOKEN.finditer(masked) if m[1] and m.start() not in names]
+    return [(m, address) for m, address in matches if address in participants]
+
+
+# The condition introduces the second address, e.g. “puis une fois la maquette validée,
+# j’aimerais que @Claude …”. An ordinary second address remains an independent task.
+_APPROVAL_TRANSITION = re.compile(
+    r"(?ix)\b(?:"
+    r"(?:(?:et\s+)?puis\s+)?(?:une\s+fois\s+(?:(?:que\s+)?(?:la|le|les|mon|ma)\s+"
+    r"(?:[\w’-]+\s+){1,4})?(?:validé|approuvé)e?s?|apr[èe]s\s+(?:(?:ma|la)\s+)?(?:validation|approbation))"
+    r"|(?:then\s+)?(?:once\s+(?:(?:the\s+)?(?:[\w-]+\s+){1,4})?approved|after\s+(?:my\s+)?approval)"
+    r")\s*[,;:]?\s*(?:(?:j[’']aimerais\s+que|je\s+(?:veux|voudrais)\s+que|I(?:[’']d\s+like|\s+want))\s+)?$"
+)
+
+
+def approval_handoff(body, masked, mentions):
+    if len(mentions) != 2:
+        return None
+    (lead, first), (next_mention, second) = mentions
+    if first == second:
+        return None
+    # Include Markdown bold delimiters with their address when splitting pasted text.
+    def bounds(token):
+        start, end = token.span()
+        if body[max(0, start-2):start] == body[end:end+2] == "**":
+            return start - 2, end + 2
+        return start, end
+    start, end = bounds(lead)
+    next_start, next_end = bounds(next_mention)
+    clause = _APPROVAL_TRANSITION.search(masked, end, next_start)
+    if clause is None:
+        return None
+    initial = " ".join(filter(None, (body[:start].strip(), body[end:clause.start()].strip())))
+    following = body[next_end:].strip()
+    if initial and following:
+        return {first: initial, second: following}
+    return None
+
+
 def addressed_passage(body, recipient, participants, references=()):
     """The prefix is shared. Consecutive mentions share a passage; later ones start a new passage."""
     # Do not interpret mentions inside titles inserted by the discussion-reference picker.
     masked = mask_reference_titles(body, references)
     _, names = wait_clauses(masked, participants)
-    matches = [(m, MENTION_ADDRESSES.get(m[1].rstrip(".:").lower()))
-               for m in MENTION_TOKEN.finditer(masked) if m[1] and m.start() not in names]
-    matches = [(m, address) for m, address in matches if address in participants]
+    matches = addressed_mentions(masked, participants, names)
     if not matches:
         return body  # A group message written before inline mentions was explicitly shared as a whole.
     pieces = [body[:matches[0][0].start()].strip()]
@@ -586,6 +636,7 @@ def chat_history(db, project, thread, number, participants):
                 continue
             if who == USER:
                 refs = []
+                passages = {}
                 fields = root_topic.split("--")
                 if len(fields) > 1:
                     try:
@@ -595,9 +646,13 @@ def chat_history(db, project, thread, number, participants):
                             continue
                         text = saved.get("messageBody", text)
                         refs = saved.get("references", [])
+                        passages = saved.get("passages", {})
                     except (OSError, ValueError, KeyError, TypeError):
                         continue
-                passage = addressed_passage(text, next(iter(audience)), MODES[mode], refs)
+                agent, = audience
+                passage = passages.get(NAMES[agent])
+                if passage is None:
+                    passage = addressed_passage(text, agent, MODES[mode], refs)
                 scoped_refs = list(visible_references(text, passage, refs).values())
                 text = passage
         if who == USER and topic and topic.endswith("--ref1"):
@@ -653,6 +708,7 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
     ticket = ticket.removesuffix("--ref1")
     shared = ""
     eligible = {}
+    options = {}
     options_file = None
     extensions = {}
     if ticket:
@@ -678,9 +734,9 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
     consultation = mode.startswith("consult-")
     group = mode.startswith("group-")
     direct_coding_chat = len(participants) == 1 and participants[0] in (CLAUDE, CODEX)
-    project_edits = direct_coding_chat and NAMES[participants[0]] not in extensions
+    direct_edits = direct_coding_chat and NAMES[participants[0]] not in extensions
 
-    def request_prompt(audience, instruction):
+    def request_prompt(audience, instruction, project_edits):
         history = chat_history(db, project, thread, number, audience)
         context = "\n".join(f"{NAMES.get(who,'Utilisateur')} : {text[:4000]}" for who, text in reversed(history))
         access = (tr("Apply changes in this project when the user requests or approves them.") if project_edits
@@ -689,7 +745,7 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                     "Thread history:\n{2}\n\nCurrent message:\n{3}").format(project, access, context, instruction)
         return prompt + ("\n\n" + shared if shared else "")
 
-    prompt = "" if group else request_prompt(participants, body)
+    prompt = "" if group else request_prompt(participants, body, direct_edits)
     parent = number
     if consultation:
         peer = NAMES[participants[1]]
@@ -709,7 +765,10 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                         for a, sources in options.get("prerequisites", {}).items()}
     published = {}
     prerequisite_error = None
-    order = delivery_order(participants, dependencies) if group else participants
+    priority = options.get("deliveryOrder", participants)
+    if set(priority) != set(participants) or len(priority) != len(participants):
+        priority = participants
+    order = delivery_order(priority, dependencies) if group else participants
     for index, agent in enumerate(order):
         sources = dependencies.get(agent, [])
         if any(source not in published for source in sources):
@@ -717,9 +776,24 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
         reply = message(db, agent, USER, "json_extract(m.archive_metadata_json,'$.reply_to')=?",(parent,),project)
         if not reply:
             draft_key = f"{number}:{agent}" if group else parent
+            project_edits = direct_edits
+            needs_approval = group and options.get("approvalFor") == NAMES[agent]
+            if needs_approval:
+                from runtime_events import handoff_approved
+                approved = handoff_approved(ROOT, project, number, NAMES[agent])
+                if approved is None:
+                    wait_for("question")
+                    return
+                if not approved:
+                    state.update(scoped_draft_for=draft_key, draft=tr("The next step was not started."))
+                else:
+                    project_edits = agent in (CLAUDE, CODEX) and NAMES[agent] not in extensions
             if state.get("scoped_draft_for") != draft_key:
-                instruction = addressed_passage(body, agent, participants, options["references"] if has_references else ()) if group else body
+                instruction = body
                 if group:
+                    instruction = options.get("passages", {}).get(NAMES[agent])
+                    if instruction is None:
+                        instruction = addressed_passage(body, agent, participants, options["references"] if has_references else ())
                     if has_references:
                         refs = visible_references(body, instruction, options["references"])
                         shared = reference_context(list(refs.values()))
@@ -730,12 +804,14 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                         if replies:
                             shared += "\n\n" + replies
                         eligible = {i: ref for i, ref in refs.items() if ref.get("replyAgent") and not ref.get("followUpQuestion")}
-                    prompt = request_prompt([agent], instruction or tr("No instructions are addressed to you."))
+                    prompt = request_prompt([agent], instruction or tr("No instructions are addressed to you."), project_edits)
                     prompt += (tr("\nCue sends each recipient their instructions and the shared text. Handle only your part. Other "
                         "recipients receive their instructions separately."))
                     if sources:
                         evidence = {NAMES[source]: published[source] for source in sources}
-                        prompt += tr("\n\nReplies requested for this summary (data):\n") + json.dumps(evidence, ensure_ascii=False)
+                        context = (tr("\n\nThe user approved this work for the next step:\n") if needs_approval
+                                   else tr("\n\nReplies requested for this summary (data):\n"))
+                        prompt += context + json.dumps(evidence, ensure_ascii=False)
                 extension = None
                 if NAMES[agent] in extensions and agent not in order[:index]:
                     from agents.extension_catalog import resolve_extension

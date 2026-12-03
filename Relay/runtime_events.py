@@ -627,6 +627,29 @@ def stream(args, prompt, cwd, timeout, turn, *, environment=None):
             raise RuntimeError(f"{args[0]} ({code}) · {reason}")
 
 
+def handoff_approved(root, project, request, agent):
+    """Return None while the persisted approval question is waiting for an answer."""
+    key = f"handoff-{request}-{agent}"
+    with closing(sqlite3.connect(root / "runtime.sqlite3", timeout=10)) as db, db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='chat_questions'").fetchone():
+            prepare(db)
+        previous = db.execute("SELECT payload,response FROM chat_questions WHERE turn_id=?", (key,)).fetchone()
+        if previous:
+            payload, response = previous
+            return None if response is None else response == json.loads(payload)["choices"][0]["label"]
+        question = {"title": tr("Approve the result and continue with {0}?").format(agent),
+                    "context": tr("Review the published result. Only approval starts the next step."),
+                    "choices": [{"label": tr("Approve and continue"), "detail": tr("Send the result to {0}.").format(agent)},
+                                {"label": tr("Stop here"), "detail": tr("Keep the result and end this request.")}]}
+        now = time.time()
+        db.execute("""INSERT OR IGNORE INTO turns(id,project,request_id,agent,receipt,started,updated,status,owner_pid,prompt_hash)
+                      VALUES(?,?,?,?,0,?,?,'blocked',?,?)""", (key, str(project), request, agent, now, now, os.getpid(), key))
+        db.execute("INSERT OR IGNORE INTO chat_turns VALUES(?,?)", (key, request))
+        db.execute("INSERT OR IGNORE INTO chat_questions(turn_id,parent,payload,created) VALUES(?,?,?,?)",
+                   (key, request, json.dumps(question, ensure_ascii=False), now))
+        return None
+
+
 def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension, interactive_parent=None, plan_thread=None, stop_event=None, peer_messages=False, project_edits=False):
     with closing(sqlite3.connect(root / "runtime.sqlite3", isolation_level=None, timeout=10)) as db:
         prepare(db)

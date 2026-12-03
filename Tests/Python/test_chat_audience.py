@@ -1,6 +1,7 @@
 """Regression coverage for recipient isolation and queued replies in a single thread."""
 from localization import tr
 from pathlib import Path
+from contextlib import closing
 import io
 import json
 from tempfile import TemporaryDirectory
@@ -209,6 +210,55 @@ class ChatAudienceTests(unittest.TestCase):
                 relay.handle_chat(self.db, state, path, Path("/project"), {})
                 self.assertEqual([call.args[0] for call in ask.call_args_list], [relay.CLAUDE, relay.CODEX, relay.CLAUDE])
                 self.assertFalse(path.exists())
+
+    def test_mockup_handoff_waits_for_the_users_decision(self):
+        body = ("J’aimerais que tu propre une maquette pour que quand on hover une session au lieu de "
+                "d’avoir les 3 petites points, on est un raccours pour pin ou archiver une discussion "
+                "comme dans Codex **@Codex**  puis une fois la maquette validé j’aimerais que "
+                "**@Claude** passe à l’implementation")
+        for choice in ("0", "1", "other"):
+            with self.subTest(choice=choice), TemporaryDirectory() as tmp, patch.object(relay, "ROOT", Path(tmp)), \
+                    patch.object(relay, "ask", side_effect=["MAQUETTE-42", "Suite"]) as ask, patch.object(relay, "notify"):
+                project = Path(tmp).resolve()
+                payload = dict(project=str(project), thread="thread", mode="group-claude+codex", body=body)
+                with patch.object(relay.sys, "stdin", io.StringIO(json.dumps(payload))):
+                    relay.app_command(self.db, "--send-chat")
+                number = self.db.execute("SELECT max(id) FROM messages").fetchone()[0]
+                path = Path(tmp) / "job.json"
+                state = {"cursor": number - 1, "target": number}
+                relay.handle_chat(self.db, state, path, project, {})
+                self.assertEqual([call.args[0] for call in ask.call_args_list], [relay.CODEX])
+                self.assertIn("pin ou archiver", ask.call_args.args[1])
+                self.assertFalse(ask.call_args.kwargs["project_edits"])
+                self.assertNotIn("implementation", ask.call_args.args[1])
+                self.assert_reply(number, relay.CODEX, [relay.USER], "MAQUETTE-42")
+                relay.handle_chat(self.db, json.loads(path.read_text()), path, project, {})
+                ask.assert_called_once()
+                with closing(sqlite3.connect(Path(tmp) / "runtime.sqlite3")) as runtime, runtime:
+                    (turn,), = runtime.execute("SELECT turn_id FROM chat_questions")
+                    relay.inline_questions.respond(runtime, project, number, turn, choice, "À revoir")
+                    self.assertIsNone(relay.inline_questions.latest(runtime, project, number, number, "Claude Code"))
+                relay.handle_chat(self.db, json.loads(path.read_text()), path, project, {})
+                if choice == "0":
+                    self.assertEqual([call.args[0] for call in ask.call_args_list], [relay.CODEX, relay.CLAUDE])
+                    self.assertIn("MAQUETTE-42", ask.call_args.args[1])
+                    self.assertIn("passe à l’implementation", ask.call_args.args[1])
+                    self.assertTrue(ask.call_args.kwargs["project_edits"])
+                else:
+                    ask.assert_called_once()
+                self.assertFalse(path.exists())
+
+    def test_group_order_follows_real_addresses_without_sharing_independent_replies(self):
+        body = "`@Claude` @Codex FIRST @Claude SECOND"
+        project = relay.ROOT.resolve()
+        payload = dict(project=str(project), thread="thread", mode="group-claude+codex", body=body)
+        with patch.object(relay.sys, "stdin", io.StringIO(json.dumps(payload))):
+            relay.app_command(self.db, "--send-chat")
+        with patch.object(relay, "ask", side_effect=["PRIVATE_RESULT", "OK"]) as ask, patch.object(relay, "notify"):
+            relay.handle_chat(self.db, {"cursor": 0}, project / "job.json", project, {})
+        self.assertEqual([call.args[0] for call in ask.call_args_list], [relay.CODEX, relay.CLAUDE])
+        self.assertNotIn("PRIVATE_RESULT", ask.call_args.args[1])
+        self.assertNotIn("FIRST", ask.call_args.args[1])
 
     def test_synthesis_requires_both_published_replies_after_retry(self):
         members = [relay.CLAUDE, relay.CODEX, relay.GEMINI]
