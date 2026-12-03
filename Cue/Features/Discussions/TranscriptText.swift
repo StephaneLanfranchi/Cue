@@ -35,6 +35,7 @@ struct TranscriptCopyButton: View {
 }
 
 extension EnvironmentValues {
+    @Entry var messageSkills: [Agent: String] = [:]
     @Entry var messageRecipients: [Agent] = []
 }
 
@@ -62,6 +63,7 @@ struct TranscriptText: NSViewRepresentable {
     let text: String
     let style: Style
     let accessibilityName: String
+    @Environment(\.messageSkills) private var messageSkills
     @Environment(\.messageRecipients) private var messageRecipients
 
     init(_ text: String, style: Style, accessibilityName: String) {
@@ -87,7 +89,8 @@ struct TranscriptText: NSViewRepresentable {
 
     func updateNSView(_ view: TranscriptReadingView, context: Context) {
         view.setAccessibilityLabel(accessibilityName)
-        if view.original != text || view.style != style || view.recipients != messageRecipients {
+        if view.original != text || view.style != style || view.recipients != messageRecipients || view.skills != messageSkills {
+            view.skills = messageSkills
             view.recipients = messageRecipients
             view.clearAccessory()
             view.original = text
@@ -124,7 +127,7 @@ struct TranscriptText: NSViewRepresentable {
             if let link = run.link { attributes[.link] = link }
             let piece = NSMutableAttributedString(string: String(parsed[run.range].characters), attributes: attributes)
             if !intent.contains(.code), run.link == nil, !messageRecipients.isEmpty {
-                AgentCartoucheLayout.style(piece, allowed: messageRecipients, font: font)
+                AgentCartoucheLayout.style(piece, allowed: messageRecipients, skills: messageSkills, font: font)
             }
             result.append(piece)
         }
@@ -146,6 +149,7 @@ struct TranscriptText: NSViewRepresentable {
 
 final class TranscriptReadingView: NSTextView, NSTextViewDelegate {
     var unwrappedWidth: CGFloat = 1
+    var skills: [Agent: String] = [:]
     var recipients: [Agent] = []
     var original: String?
     var style: TranscriptText.Style?

@@ -717,6 +717,11 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
 def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interactive=False, continuing=False, plan_thread=None, peer_messages=False, project_edits=False):
     option = ["--model", model] if model else []
     if turn.agent in ("Gemini", "Cursor Agent"):
+        if extension and not receipt and extension["kind"] == "skill":
+            turn.selected_extension = extension
+            turn.db.execute("INSERT INTO skill_runs(turn_id,skill,expects_report) VALUES(?,?,0)", (turn.id, extension["name"]))
+            prompt = (tr("Apply {0} to the request below. If the native invocation is unavailable, read the installed instructions at {1}.\n\n")
+                      .format(extension["invocation"], extension["path"]) + prompt)
         if turn.agent == "Gemini":
             args = ["gemini", "--approval-mode", "default", "--allowed-tools", "read_file",
                     "--allowed-mcp-server-names", "cue-no-servers", "--extensions", "none",

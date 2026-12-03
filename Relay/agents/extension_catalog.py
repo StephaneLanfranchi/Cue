@@ -460,6 +460,7 @@ def manage(action, source, value):
 
 
 def catalog(agent_name, project):
+    agent_name = {"Gemini": "Gemini CLI", "Cursor Agent": "Cursor"}.get(agent_name, agent_name)
     project = Path(project)
     if not project.is_absolute() or not project.is_dir():
         raise ValueError(tr("The project folder is inaccessible."))
@@ -477,6 +478,8 @@ def catalog(agent_name, project):
         raise ValueError(tr("Unknown source."))
     for item in items:
         item["source"] = agent_name
+        if agent_name in ("Cursor", "Gemini CLI") and item["kind"] == "skill" and re.fullmatch(r"[\w.:-]+", item["name"]):
+            item["invocation"] = "/" + item["name"]
         item["personalSkill"] = (item["kind"] == "skill" and not item["pluginID"] and
                                  personal_skill_file(agent_name, item["path"]))
     return sorted({item["id"]: item for item in items}.values(),

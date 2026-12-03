@@ -68,14 +68,25 @@ struct AgentIdentityLabel: View {
 final class AgentCartoucheLayout: NSLayoutManager {
     static let agentKey = NSAttributedString.Key("CueAddressAgent")
 
+    private static let skillKey = NSAttributedString.Key("CueSkillAgent")
+
     @MainActor static func install(in view: NSTextView) {
         guard let container = view.textContainer else { return }
         container.replaceLayoutManager(AgentCartoucheLayout())
     }
 
-    static func style(_ text: NSMutableAttributedString, allowed: [Agent], font: NSFont) {
+    static func style(_ text: NSMutableAttributedString, allowed: [Agent], skills: [Agent: String] = [:], font: NSFont) {
         let label = NSFont.systemFont(ofSize: font.pointSize * 0.86, weight: .semibold)
         for token in ComposerToken.tokens(in: text.string) {
+            if token.trigger == "/", !skills.isEmpty {
+                let owners = ComposerToken.recipients(before: token, in: text.string, fallback: allowed)
+                if let agent = owners.first(where: { skills[$0].map(token.matchesSkill) == true }), let name = skills[agent] {
+                    let range = NSRange(location: NSRange(token.range, in: text.string).location, length: 1 + name.utf16.count)
+                    let type = NSFont.monospacedSystemFont(ofSize: font.pointSize * 0.94, weight: .semibold)
+                    text.addAttributes([skillKey: agent.rawValue, .font: type, .foregroundColor: NSColor(agent.chatColor)], range: range)
+                }
+                continue
+            }
             guard let agent = token.mentionedAgent, allowed.contains(agent) else { continue }
             let start = NSRange(token.range, in: text.string).location
             let length = agent.mention.utf16.count + 1
@@ -91,6 +102,21 @@ final class AgentCartoucheLayout: NSLayoutManager {
     override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
         if let storage = textStorage, let container = textContainers.first {
             let chars = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            storage.enumerateAttribute(Self.skillKey, in: chars) { value, run, _ in
+                guard let name = value as? String, let agent = Agent(rawValue: name) else { return }
+                let range = glyphRange(forCharacterRange: run, actualCharacterRange: nil)
+                enumerateLineFragments(forGlyphRange: range) { _, _, _, line, _ in
+                    let part = NSIntersectionRange(line, range)
+                    let box = self.boundingRect(forGlyphRange: part, in: container)
+                        .offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -1, dy: 0.5)
+                    let path = NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4)
+                    let color = NSColor(agent.chatColor)
+                    color.withAlphaComponent(0.13).setFill()
+                    path.fill()
+                    color.withAlphaComponent(0.38).setStroke()
+                    path.stroke()
+                }
+            }
             storage.enumerateAttribute(Self.agentKey, in: chars) { value, run, _ in
                 guard let name = value as? String, let agent = Agent(rawValue: name),
                       let font = storage.attribute(.font, at: run.location, effectiveRange: nil) as? NSFont else { return }

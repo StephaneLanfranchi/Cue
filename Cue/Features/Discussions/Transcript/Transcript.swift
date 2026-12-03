@@ -283,6 +283,7 @@ private struct TranscriptMessageRow: View {
         } else {
             MessageBody(text: message.body, accessibilityName: String(localized: "Message from \(message.displayAuthor)"),
                         directory: directory)
+                .environment(\.messageSkills, message.skillNames)
                 .environment(\.messageRecipients, message.fromUser ? message.mode?.recipients ?? [] : [])
             ForEach(message.references) { ref in
                 Button { openReference(ref.id) } label: {

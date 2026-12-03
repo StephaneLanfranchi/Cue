@@ -443,9 +443,12 @@ def app_command(db, command):
                     key in NAMES.values() and isinstance(value, str) and len(value) <= 4096
                     for key, value in choices.items()):
                 raise ValueError(tr("Invalid message options."))
+        skill_names = {}
         for agent_name, identifier in extensions.items():
             from agents.extension_catalog import resolve_extension
             item = resolve_extension(agent_name, project, identifier)
+            if item["kind"] != "plugin":
+                skill_names[agent_name] = item["name"]
             if item["path"] == "claude:code-review":
                 review_arguments(body)
         ticket = uuid4().hex
@@ -467,7 +470,7 @@ def app_command(db, command):
             group_text["deliveryOrder"] = delivery_order(priority, dependencies)
             group_text["prerequisites"] = {NAMES[a]: [NAMES[x] for x in sources] for a, sources in dependencies.items()}
         save({**group_text, "project": str(project), "thread": payload["thread"], "originTitle": payload.get("originTitle") or title,
-              "models": models() | request_models, "extensions": extensions, "references": references}, ROOT / f"send-{ticket}.json")
+              "models": models() | request_models, "extensions": extensions, "skillNames": skill_names, "references": references}, ROOT / f"send-{ticket}.json")
         topic += "--" + ticket + ("--ref1" if references else "")
     if group:
         title = tr("Request to ") + ", ".join(NAMES[agent] for agent in MODES[mode])

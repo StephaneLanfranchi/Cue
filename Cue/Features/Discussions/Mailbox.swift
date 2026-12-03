@@ -129,6 +129,7 @@ struct Message: Identifiable, Equatable {
     var location: Location { .thread(projectID, thread) }
     var references: [DiscussionReference] = []
     var prerequisites: [String: [String]] = [:]
+    var skillNames: [Agent: String] = [:]
     var peerRecipient: Agent?
     var delegationOrigin: Int?
     var fromUser: Bool { author == "Vous" || author == "You" }
@@ -259,6 +260,7 @@ struct StoredRequests {
         let references: [DiscussionReference]
         let prerequisites: [String: [String]]?
         let messageBody, messageTitle, originTitle: String?
+        let skillNames: [String: String]?
     }
     private var referenceTickets: [String: ReferenceTicket] = [:]
 
@@ -323,13 +325,15 @@ actor Mailbox {
                 let parts = topic.components(separatedBy: "--")
                 if parts.count == 3 { requestIndexByTicket[parts[1]] = snapshot.messages.count }
             }
-            let stored = program == "cue-user" && (topic.hasSuffix("--ref1") || topic.hasPrefix("mac-chat-group-"))
+            let stored = program == "cue-user" && topic.hasPrefix("mac-chat-")
                 ? storedRequests.record(topic: topic, project: directories[number(1)], thread: text(2)) : nil
             snapshot.messages.append(Message(id: number(0), projectID: number(1), thread: text(2), subject: stored?.messageTitle ?? text(3),
                 body: stored?.messageBody ?? text(4), author: author, date: Date(timeIntervalSince1970: Double(number(6)) / 1_000_000),
                 parent: sqlite3_column_type(row, 7) == SQLITE_NULL ? nil : number(7),
                 readerConfirmed: number(9) != 0, mode: ChatMode(topicMode: String(topic.components(separatedBy: "--")[0].dropFirst("mac-chat-".count))), references: stored?.references ?? [], prerequisites: stored?.prerequisites ?? [:],
-                peerRecipient: topic.hasPrefix("cue-peer-") ? Agent(rawValue: author)?.other : nil,
+                skillNames: Dictionary(uniqueKeysWithValues: (stored?.skillNames ?? [:]).compactMap { key, name in
+                    Agent(rawValue: key).map { ($0, name) }
+                }), peerRecipient: topic.hasPrefix("cue-peer-") ? Agent(rawValue: author)?.other : nil,
                 delegationOrigin: sqlite3_column_type(row, 10) == SQLITE_NULL ? nil : number(10)))
         }
         if !requestIndexByTicket.isEmpty {
