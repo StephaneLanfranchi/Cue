@@ -96,7 +96,7 @@ struct InboxView: View {
     private func pinButton(_ location: Location) -> some View {
         let pinned = pins.contains(location.pinKey)
         return Button { togglePin(location) } label: {
-            Label(pinned ? String(localized: "Unpin") : String(localized: "Pin"), tabler: pinned ? "pinned-off" : "pinned")
+            Label(pinned ? String(localized: "Unpin") : String(localized: "Pin"), image: pinned ? "tabler-pinned-off" : "tabler-pinned")
         }
     }
 
@@ -571,17 +571,17 @@ struct InboxView: View {
     }
 
     @ViewBuilder private func projectActions(_ project: Project) -> some View {
-        Button { newChat(in: project) } label: { Label(String(localized: "New Conversation"), tabler: "edit") }
+        Button { newChat(in: project) } label: { Label(String(localized: "New Conversation"), image: "tabler-edit") }
         pinButton(.project(project.id))
         Divider()
-        Button { removingProject = project } label: { Label(String(localized: "Remove from Cue…"), tabler: "circle-x") }
+        Button { removingProject = project } label: { Label(String(localized: "Remove from Cue…"), image: "tabler-circle-x") }
     }
 
     @ViewBuilder private func batchActions(_ ids: Set<Location>) -> some View {
         Button {
             changeVisibility(of: ids, to: .archived)
-        } label: { Label(String(localized: "Archive"), tabler: "archive") }
-        Button(role: .destructive) { deleting = ids } label: { Label(String(localized: "Delete…"), tabler: "trash") }
+        } label: { Label(String(localized: "Archive"), image: "tabler-archive") }
+        Button(role: .destructive) { deleting = ids } label: { Label(String(localized: "Delete…"), image: "tabler-trash") }
     }
 
     private func changeVisibility(of ids: Set<Location>, to visibility: DiscussionVisibility) {
@@ -644,7 +644,7 @@ struct InboxView: View {
         }
         .modifier(SidebarRowAppearance(selected: selected, location: location, hovered: $hoveredLocation))
         .tag(location).help(project.directory)
-        .contextMenu { projectActions(project) }
+        .contextMenu { projectActions(project).labelStyle(.titleAndIcon) }
         .accessibilityActions { projectActions(project) }
     }
 
@@ -668,7 +668,7 @@ struct InboxView: View {
         .modifier(SidebarRowAppearance(selected: selected, location: thread.id, hovered: $hoveredLocation))
             .tag(thread.id).help(title)
             .accessibilityValue(unread ? String(localized: "Unread") : String(localized: "Read"))
-            .contextMenu { rowActions(thread) }
+            .contextMenu { rowActions(thread).labelStyle(.titleAndIcon) }
             .accessibilityActions { rowActions(thread) }
     }
 
@@ -681,7 +681,7 @@ struct InboxView: View {
         Button {
             newTitle = inbox.title(for: thread)
             renaming = thread
-        } label: { Label(String(localized: "Rename…"), tabler: "edit") }
+        } label: { Label(String(localized: "Rename…"), image: "tabler-edit") }
         pinButton(thread.id)
         let unread = inbox.isUnread(thread.id)
         Button {
@@ -690,15 +690,15 @@ struct InboxView: View {
                 if selection == thread.id { selection = inbox.parent(of: thread.id) }
                 inbox.markUnread(thread.id)
             }
-        } label: { Label(unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread"), tabler: unread ? "mail-opened" : "mail") }
+        } label: { Label(unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread"), image: unread ? "tabler-mail-opened" : "tabler-mail") }
         let archived = inbox.isArchived(thread.id)
         Button {
             changeVisibility(of: [thread.id], to: archived ? .active : .archived)
         } label: {
-            Label(archived ? String(localized: "Unarchive") : String(localized: "Archive"), tabler: archived ? "archive-off" : "archive")
+            Label(archived ? String(localized: "Unarchive") : String(localized: "Archive"), image: archived ? "tabler-archive-off" : "tabler-archive")
         }
         Divider()
-        Button(role: .destructive) { deleting = [thread.id] } label: { Label(String(localized: "Delete…"), tabler: "trash") }
+        Button(role: .destructive) { deleting = [thread.id] } label: { Label(String(localized: "Delete…"), image: "tabler-trash") }
     }
 
     private func sidebarLabel(_ title: String, icon: String) -> some View {
