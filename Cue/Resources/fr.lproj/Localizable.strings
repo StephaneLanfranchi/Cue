@@ -711,3 +711,6 @@
 "“%@” will be removed from Cue. The agents’ local history will be kept." = "« %@ » disparaîtra de Cue. Le journal local des agents sera conservé.";
 "“%@” will be uninstalled from the default profile in %@." = "« %@ » sera désinstallé du profil par défaut dans %@.";
 "−%lld" = "−%lld";
+"Open Mockup" = "Ouvrir la maquette";
+"Mockup" = "Maquette";
+"Preview unavailable" = "Aperçu indisponible";

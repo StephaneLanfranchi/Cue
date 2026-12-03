@@ -5,26 +5,24 @@ struct MessageBody: View {
     var directory: String? = nil
 
     var body: some View {
-        let chunks = source.text.components(separatedBy: "```")
+        let blocks = TranscriptBlock.parse(source.text)
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(chunks.indices, id: \.self) { index in
-                if !index.isMultiple(of: 2) {
-                    let lines = chunks[index].split(maxSplits: 1, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-                    let content = lines.last ?? ""
-                    let hasClosingFence = index + 1 < chunks.count
-                    let snippet = String(hasClosingFence && content.last?.isNewline == true ? content.dropLast() : content)
+            ForEach(blocks.indices, id: \.self) { index in
+                switch blocks[index] {
+                case let .code(fence, snippet, closed):
                     let code = OpinionSource(id: "\(source.id)-code-\(index)", label: String(localized: "Code snippet"),
                                              text: snippet, recipient: source.recipient)
-                    let fence = lines.first?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-                    if let language = DiagramLanguage(fence: fence) {
+                    if fence == "cue-prototype", closed, !snippet.isEmpty {
+                        MockupPreview(html: snippet)
+                    } else if let language = DiagramLanguage(fence: fence) {
                         InlineDiagram(source: code, media: .rendered(language, snippet)).id(code.text)
                     } else if fence == "svg" {
                         InlineDiagram(source: code, media: .diagram(snippet))
                     } else {
                         OpinionCodeBlock(source: code)
                     }
-                } else {
-                    let parts = MarkdownParagraph.readingBlocks(chunks[index])
+                case .prose(let text):
+                    let parts = MarkdownParagraph.readingBlocks(text)
                     ForEach(parts.indices, id: \.self) { i in
                         if let image = TranscriptMedia.markdownImage(parts[i]) {
                             TranscriptMediaPreview(media: image, directory: directory)
@@ -159,5 +157,38 @@ struct MarkdownParagraph: View {
         } else {
             inline(value, style: style).lineSpacing(5)
         }
+    }
+}
+
+enum TranscriptBlock: Equatable {
+    case prose(String)
+    case code(language: String, text: String, closed: Bool)
+
+    static func parse(_ text: String) -> [Self] {
+        guard text.contains("```") else { return [.prose(text)] }
+        var blocks = [Self]()
+        var lines = [Substring]()
+        var fenceLength = 0
+        var language = ""
+        for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            let ticks = trimmed.prefix(while: { $0 == "`" }).count
+            if fenceLength == 0, ticks >= 3, !trimmed.dropFirst(ticks).contains("`") {
+                if !lines.isEmpty { blocks.append(.prose(lines.joined(separator: "\n"))) }
+                lines.removeAll(keepingCapacity: true)
+                fenceLength = ticks
+                language = trimmed.dropFirst(ticks).trimmingCharacters(in: .whitespaces).lowercased()
+            } else if fenceLength > 0, ticks >= fenceLength, ticks == trimmed.count {
+                blocks.append(.code(language: language, text: lines.joined(separator: "\n"), closed: true))
+                lines.removeAll(keepingCapacity: true)
+                fenceLength = 0
+            } else {
+                lines.append(line)
+            }
+        }
+        let tail = lines.joined(separator: "\n")
+        if fenceLength > 0 { blocks.append(.code(language: language, text: tail, closed: false)) }
+        else if !tail.isEmpty { blocks.append(.prose(tail)) }
+        return blocks
     }
 }
