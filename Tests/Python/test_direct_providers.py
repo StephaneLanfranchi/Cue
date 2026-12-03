@@ -1,4 +1,4 @@
-"""Verify direct chats with read-only CLIs without using a provider account."""
+"""Verify the CLI configuration of discussions without using a provider account."""
 import json
 import os
 from pathlib import Path
@@ -8,9 +8,53 @@ import unittest
 from unittest.mock import patch
 
 import runtime_events
+import mailbox_relay as relay
+from localization import tr
+from test_chat_audience import mailbox
 
 
 class DirectProviderTests(unittest.TestCase):
+    def test_project_edits_in_direct_chats(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            project = root / "example"
+            project.mkdir()
+            db = mailbox(self, root / "mail.sqlite", project)
+            for mode, agent, writable in [
+                ("address-claude", relay.CLAUDE, True), ("address-codex", relay.CODEX, True),
+                ("duo", relay.CLAUDE, False),
+            ]:
+                with self.subTest(mode=mode):
+                    request = relay.publish_mail(db, project, relay.USER, [agent], "Applique le correctif.",
+                                                 subject="Correction", thread=mode, topic="mac-chat-" + mode)
+
+                    def check_launch(args, prompt, cwd, timeout, turn):
+                        self.assertEqual(cwd, project)
+                        self.assertEqual(tr("Work in read-only mode.") in prompt, not writable)
+                        answer = {"message": "OK", "cue_question": None}
+                        if turn.agent == "Claude Code":
+                            tools = args[args.index("--tools") + 1].split(",")
+                            self.assertEqual("Edit" in tools, writable)
+                            self.assertEqual("Write" in tools, writable)
+                            self.assertNotIn("Bash", tools)
+                            allowed = args[args.index("--allowedTools") + 1].split(",")
+                            self.assertNotIn("Edit", allowed)
+                            self.assertNotIn("Write", allowed)
+                            self.assertEqual(args[args.index("--permission-mode") + 1],
+                                             "acceptEdits" if writable else "dontAsk")
+                            turn.result = {"structured_output": answer}
+                        else:
+                            self.assertEqual(args[args.index("--sandbox") + 1],
+                                             "workspace-write" if writable else "read-only")
+                            Path(args[args.index("-o") + 1]).write_text(json.dumps(answer))
+                            turn.codex_done = True
+
+                    with patch.object(relay, "ROOT", root), patch.object(relay, "notify"), \
+                         patch.object(runtime_events, "response_guides", return_value=[]), \
+                         patch.object(runtime_events, "stream", side_effect=check_launch) as launch:
+                        relay.handle_chat(db, {"cursor": request - 1}, root / "queue.json", project, {})
+                    self.assertEqual(launch.call_count, len(relay.MODES[mode]))
+
     def answer(self, agent, executable, events, model):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

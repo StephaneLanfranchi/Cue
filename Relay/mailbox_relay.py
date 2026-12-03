@@ -160,11 +160,12 @@ def models():
 
 
 def ask(agent, prompt, selected, *, cwd, request_id, extension=None, interactive_parent=None,
-        plan_thread=None, stop_event=None, peer_messages=False):
+        plan_thread=None, stop_event=None, peer_messages=False, project_edits=False):
     from runtime_events import ask as run_turn
     name = NAMES[agent]
     return run_turn(ROOT, name, prompt, selected.get(name, ""), cwd, request_id, False, None, extension,
-                    interactive_parent, plan_thread, stop_event=stop_event, peer_messages=peer_messages)
+                    interactive_parent, plan_thread, stop_event=stop_event, peer_messages=peer_messages,
+                    project_edits=project_edits)
 
 
 _notification_lock = threading.Lock()
@@ -676,11 +677,16 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
     participants = MODES[mode]
     consultation = mode.startswith("consult-")
     group = mode.startswith("group-")
+    direct_coding_chat = len(participants) == 1 and participants[0] in (CLAUDE, CODEX)
+    project_edits = direct_coding_chat and NAMES[participants[0]] not in extensions
+
     def request_prompt(audience, instruction):
         history = chat_history(db, project, thread, number, audience)
         context = "\n".join(f"{NAMES.get(who,'Utilisateur')} : {text[:4000]}" for who, text in reversed(history))
-        prompt = (tr("Project: {0}. Work in read-only mode. Reply directly to the user in the language of their request.\n"
-            "Thread history:\n{1}\n\nCurrent message:\n{2}").format(project, context, instruction))
+        access = (tr("Apply changes in this project when the user requests or approves them.") if project_edits
+                  else tr("Work in read-only mode."))
+        prompt = tr("Project: {0}. {1} Reply directly to the user in the language of their request.\n"
+                    "Thread history:\n{2}\n\nCurrent message:\n{3}").format(project, access, context, instruction)
         return prompt + ("\n\n" + shared if shared else "")
 
     prompt = "" if group else request_prompt(participants, body)
@@ -695,7 +701,6 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
             tr("Summarize the results. Tie each result to the batch, measurement and source requested by the user. "
                 "Identify outstanding criteria or discrepancies."),
         )
-    peer_messages = len(participants) == 1 and participants[0] in (CLAUDE, CODEX)
     waiting_for_answer = False
     dependencies = {}
     if group and ticket:
@@ -753,7 +758,7 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                     state["draft"] = ask(agent, turn_prompt, selected, cwd=project, request_id=number,
                                          extension=extension, interactive_parent=parent if agent in (CLAUDE, CODEX) else None,
                                          plan_thread=thread if index == 0 and not extensions else None,
-                                         stop_event=stop_event, peer_messages=peer_messages)
+                                         stop_event=stop_event, peer_messages=direct_coding_chat, project_edits=project_edits)
                 except inline_questions.AwaitingAnswer:
                     if group:
                         waiting_for_answer = True

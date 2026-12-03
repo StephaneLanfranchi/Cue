@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from discussions import inline_questions as questions
+from localization import tr
 import runtime_events as runtime
 import mailbox_relay as relay
 
@@ -56,12 +57,15 @@ class InlineQuestionTests(unittest.TestCase):
 
     def test_scoped_question_survives_restart_and_duplicate_submissions(self):
         def ask():
-            return runtime.ask(self.root,"Codex","demande","model-A",self.project,17,False,None,None,interactive_parent=17)
+            return runtime.ask(self.root,"Codex","demande","model-A",self.project,17,False,None,None,
+                               interactive_parent=17, project_edits=True)
 
         def invoke(root, turn, prompt, model, cwd, receipt, session, extension, **kwargs):
             if session:
                 self.assertEqual((model,session),("model-A","session-1"))
                 self.assertIn("Ignorer",prompt)
+                self.assertIn(tr("Apply changes in this project when the user requests or approves them."), prompt)
+                self.assertTrue(kwargs["project_edits"])
                 return "Proposition terminée"
             turn.update(session_id="session-1")
             return json.dumps({"cue_question":self.q})

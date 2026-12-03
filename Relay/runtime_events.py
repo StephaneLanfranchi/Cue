@@ -33,7 +33,7 @@ STATUS = {"in_progress": "running", "pending_init": "pending", "errored": "faile
           "not_found": "failed", "killed": "cancelled", "stopped": "cancelled",
           "interrupted": "cancelled", "declined": "cancelled", "shutdown": "cancelled"}
 CLAUDE_INPUT_KEYS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
-# Read-only tools of relay turns. account_limits.py resumes sessions with the same set.
+# Base tools shared with read-only account queries.
 CLAUDE_READ_TOOLS = "Read,Glob,Grep,TodoWrite,TaskCreate,TaskList,TaskGet,TaskUpdate"
 
 
@@ -627,7 +627,7 @@ def stream(args, prompt, cwd, timeout, turn, *, environment=None):
             raise RuntimeError(f"{args[0]} ({code}) · {reason}")
 
 
-def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension, interactive_parent=None, plan_thread=None, stop_event=None, peer_messages=False):
+def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension, interactive_parent=None, plan_thread=None, stop_event=None, peer_messages=False, project_edits=False):
     with closing(sqlite3.connect(root / "runtime.sqlite3", isolation_level=None, timeout=10)) as db:
         prepare(db)
         turn = Turn(db, agent)
@@ -642,6 +642,8 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
                 model = original_model or ""
                 title = json.loads(question)["title"]
                 prompt = tr("The user answered your question “{0}”:\n{1}\nContinue the original request.").format(title, response)
+                if project_edits:
+                    prompt += "\n" + tr("Apply changes in this project when the user requests or approves them.")
         identity = prompt if interactive_parent is None else f"{interactive_parent}/{previous[0] if previous else 'initial'}\n{prompt}"
         saved = turn.start(cwd, request_id, model, receipt, identity)
         if saved is not None:
@@ -652,7 +654,8 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
             if plan_thread and not step_assignments.current(db, cwd, plan_thread):
                 plan_thread = None
             answer = invoke(root, turn, prompt, model, cwd, receipt, session, extension, plan_thread=plan_thread,
-                            interactive=interactive_parent is not None, continuing=previous is not None, peer_messages=peer_messages)
+                            interactive=interactive_parent is not None, continuing=previous is not None,
+                            peer_messages=peer_messages, project_edits=project_edits)
             question = inline_questions.parse(answer) if interactive_parent is not None and answer else None
             if question:
                 recorded = db.execute("SELECT session_id FROM turns WHERE id=?", (turn.id,)).fetchone()[0]
@@ -688,7 +691,7 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
             raise
 
 
-def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interactive=False, continuing=False, plan_thread=None, peer_messages=False):
+def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interactive=False, continuing=False, plan_thread=None, peer_messages=False, project_edits=False):
     option = ["--model", model] if model else []
     if turn.agent in ("Gemini", "Cursor Agent"):
         if turn.agent == "Gemini":
@@ -772,6 +775,9 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
     if turn.agent == "Claude Code":
         tools = "" if receipt else CLAUDE_READ_TOOLS
         allowed = tools
+        if project_edits:
+            # Let acceptEdits enforce workspace boundaries for Edit and Write.
+            tools += ",Edit,Write"
         if extension and not receipt and not native_review:
             tools += ",Skill"
             allowed += f",Skill({extension['invocation'].lstrip('/')})"
@@ -793,7 +799,7 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
             report_server["args"].append("--local-diff")
         args = ["claude", "-p", *option, "--tools", tools, "--allowedTools", allowed,
                 "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": servers}), "--permission-mode",
-                "dontAsk", "--output-format", "stream-json", "--verbose"]
+                "acceptEdits" if project_edits else "dontAsk", "--output-format", "stream-json", "--verbose"]
         budget = inline_questions.reply_budget(guides) if interactive and not native_review else None
         system_prompt = GUIDE_INSTRUCTIONS if guidance else ""
         if interactive:
@@ -835,7 +841,7 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
 
     with tempfile.TemporaryDirectory(dir=root) as scratch:
         output = Path(scratch) / "answer"
-        args = ["codex", "exec", "--sandbox", "read-only", "--ignore-user-config",
+        args = ["codex", "exec", "--sandbox", "workspace-write" if project_edits else "read-only", "--ignore-user-config",
                 "--skip-git-repo-check", "-c", 'web_search="disabled"', *option, "--json", "-o", str(output)]
         if peer_server:
             args.extend(["-c", "mcp_servers.cue_peer.command=" + json.dumps(peer_server["command"]),
