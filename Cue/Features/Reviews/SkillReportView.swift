@@ -56,6 +56,7 @@ struct SkillRun: Identifiable {
     let agent, skill: String
     let selected: Bool
     var status: String
+    var parentMessageID: Int?
     var detail: String?
     var phases: [Phase] = []
     var observations: [Observation] = []
@@ -124,6 +125,7 @@ struct SkillRun: Identifiable {
                 let tasks = try decoder.decode([ActivityTask].self, from: Data((row.string(6) ?? "[]").utf8))
                 runs[index].phases.append(Phase(id: turn, tasks: tasks.filter { $0.title != "StructuredOutput" },
                                                 question: question, response: response))
+                runs[index].parentMessageID = row.number(10)
                 runs[index].status = status
                 runs[index].detail = row.string(5)
                 runs[index].expectsReport = row.number(7) == 1
@@ -139,7 +141,7 @@ struct SkillRun: Identifiable {
             let others = Dictionary(grouping: observations.filter { $0.skill != selectedSkill }, by: \.skill)
             for skill in others.keys.sorted() {
                 runs.append(Self(id: turn + "/" + skill, requestID: request, agent: agent, skill: skill,
-                                 selected: false, status: status, observations: others[skill] ?? []))
+                                 selected: false, status: status, parentMessageID: row.number(10), observations: others[skill] ?? []))
             }
         }
         return runs
@@ -150,36 +152,52 @@ struct SkillRun: Identifiable {
 struct SkillReportView: View {
     let run: SkillRun
     let directory: String
+    var showsAgent = false
     @State private var expandedRow: Int?
 
     var body: some View {
-        if !run.selected {
-            observedSkill
-        } else if run.usesWalkthrough {
+        if run.usesWalkthrough {
             ReviewCard(run: run, directory: directory)
         } else {
-            standardReport
+            DisclosureGroup {
+                skillDetails
+            } label: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { skillName; evidenceLabel }
+                    VStack(alignment: .leading, spacing: 3) { skillName; evidenceLabel }
+                }
+            }
+            .font(.caption)
+            .padding(.leading, 10)
+            .overlay(alignment: .leading) { Rectangle().fill(ReviewColor.border).frame(width: 2) }
+            .tint(ReviewColor.muted)
         }
     }
 
-    private var observedSkill: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            AgentIdentityLabel(source: run.agent, title: run.agent + " · " + run.skill).font(.headline)
-            Text("Skill observed by Cue").font(.callout)
-            ForEach(run.observations, id: \.self) { Text($0.label).font(.caption).foregroundStyle(ReviewColor.muted) }
-        }.padding(12).frame(maxWidth: .infinity, alignment: .leading).cuePanel()
+    private var skillName: some View {
+        HStack(spacing: 6) {
+            if showsAgent { AgentIdentityLabel(source: run.agent) }
+            Text(verbatim: "/" + run.skill).font(.caption.monospaced())
+        }
     }
 
-    private var standardReport: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "/" + run.skill).font(.headline)
-                AgentIdentityLabel(source: run.agent).font(.callout).foregroundStyle(.secondary)
-                Spacer(minLength: 4)
-                Label(run.statusLabel, tabler: activityIcon(run.status), size: 13)
-                    .font(.caption)
-            }
+    @ViewBuilder private var evidenceLabel: some View {
+        if run.observations.contains(where: { $0.evidence == "invoked" }) {
+            Label(String(localized: "Invocation confirmed"), tabler: "circle-check", size: 14)
+                .foregroundStyle(ReviewColor.green)
+        } else if run.observations.contains(where: { $0.evidence == "read" }) {
+            Label(String(localized: "Instructions read"), tabler: "book", size: 14)
+                .foregroundStyle(ReviewColor.green)
+        } else {
+            Label(String(localized: "Usage unconfirmed"), tabler: "circle", size: 14)
+                .foregroundStyle(ReviewColor.muted)
+        }
+    }
+
+    private var skillDetails: some View {
+        VStack(alignment: .leading, spacing: 8) {
             SkillOrigin(run: run)
+            Text(run.statusLabel).foregroundStyle(ReviewColor.muted)
             if let report = run.report {
                 let count = report.findings.count
                 if count == 0 {
@@ -201,8 +219,7 @@ struct SkillReportView: View {
                 Text(detail).font(.callout).foregroundStyle(.secondary)
             }
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator) }
+        .padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func findingsTable(_ findings: [SkillRun.Finding]) -> some View {
@@ -245,7 +262,8 @@ private struct SkillOrigin: View {
     let run: SkillRun
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Selected in Cue")
+            if run.selected { Text("Selected in Cue") }
+            if run.observations.isEmpty { Text("Cue has no recorded read or invocation for this skill.") }
             ForEach(run.observations, id: \.self) { Text($0.label) }
         }.font(.caption).foregroundStyle(ReviewColor.muted)
     }

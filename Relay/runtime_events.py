@@ -219,36 +219,57 @@ def command_activity(command, actions=()):
     return tr("Run a command-line tool")
 
 
-def skill_read_operand(item):
-    """Only attribute a successful single-file read, never a mention in shell text."""
+def read_operands(command):
+    """Recognize literal file reads. Other shell operations cannot establish a read."""
+    if re.search(r"[|;&<>$`#*?\[\]\n()\\]", command):
+        return []
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return []
+    if words[:1] == ["rtk"]:
+        words = words[2:] if words[1:2] == ["proxy"] else words[1:]
+    if len(words) < 2:
+        return []
+    tool, args = Path(words[0]).name, words[1:]
+    if tool == "cat":
+        paths = args[1:] if args[0] == "--" else args
+        return paths if paths and all(not p.startswith("-") for p in paths) else []
+    options, path = args[:-1], args[-1]
+    if tool == "sed" and len(options) == 2 and options[0] == "-n" and re.fullmatch(r"\d+(?:,\d+)?p", options[1]):
+        return [path]
+    if tool in {"head", "tail"} and (not options or
+            len(options) == 2 and options[0] == "-n" and re.fullmatch(r"[1-9]\d*", options[1])):
+        return [path]
+    return []
+
+
+def skill_read_operands(item):
+    """Pair candidate paths with whether a successful exit proves their read succeeded."""
     command = item.get("command")
     if not command:
         actions = item.get("command_actions") or []
-        if len(actions) == 1 and actions[0].get("type") == "read":
-            return actions[0].get("path")
-        return None
+        if actions and all(action.get("type") == "read" for action in actions):
+            return [(action.get("path"), True) for action in actions]
+        return []
     try:
         words = shlex.split(command)
         if len(words) == 3 and Path(words[0]).name in {"sh", "bash", "zsh"} and words[1] in {"-lc", "-c"}:
             command = words[2]
-            words = shlex.split(command)
     except ValueError:
-        return None
-    if re.search(r"[|;&<>$`#*?\[\]\n]", command):
-        return None
-    if words[:1] == ["rtk"]:
-        words = words[2:] if words[1:2] == ["proxy"] else words[1:]
-    if len(words) < 2:
-        return None
-    tool, options, path = Path(words[0]).name, words[1:-1], words[-1]
-    if tool == "cat" and options in ([], ["--"]):
-        return path
-    if tool == "sed" and len(options) == 2 and options[0] == "-n" and re.fullmatch(r"\d+(?:,\d+)?p", options[1]):
-        return path
-    if tool in {"head", "tail"} and (not options or
-            len(options) == 2 and options[0] == "-n" and re.fullmatch(r"[1-9]\d*", options[1])):
-        return path
-    return None
+        return []
+    # Only follow unconditional lists of literal reads in the original working directory.
+    # A later statement can mask a failed read before a semicolon. Corroborate those
+    # candidates against the actual output before recording them.
+    reads = []
+    statements = command.strip().rstrip(";").split(";")
+    for index, statement in enumerate(statements):
+        groups = [read_operands(part) for part in statement.split("&&")]
+        if not all(groups):
+            break
+        final = index == len(statements) - 1
+        reads.extend((path, final) for group in groups for path in group if path.endswith("/SKILL.md"))
+    return reads
 
 
 def restore_command_activity(journal, history):
@@ -360,12 +381,22 @@ class Turn:
             self.db.execute("INSERT OR IGNORE INTO skill_observations VALUES(?,?,?,?)",
                             (self.id, name, evidence, scope))
 
-    def observed_read(self, raw, cwd=None):
+    def observed_read(self, raw, cwd=None, *, output=None):
         if not isinstance(raw, str) or not raw.endswith("/SKILL.md"):
             return
         if raw.startswith("~") or ".." in Path(raw).parts:
             return
         path = self.project / (cwd or "") / raw
+        if output is not None:
+            # stderr and stdout are combined. A path or an error message is insufficient.
+            try:
+                if not path.is_file() or path.stat().st_size > len(output.encode("utf-8")) + 2:
+                    return
+                contents = path.read_text(encoding="utf-8").strip()
+            except (OSError, UnicodeError):
+                return
+            if not contents or contents not in output:
+                return
         entry = self.selected_extension
         if entry and entry["path"] == str(path):
             self.observe_skill(entry["name"], "read", entry.get("scope", ""))
@@ -412,11 +443,14 @@ class Turn:
             status = item.get("status") or ("completed" if kind == "item.completed" else "running")
             self.task(key, title, status, "tool")
             if item.get("command") or item.get("command_actions"):
-                self.skill_reads[key] = (skill_read_operand(item), item.get("cwd"))
+                self.skill_reads[key] = (skill_read_operands(item), item.get("cwd"))
             if kind == "item.completed":
                 read = self.skill_reads.pop(key, None)
                 if read and status == "completed" and item.get("exit_code", 0) == 0:
-                    self.observed_read(*read)
+                    paths, cwd = read
+                    for path, proven in paths:
+                        output = None if proven else item.get("aggregated_output") or ""
+                        self.observed_read(path, cwd, output=output)
         elif item_type == "collab_tool_call":
             for agent_id, state in item.get("agents_states", {}).items():
                 self.task(f"agent:{agent_id}", tr("Subagent {0}").format(agent_id[:8]), state.get("status"), "background")

@@ -683,3 +683,7 @@
 "Mockup" = "Maquette";
 "Preview unavailable" = "Aperçu indisponible";
 "Return to send, Shift-Return for a new line" = "Entrée pour envoyer, Maj + Entrée pour aller à la ligne";
+"Invocation confirmed" = "Invocation confirmée";
+"Instructions read" = "Instructions lues";
+"Usage unconfirmed" = "Usage non confirmé";
+"Cue has no recorded read or invocation for this skill." = "Cue n’a enregistré aucune lecture ni invocation pour cette compétence.";

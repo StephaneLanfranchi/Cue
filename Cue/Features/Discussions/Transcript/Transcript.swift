@@ -103,10 +103,26 @@ struct Transcript: View {
         return replies
     }
 
+    private func skillAnchors(replies: [Int: [Message]]) -> [Int: [SkillRun]] {
+        var anchors: [Int: [SkillRun]] = [:]
+        for (request, runs) in skillRuns {
+            for run in runs {
+                let parent = run.parentMessageID ?? request
+                let reply = replies[request]?.first {
+                    $0.parent == parent && $0.author == run.agent && $0.peerRecipient == nil
+                }
+                let anchor = run.status == "completed" ? reply?.id ?? request : request
+                anchors[anchor, default: []].append(run)
+            }
+        }
+        return anchors
+    }
+
     var body: some View {
         let datedMessages = firstMessagesOfDay
         let visibleActivities = activitiesByAnchor
         let replies = repliesByRequest
+        let visibleSkills = skillAnchors(replies: replies)
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
@@ -131,8 +147,8 @@ struct Transcript: View {
                                     ])
                                 }
                             }
-                            ForEach(archive == nil ? skillRuns[message.id] ?? [] : []) { run in
-                                SkillReportView(run: run, directory: project.directory)
+                            ForEach(archive == nil ? visibleSkills[message.id] ?? [] : []) { run in
+                                SkillReportView(run: run, directory: project.directory, showsAgent: message.fromUser)
                             }
                         }.id(message.id)
                     }

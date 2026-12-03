@@ -683,3 +683,7 @@
 "Mockup" = "Mockup";
 "Preview unavailable" = "Preview unavailable";
 "Return to send, Shift-Return for a new line" = "Return to send, Shift-Return for a new line";
+"Invocation confirmed" = "Invocation confirmed";
+"Instructions read" = "Instructions read";
+"Usage unconfirmed" = "Usage unconfirmed";
+"Cue has no recorded read or invocation for this skill." = "Cue has no recorded read or invocation for this skill.";
