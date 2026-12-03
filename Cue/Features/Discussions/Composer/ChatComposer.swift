@@ -169,8 +169,14 @@ struct ChatComposer: View {
     private var recipient: Agent { draft.route.primary }
     private var consulting: Bool { draft.route.replies > 1 }
 
+    private var canSend: Bool {
+        !sending && !draft.messageBody.isEmpty && !draft.obsoleteEnsemble && draft.recipients.allSatisfy(choices.installed.contains)
+    }
+
     var body: some View {
-        ComposerInput(draft: $draft, project: project, inbox: inbox, location: location, sending: sending, focus: focus) {
+        ComposerInput(draft: $draft, project: project, inbox: inbox, location: location, sending: sending, focus: focus, onSend: {
+            if canSend { send() }
+        }) {
             ForEach(draft.references ?? []) { reference in
                 HStack(spacing: 6) {
                     TablerIcon("messages", size: 14)
@@ -235,8 +241,7 @@ struct ChatComposer: View {
     }
 
     private var usageAndSend: some View {
-        let available = !sending && !draft.messageBody.isEmpty && !draft.obsoleteEnsemble && draft.recipients.allSatisfy(choices.installed.contains)
-        return HStack(spacing: 3) {
+        HStack(spacing: 3) {
             if draft.recipients.contains(.claude) {
                 ClaudeContextButton(project: project, messageIDs: messageIDs)
             }
@@ -245,85 +250,12 @@ struct ChatComposer: View {
             }
             Button(action: send) {
                 TablerIcon("send", size: 16).frame(width: 28, height: 28)
-                    .foregroundStyle(available ? ReviewColor.onSaffron : ReviewColor.muted)
-                    .background(available ? ReviewColor.saffron : ReviewColor.button, in: Circle())
+                    .foregroundStyle(canSend ? ReviewColor.onSaffron : ReviewColor.muted)
+                    .background(canSend ? ReviewColor.saffron : ReviewColor.button, in: Circle())
             }.buttonStyle(.plain)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(!available)
-                .accessibilityLabel(String(localized: "Send")).help(String(localized: "Send (⌘↩)"))
+                .disabled(!canSend)
+                .accessibilityLabel(String(localized: "Send")).help(String(localized: "Return to send, Shift-Return for a new line"))
         }.fixedSize()
-    }
-}
-
-struct CompactModelSelector<Footer: View>: View {
-    let agent: Agent
-    let availableAgents: [Agent]
-    let values: [String: String]
-    let automaticTitles: [Agent: String]
-    var canSelect: (Agent) -> Bool = { _ in true }
-    let onSelect: (Agent, String) -> Void
-    @ViewBuilder let footer: (@escaping () -> Void) -> Footer
-    @State private var isOpen = false
-
-    var body: some View {
-        let currentID = values[agent.rawValue] ?? ""
-        let model = models(for: agent).first { $0.id == currentID }
-        let name = model.map { title(for: $0, agent: agent) } ?? (currentID.isEmpty ? String(localized: "Default") : currentID)
-        Button { isOpen = true } label: {
-            HStack(spacing: 5) {
-                AgentIcon(agent, size: 15)
-                Text(agent.rawValue).fontWeight(.semibold)
-                Text("·").foregroundStyle(ReviewColor.muted)
-                Text(name).truncationMode(.middle)
-                TablerIcon("chevron-down", size: 12).foregroundStyle(ReviewColor.muted)
-            }
-            .lineLimit(1).padding(.horizontal, 8).frame(minHeight: 28)
-            .background(ReviewColor.button, in: RoundedRectangle(cornerRadius: 6))
-            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(ReviewColor.border) }
-        }
-        .buttonStyle(WorkspaceRowStyle())
-        .accessibilityLabel(String(localized: "Agent and model")).accessibilityValue(agent.rawValue + " · " + name)
-        .help(String(localized: "Choose an agent and model"))
-        .popover(isPresented: $isOpen, arrowEdge: .top) { modelList }
-    }
-
-    private func models(for agent: Agent) -> [ModelOption] {
-        ModelChoices.shared.options[agent] ?? []
-    }
-
-    private func title(for model: ModelOption, agent: Agent) -> String {
-        if model.id.isEmpty, let automatic = automaticTitles[agent] { return String(localized: "\(automatic) · auto") }
-        return model.title
-    }
-
-    private var modelList: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(availableAgents) { agent in
-                        if agent != self.agent { Divider().padding(.vertical, 3) }
-                        AgentIdentityLabel(agent).font(.caption.weight(.semibold)).foregroundStyle(ReviewColor.muted)
-                            .padding(.horizontal, 8).padding(.top, 4)
-                        ForEach(models(for: agent)) { option in
-                            let selected = self.agent == agent && option.id == (values[agent.rawValue] ?? "")
-                            Button {
-                                onSelect(agent, option.id)
-                                isOpen = false
-                            } label: {
-                                HStack {
-                                    Text(title(for: option, agent: agent)).lineLimit(1)
-                                    Spacer()
-                                    if selected { TablerIcon("check", size: 14).foregroundStyle(ReviewColor.saffron) }
-                                }.padding(.horizontal, 8).frame(minHeight: 26).contentShape(Rectangle())
-                                    .background(selected ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: 5))
-                            }.buttonStyle(WorkspaceRowStyle())
-                                .disabled(!canSelect(agent))
-                                .accessibilityAddTraits(selected ? .isSelected : [])
-                        }
-                    }
-                }
-            }.frame(height: 180).scrollBounceBehavior(.basedOnSize)
-            footer { isOpen = false }
-        }.padding(6).frame(width: 248).font(.callout).foregroundStyle(ReviewColor.body).background(ReviewColor.panel)
     }
 }

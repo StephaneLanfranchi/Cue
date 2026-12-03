@@ -329,7 +329,7 @@ private struct ReviewCard: View {
             .padding(.horizontal, 22).padding(.top, 19).padding(.bottom, 15)
             ReviewColor.rule
             if let report = run.report, !report.findings.isEmpty {
-                FindingWalkthrough(findings: report.findings, directory: directory, runID: run.reportTurnID ?? run.id, author: Agent(rawValue: run.agent), completed: run.status == "completed")
+                FindingWalkthrough(findings: report.findings, directory: directory, runID: run.reportTurnID ?? run.id, completed: run.status == "completed")
             } else {
                 Text(statusDescription)
                     .foregroundStyle(ReviewColor.body).padding(20)
@@ -356,15 +356,13 @@ private struct FindingWalkthrough: View {
     let findings: [Finding]
     let directory: String
     let runID: String
-    let author: Agent?
     let completed: Bool
     @State private var selected: Finding.ReadingKey?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var width: CGFloat = 836
     @AppStorage private var savedMarks: Data
 
-    init(findings: [Finding], directory: String, runID: String, author: Agent?, completed: Bool) {
-        self.author = author
+    init(findings: [Finding], directory: String, runID: String, completed: Bool) {
         self.runID = runID
         self.completed = completed
         self.findings = findings
@@ -378,10 +376,6 @@ private struct FindingWalkthrough: View {
         let marks = (try? JSONDecoder().decode(Set<Finding.ReadingKey>.self, from: savedMarks)) ?? []
         let index = findings.firstIndex { $0.readingKey == selected } ?? 0
         let item = findings[index]
-        let source = OpinionSource(id: "finding-\(runID)-\(item.file)-\(item.line)-\(item.shortSummary)",
-                                  label: String(localized: "Finding"), text: ["\(item.file):\(item.line)", item.shortSummary,
-                                  item.summary == item.shortSummary ? "" : item.summary, item.failureScenario]
-                                  .filter { !$0.isEmpty }.joined(separator: "\n"), recipient: author?.other ?? .claude)
         let seen = marks.contains(item.readingKey)
         let sideWidth = (width * 0.34).rounded()
         VStack(spacing: 0) {
@@ -398,15 +392,15 @@ private struct FindingWalkthrough: View {
                     Text(item.category)
                         .font(.system(size: 12)).help("\(item.verdictLabel) · \(item.status)")
                 }.foregroundStyle(ReviewColor.muted)
-                OpinionText(item.shortSummary, style: .findingTitle, source: source)
+                TranscriptText(item.shortSummary, style: .findingTitle, accessibilityName: String(localized: "Finding"))
                     .padding(.top, 14)
                 if item.summary != item.shortSummary {
-                    MarkdownParagraph(value: item.summary, source: source, style: .finding).font(.system(size: 15))
+                    MarkdownParagraph(value: item.summary, accessibilityName: String(localized: "Finding"), style: .finding).font(.system(size: 15))
                         .foregroundStyle(ReviewColor.body).padding(.top, 8)
                 }
-                FindingSource(directory: directory, finding: item, source: source).id(item.readingKey).padding(.vertical, 13)
+                FindingSource(directory: directory, finding: item).id(item.readingKey).padding(.vertical, 13)
                 if !item.failureScenario.isEmpty {
-                    MarkdownParagraph(value: item.failureScenario, source: source, style: .finding).font(.system(size: 15))
+                    MarkdownParagraph(value: item.failureScenario, accessibilityName: String(localized: "Finding"), style: .finding).font(.system(size: 15))
                         .foregroundStyle(ReviewColor.body).padding(.bottom, 14)
                 }
                 HStack {
@@ -417,8 +411,6 @@ private struct FindingWalkthrough: View {
                     }
                     if item.outcome != nil { Text(item.status).font(.caption).foregroundStyle(ReviewColor.muted) }
                 }
-                OpinionAction(source: source)
-                    .padding(.top, 6)
                 if completed, item.file.hasSuffix(".swift"), item.outcome != "fixed" {
                     FindingCorrection(runID: runID, index: index)
                         .id("\(runID)-\(index)").padding(.top, 12)
@@ -494,14 +486,13 @@ private struct FindingWalkthrough: View {
 private struct FindingSource: View {
     let directory: String
     let finding: SkillRun.Finding
-    let source: OpinionSource
     @State private var line: String?
 
     var body: some View {
         VStack(alignment: .leading) {
             if let line {
                 ScrollView(.horizontal) {
-                    OpinionText(line, style: .sourceLine, source: source, accessibilityName: String(localized: "Current source, line \(finding.line)"))
+                    TranscriptText(line, style: .sourceLine, accessibilityName: String(localized: "Current source, line \(finding.line)"))
                         .foregroundStyle(ReviewColor.codeInk).padding(12)
                 }
                 .scrollBounceBehavior(.basedOnSize).background(ReviewColor.code)

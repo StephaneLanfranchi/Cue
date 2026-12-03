@@ -43,10 +43,6 @@ struct CaffeineDiscussion: Sendable {
                 try db.read("SELECT owner FROM cue_plan_updates WHERE project=? AND thread=? AND revision IS NULL AND error IS NULL",
                             scope, row: observeOwner)
             }
-            if tables.contains("cue_opinions") {
-                try db.read("SELECT owner FROM cue_opinions WHERE project=? AND thread=? AND status='running'",
-                            scope, row: observeOwner)
-            }
             if tables.contains("turns") {
                 try db.read("SELECT owner_pid,request_id FROM turns WHERE project=? AND status='running' AND request_id IS NOT NULL",
                             [chat.directory]) { row in

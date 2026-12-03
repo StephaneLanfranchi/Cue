@@ -142,7 +142,7 @@ private actor ActivityStore {
                 } else if let project {
                     try readTurns(db, project: project, requestIDs: requestIDs, into: &result)
                     if let thread {
-                        try readDiscussionActions(db, project: project, thread: thread, into: &result)
+                        try readPlanUpdates(db, project: project, thread: thread, into: &result)
                     }
                 }
             } catch {
@@ -266,30 +266,19 @@ private actor ActivityStore {
     }
 
     // These actions run outside the message queue and have no request ID in the turn journal.
-    private func readDiscussionActions(_ db: ActivityDatabase, project: Project, thread: String, into result: inout ActivitySnapshot) throws {
-        var sources = [String]()
-        try db.read("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('cue_plan_updates','cue_opinions')") { row in
-            if row.string(0) == "cue_opinions" {
-                sources.append("""
-                    SELECT 'opinion-' || id,agent,status,created,owner,'opinion',
-                           CASE WHEN status='failed' THEN response ELSE question END
-                    FROM cue_opinions WHERE project=?1 AND thread=?2
-                    """)
-            } else {
-                sources.append("""
-                    SELECT 'plan-' || id,agent,CASE WHEN error IS NOT NULL THEN 'failed'
-                           WHEN revision IS NULL THEN 'running' ELSE 'completed' END,updated,owner,'plan',error
-                    FROM cue_plan_updates WHERE project=?1 AND thread=?2 AND id NOT LIKE 'parallel-%' AND id NOT LIKE 'assign-%'
-                    """)
-            }
-        }
-        guard !sources.isEmpty else { return }
-        try db.read(sources.joined(separator: " UNION ALL "), [project.directory, thread]) { row in
+    private func readPlanUpdates(_ db: ActivityDatabase, project: Project, thread: String, into result: inout ActivitySnapshot) throws {
+        var hasPlans = false
+        try db.read("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cue_plan_updates'") { _ in hasPlans = true }
+        guard hasPlans else { return }
+        try db.read("""
+            SELECT 'plan-' || id,agent,CASE WHEN error IS NOT NULL THEN 'failed'
+                   WHEN revision IS NULL THEN 'running' ELSE 'completed' END,updated,owner,error
+            FROM cue_plan_updates WHERE project=? AND thread=? AND id NOT LIKE 'parallel-%' AND id NOT LIKE 'assign-%'
+            """, [project.directory, thread]) { row in
             guard let id = row.string(0), let agent = row.string(1), let status = row.string(2),
-                  let timestamp = row.timestamp(3), let kind = row.string(5) else { return }
-            let title = kind == "opinion" ? String(localized: "Opinion requested") : String(localized: "Plan update")
+                  let timestamp = row.timestamp(3) else { return }
             result.entries.append(ActivityEntry(id: id, agent: agent, status: observedStatus(status, owner: row.number(4)),
-                requestID: nil, time: Date(timeIntervalSince1970: timestamp), title: title, detail: row.string(6)))
+                requestID: nil, time: Date(timeIntervalSince1970: timestamp), title: String(localized: "Plan update"), detail: row.string(5)))
         }
         result.entries.sort { $0.time > $1.time }
     }

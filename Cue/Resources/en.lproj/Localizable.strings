@@ -28,7 +28,6 @@
 "%@ · Since %@" = "%@ · Since %@";
 "%@ · System" = "%@ · System";
 "%@ · User" = "%@ · User";
-"%@ · auto" = "%@ · auto";
 "%@, %@" = "%@, %@";
 "%@, line %lld" = "%@, line %lld";
 "%@. Undo available." = "%@. Undo available.";
@@ -76,7 +75,6 @@
 "After" = "After";
 "Ag" = "Ag";
 "Agent" = "Agent";
-"Agent and model" = "Agent and model";
 "Agent log unavailable." = "Agent log unavailable.";
 "Agent questions and replies" = "Agent questions and replies";
 "Agents and models" = "Agents and models";
@@ -101,18 +99,12 @@
 "Archived conversation · Read only" = "Archived conversation · Read only";
 "Archived conversations" = "Archived conversations";
 "Archives" = "Archives";
-"Ask" = "Ask";
 "Ask %@" = "Ask %@";
-"Ask %@ about the selection" = "Ask %@ about the selection";
-"Ask for an Opinion" = "Ask for an Opinion";
-"Ask your question…" = "Ask your question…";
 "At the last update" = "At the last update";
 "Attach" = "Attach";
-"Attach a text file" = "Attach a text file";
 "Auto" = "Auto";
 "Automatic summarization at %@ tokens (%@)" = "Automatic summarization at %@ tokens (%@)";
 "Automatic summarization off" = "Automatic summarization off";
-"Automatically applied instructions" = "Automatically applied instructions";
 "Available" = "Available";
 "Available to all projects for this user." = "Available to all projects for this user.";
 "Awaiting a reply" = "Awaiting a reply";
@@ -135,11 +127,9 @@
 "Changes" = "Changes";
 "Checked on %@" = "Checked on %@";
 "Choose Folder…" = "Choose Folder…";
-"Choose a UTF-8 text file smaller than 96 KB." = "Choose a UTF-8 text file smaller than 96 KB.";
 "Choose a device" = "Choose a device";
 "Choose a tab" = "Choose a tab";
 "Choose a tool" = "Choose a tool";
-"Choose an agent and model" = "Choose an agent and model";
 "Choose one skill per message for %@." = "Choose one skill per message for %@.";
 "Choose photos, videos, or vCard contact files (.vcf)." = "Choose photos, videos, or vCard contact files (.vcf).";
 "Choose which model each agent uses." = "Choose which model each agent uses.";
@@ -156,7 +146,6 @@
 "Close (Esc)" = "Close (Esc)";
 "Close Preview" = "Close Preview";
 "Close Session" = "Close Session";
-"Close request" = "Close request";
 "Close tab %@" = "Close tab %@";
 "Closed" = "Closed";
 "Code snippet" = "Code snippet";
@@ -177,7 +166,6 @@
 "Concerns raised by %@" = "Concerns raised by %@";
 "Confirmed" = "Confirmed";
 "Conflict" = "Conflict";
-"Consultation interrupted." = "Consultation interrupted.";
 "Context is available after Cue measures a Codex reply." = "Context is available after Cue measures a Codex reply.";
 "Conversation" = "Conversation";
 "Conversation archived" = "Conversation archived";
@@ -263,8 +251,6 @@
 "Failed (%lld)" = "Failed (%lld)";
 "Failed to publish the reply from %@" = "Failed to publish the reply from %@";
 "Failed to send the request to %@" = "Failed to send the request to %@";
-"File" = "File";
-"File · %@" = "File · %@";
 "Files" = "Files";
 "Find conversations removed from the sidebar." = "Find conversations removed from the sidebar.";
 "Finding" = "Finding";
@@ -378,7 +364,6 @@
 "No differences for this file." = "No differences for this file.";
 "No extensions installed" = "No extensions installed";
 "No extensions match the selected filters." = "No extensions match the selected filters.";
-"No instruction file for this agent." = "No instruction file for this agent.";
 "No issues reported" = "No issues reported";
 "No matches" = "No matches";
 "No matching agents or models" = "No matching agents or models";
@@ -406,8 +391,6 @@
 "Open the project diff. Line counts cover tracked files." = "Open the project diff. Line counts cover tracked files.";
 "Operation failed" = "Operation failed";
 "Operation in progress" = "Operation in progress";
-"Opinion from %@" = "Opinion from %@";
-"Opinion requested" = "Opinion requested";
 "Options for conversation %@" = "Options for conversation %@";
 "Options for project %@" = "Options for project %@";
 "Opus · 7 days" = "Opus · 7 days";
@@ -456,7 +439,6 @@
 "Read" = "Read";
 "Read by %@" = "Read by %@";
 "Read: %lld / %lld" = "Read: %lld / %lld";
-"Reading instructions…" = "Reading instructions…";
 "Reading was interrupted. Retrying…" = "Reading was interrupted. Retrying…";
 "Recent" = "Recent";
 "Record video…" = "Record video…";
@@ -469,7 +451,6 @@
 "Remove %@" = "Remove %@";
 "Remove %lld characters to send your reply (limit: %lld)." = "Remove %lld characters to send your reply (limit: %lld).";
 "Remove 1 character to send your reply (limit: %lld)." = "Remove 1 character to send your reply (limit: %lld).";
-"Remove file" = "Remove file";
 "Remove from Cue" = "Remove from Cue";
 "Remove from Cue…" = "Remove from Cue…";
 "Remove reference to %@" = "Remove reference to %@";
@@ -498,7 +479,6 @@
 "Retrying" = "Retrying";
 "Retrying automatically. %@" = "Retrying automatically. %@";
 "Review in progress" = "Review in progress";
-"Review the shared content before sending" = "Review the shared content before sending";
 "Review · %@" = "Review · %@";
 "Reviewing…" = "Reviewing…";
 "RocketSim is required to control this screen." = "RocketSim is required to control this screen.";
@@ -525,11 +505,7 @@
 "Select an open tab" = "Select an open tab";
 "Selected conversations" = "Selected conversations";
 "Selected in Cue" = "Selected in Cue";
-"Selected text" = "Selected text";
 "Send" = "Send";
-"Send (⌘↩)" = "Send (⌘↩)";
-"Send to %@" = "Send to %@";
-"Sending request…" = "Sending request…";
 "Sending…" = "Sending…";
 "Session" = "Session";
 "Settings" = "Settings";
@@ -537,11 +513,9 @@
 "Shared content" = "Shared content";
 "Shared conversation" = "Shared conversation";
 "Shared excerpt" = "Shared excerpt";
-"Shared excerpt, editable" = "Shared excerpt, editable";
 "Shared files" = "Shared files";
 "Shared link" = "Shared link";
 "Shared plan" = "Shared plan";
-"Shorten the selection or your question before sending." = "Shorten the selection or your question before sending.";
 "Show All (%lld)" = "Show All (%lld)";
 "Show All Steps" = "Show All Steps";
 "Show Less" = "Show Less";
@@ -594,7 +568,6 @@
 "The local database is unavailable." = "The local database is unavailable.";
 "The mailbox did not confirm publication." = "The mailbox did not confirm publication.";
 "The model list is unavailable." = "The model list is unavailable.";
-"The opinions component could not be found." = "The opinions component could not be found.";
 "The page stopped responding. Reload it to continue browsing." = "The page stopped responding. Reload it to continue browsing.";
 "The plan changed. Review the new version before resending your instructions." = "The plan changed. Review the new version before resending your instructions.";
 "The plugin %@ will be removed from this user’s installations in %@." = "The plugin %@ will be removed from this user’s installations in %@.";
@@ -633,7 +606,6 @@
 "Tool" = "Tool";
 "Tools" = "Tools";
 "Total" = "Total";
-"Try Again" = "Try Again";
 "Try again" = "Try again";
 "Turn Off Global Mode" = "Turn Off Global Mode";
 "Type" = "Type";
@@ -644,9 +616,7 @@
 "Unable to open conversations for reading." = "Unable to open conversations for reading.";
 "Unable to read Cue conversations." = "Unable to read Cue conversations.";
 "Unable to read files" = "Unable to read files";
-"Unable to read instructions." = "Unable to read instructions.";
 "Unable to read local conversation preferences." = "Unable to read local conversation preferences.";
-"Unable to read opinions." = "Unable to read opinions.";
 "Unable to read the plan." = "Unable to read the plan.";
 "Unable to save local conversation preferences." = "Unable to save local conversation preferences.";
 "Unarchive" = "Unarchive";
@@ -678,7 +648,6 @@
 "Waiting for a conversation reply" = "Waiting for a conversation reply";
 "Waiting for a reply" = "Waiting for a reply";
 "Waiting for a reply from %@" = "Waiting for a reply from %@";
-"Waiting for a reply…" = "Waiting for a reply…";
 "Waiting for the first step." = "Waiting for the first step.";
 "Waiting for your reply" = "Waiting for your reply";
 "Web address" = "Web address";
@@ -686,7 +655,6 @@
 "Work started" = "Work started";
 "Write a message… Type @ to mention an agent" = "Write a message… Type @ to mention an agent";
 "You" = "You";
-"Your question" = "Your question";
 "Your reply to %@" = "Your reply to %@";
 "Your reply · %@" = "Your reply · %@";
 "Your reply…" = "Your reply…";
@@ -711,3 +679,4 @@
 "“%@” will be removed from Cue. The agents’ local history will be kept." = "“%@” will be removed from Cue. The agents’ local history will be kept.";
 "“%@” will be uninstalled from the default profile in %@." = "“%@” will be uninstalled from the default profile in %@.";
 "−%lld" = "−%lld";
+"Return to send, Shift-Return for a new line" = "Return to send, Shift-Return for a new line";

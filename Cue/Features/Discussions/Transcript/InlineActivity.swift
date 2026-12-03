@@ -389,6 +389,7 @@ private struct InlineQuestionForm: View {
             if custom {
                 TextField(String(localized: "Your reply…"), text: $draft, axis: .vertical)
                     .lineLimit(2...5).textFieldStyle(.roundedBorder).focused($editing)
+                    .onSubmit(sendReply)
                 let excess = answerLength - answerLimit
                 if excess > 0 {
                     Label(excess == 1
@@ -405,16 +406,18 @@ private struct InlineQuestionForm: View {
         .disabled(submitting).padding(.leading, 22).padding(.vertical, 4)
     }
 
+    private func sendReply() {
+        guard let choice, valid, !submitting else { return }
+        submitting = true
+        error = nil
+        Task {
+            do { try await send(custom ? "other" : String(choice), draft) }
+            catch { self.error = error.localizedDescription; submitting = false }
+        }
+    }
+
     private var submit: some View {
-        Button {
-            guard let choice, valid, !submitting else { return }
-            submitting = true
-            error = nil
-            Task {
-                do { try await send(custom ? "other" : String(choice), draft) }
-                catch { self.error = error.localizedDescription; submitting = false }
-            }
-        } label: {
+        Button(action: sendReply) {
             Text(submitting ? String(localized: "Sending…") : String(localized: "Reply to \(agent)"))
                 .font(.system(size: 13, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 6)
                 .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(valid ? ReviewColor.saffron : ReviewColor.muted) }

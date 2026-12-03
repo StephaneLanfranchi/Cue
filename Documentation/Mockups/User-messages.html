@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cue · Messages envoyés</title>
+<style>
+:root {
+  color-scheme: dark; --page:#1e1e1c; --thread:#181818; --panel:#232321;
+  --bubble:#302f2a; --selected:#36342e; --edge:#45443e; --rule:#8e7947;
+  --text:#f0efe9; --body:#d1cec6; --muted:#b3b0a7; --saffron:#f5cf76;
+  font: 16px -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+}
+:root.light {
+  color-scheme: light; --page:#f2f1ed; --thread:#f7f7f7; --panel:#faf9f6;
+  --bubble:#f0eee8; --selected:#e5e1d6; --edge:#d5d1c8; --rule:#947b40;
+  --text:#24231f; --body:#45433d; --muted:#605d54; --saffron:#795607;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--page);color:var(--text)}
+main {width:min(1500px,100%);margin:auto;padding:0 clamp(16px,3.8vw,64px) 40px}
+nav,.heading,.tools,.byline,.person {display:flex;align-items:center}
+nav {gap:10px;height:70px;border-bottom:1px solid var(--edge);font-size:.88rem}
+nav img {width:27px;height:27px;border-radius:7px}
+nav strong {font-size:1.04rem} nav span,.hint {color:var(--muted)}
+nav span {border-left:1px solid var(--edge);padding-left:12px}
+button,select {font:inherit;color:var(--text);border-radius:7px;cursor:pointer}
+button:focus-visible,select:focus-visible {outline:3px solid Highlight;outline-offset:3px}
+nav button,select {background:var(--panel);border:1px solid var(--edge);padding:6px 10px}
+nav button {margin-left:auto}
+.heading {justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin:40px 0 24px}
+h1,h2,p {margin:0} h1 {font-size:clamp(2rem,4vw,3rem);letter-spacing:-.055em;font-weight:650}
+.tools {gap:7px;font-size:.84rem;color:var(--muted)}
+#board {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+article {min-width:0;background:var(--thread);border:1px solid var(--edge);border-radius:14px;overflow:hidden}
+header {padding:20px;background:var(--panel);border-bottom:1px solid var(--edge)}
+h2 {font-size:1.05rem;letter-spacing:-.02em}
+.hint {font-size:.84rem;line-height:1.45;margin-top:6px}
+.thread {padding:21px clamp(14px,1.5vw,25px) 25px;display:grid;gap:25px;align-content:start}
+.date {display:flex;align-items:center;gap:10px;color:var(--muted);font-size:.72rem}
+.date::after {content:"";height:1px;background:var(--edge);flex:1}
+.byline {gap:8px;flex-wrap:wrap;font-size:.78rem}
+time {font-variant-numeric:tabular-nums;color:var(--muted);font-size:.74rem}
+.copy {margin-left:auto;color:var(--muted);background:none;border:0;padding:3px;display:grid;place-items:center}
+.copy:hover,.copy:focus-visible {background:var(--selected)}
+.icon {width:1em;height:1em;vertical-align:-.12em;display:inline-block}
+.prose {font-family:ui-rounded,-apple-system,BlinkMacSystemFont,sans-serif;font-size:.98rem;line-height:1.56;color:var(--text);overflow-wrap:anywhere;white-space:pre-line}
+.mention {display:inline-flex;align-items:center;gap:4px;padding:0 6px;border-radius:5px;background:var(--selected);font:600 .85em/1.6 -apple-system,sans-serif;vertical-align:.045em}
+.user .prose,.agent .prose {margin-top:7px}
+.bubble .user {justify-self:end;max-width:90%;width:fit-content;padding:12px 15px 14px;background:var(--bubble);border-radius:15px 15px 4px 15px}
+.bubble .sent {justify-self:end;max-width:90%;display:grid;justify-items:end;gap:4px}
+.bubble .sent .user {max-width:100%}
+.bubble .sent .prose {margin:0}
+.bubble .sent .meta {display:flex;align-items:center;gap:4px;padding-right:4px;opacity:0}
+.bubble .sent:hover .meta,.bubble .sent:focus-within .meta {opacity:1}
+.margin .user {padding-left:14px;border-left:3px solid var(--rule)}
+.note .user {background:var(--panel);border:1px solid var(--edge);border-radius:12px}
+.note .user .byline {padding:7px 13px;border-bottom:1px solid var(--edge)}
+.note .user .prose {padding:10px 13px 13px;margin:0}
+.agent .prose {color:var(--body)}
+.person {gap:6px}
+@media(min-width:1051px) {header {min-height:96px}}
+@media(max-width:1050px) {#board {grid-template-columns:1fr} article {width:100%;max-width:740px;margin:auto} .thread {padding-inline:clamp(16px,4vw,42px)} .heading {margin-top:25px}}
+</style>
+<main>
+<nav aria-label="Maquettes Cue"><img src="../../Cue/Resources/AppIconSource.png" alt=""><strong>Cue</strong><span>Maquettes</span><button id="theme"></button></nav>
+<section class="heading"><h1>Messages envoyés</h1><label class="tools">Exemple <select id="example"><option value="short">Message court</option><option value="long">Consigne détaillée</option></select></label></section>
+<div id="board"></div>
+</main>
+<script>
+const icons = {
+ terminal:'<path d="M8 9l3 3-3 3m5 0h3"/><rect x="3" y="4" width="18" height="16" rx="2"/>',
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+ check:'<path d="m5 12 4 4L19 6"/>'
+};
+function icon(name) {
+ return '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
+}
+const variants = [
+ ['bubble','Bulle à droite','Pour repérer vos interventions en parcourant le fil.'],
+ ['margin','Filet en marge','Pour suivre les échanges sur un même axe de lecture.'],
+ ['note','Carte de consigne','Pour relire une demande en plusieurs paragraphes.']
+];
+const samples = {
+ short:['garde la date visible quand je fais défiler le fil.','Je vais garder la date du jour affiché sous le titre de la discussion.','Oui, avec la date complète au survol.'],
+ long:['garde la date visible quand je fais défiler le fil.\n\nQuand je remonte à la veille, affiche la date du groupe de messages qui arrive en haut de la fenêtre.','Je vais utiliser le premier message visible pour déterminer la date à afficher.','Prévois aussi le cas où une réponse occupe toute la hauteur de la fenêtre.\n\nLa date doit rester lisible en mode clair et en mode sombre.']
+};
+const example = document.querySelector('#example');
+const board = document.querySelector('#board');
+function message(text, index, kind) {
+ const user = index !== 1;
+ const mention = index === 0 ? '<span class="mention">'+icon('terminal')+'@Codex</span> ' : '';
+ const byline = user ? 'Vous' : icon('terminal')+' Codex';
+ const copy = user ? '<button class="copy" aria-label="Copier le message" title="Copier le message">'+icon('copy')+'</button>' : '';
+ const prose = '<p class="prose">'+mention+text+'</p>';
+ const time = '10 h '+(24+index);
+ if (kind === 'bubble' && user) {
+   return '<div class="sent" aria-label="Message envoyé"><div class="user">'+prose+'</div><div class="meta"><time>'+ (index === 0 ? '3 déc. · ' : '') +time+'</time>'+copy+'</div></div>';
+ }
+ return '<div class="'+(user?'user':'agent')+'"><div class="byline"><strong class="person">'+byline+'</strong><time>'+time+'</time>'+copy+'</div>'+prose+'</div>';
+}
+function render() {
+ board.innerHTML = variants.map(([kind,title,caption]) => '<article id="'+kind+'" class="'+kind+'"><header><h2>'+title+'</h2><p class="hint">'+caption+'</p></header><div class="thread">'+(kind === 'bubble' ? '' : '<div class="date">Jeudi 3 décembre</div>')+samples[example.value].map((text,index)=>message(text,index,kind)).join('')+'</div></article>').join('');
+}
+example.addEventListener('change',render);
+board.addEventListener('click',async event => {
+ const button = event.target.closest('.copy');
+ if (!button) return;
+ try {
+   await navigator.clipboard.writeText(button.closest('.sent,.user,.agent').querySelector('.prose').textContent);
+   button.innerHTML=icon('check'); button.setAttribute('aria-label','Copié');
+   setTimeout(()=>{button.innerHTML=icon('copy');button.setAttribute('aria-label','Copier le message')},1500);
+ } catch { const range=document.createRange();range.selectNodeContents(button.closest('.sent,.user,.agent').querySelector('.prose'));getSelection().removeAllRanges();getSelection().addRange(range); }
+});
+const theme = document.querySelector('#theme');
+function appearance(light) {
+ document.documentElement.classList.toggle('light',light);
+ theme.textContent=light?'Passer en sombre':'Passer en clair';
+}
+theme.onclick=()=>appearance(!document.documentElement.classList.contains('light'));
+appearance(matchMedia('(prefers-color-scheme: light)').matches);
+render();
+</script>
+</html>

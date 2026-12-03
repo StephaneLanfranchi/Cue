@@ -82,7 +82,7 @@ Xcode bundles whichever of the two optional components have been prepared in `Cu
 | [Cue/Application](Cue/Application) | App startup, windows, notifications and sleep prevention. |
 | [Cue/Features](Cue/Features) | Swift features grouped by task, including the composer and message transcript under Discussions. |
 | [Cue/DesignSystem](Cue/DesignSystem) | Adaptive colors, icons and shared components. |
-| [Cue/Resources](Cue/Resources) | App assets, translations and Python helpers for second opinions, corrections and shared plans. |
+| [Cue/Resources](Cue/Resources) | App assets, translations and Python helpers for corrections and shared plans. |
 | [Cue/Vendor](Cue/Vendor) | Simulator capture service source and notices. |
 | [Relay](Relay) | Bundled Python relay. `app_session.py` manages its lifetime and `mailbox_relay.py` delivers messages. |
 | [Tests](Tests) | Python relay and helper tests, Swift model and rendering tests. |

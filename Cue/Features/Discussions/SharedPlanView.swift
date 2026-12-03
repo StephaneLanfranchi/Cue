@@ -338,7 +338,7 @@ struct SharedPlanView: View {
         Task {
             defer { submitting = false }
             do {
-                try await Task.detached(priority: .utility) { try runCueWorker("shared_plan", request: request) }.value
+                try await Task.detached(priority: .utility) { try runSharedPlanUpdate(request: request) }.value
                 editing = false
                 instruction = ""
             } catch { self.error = error.localizedDescription }
@@ -441,5 +441,34 @@ private struct ParallelResultRow: View {
                 await refresh()
             } catch { self.error = error.localizedDescription }
         }
+    }
+}
+
+nonisolated private func runSharedPlanUpdate(request: [String: String]) throws {
+    guard let helper = Bundle.main.url(forResource: "shared_plan", withExtension: "py") else {
+        throw MailError(String(localized: "The requested component could not be found."))
+    }
+    let proc = Process(), input = Pipe(), errors = Pipe()
+    proc.executableURL = try LocalMail.python.get()
+    proc.arguments = ["-IB", helper.path]
+    var env = LocalMail.processEnvironment
+    env["PATH"] = LocalMail.executablePath
+    proc.environment = env
+    proc.currentDirectoryURL = FileManager.default.temporaryDirectory
+    proc.standardInput = input
+    proc.standardOutput = FileHandle.nullDevice
+    proc.standardError = errors
+    try proc.run()
+    defer { try? input.fileHandleForWriting.close() }
+    try input.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(request))
+    try input.fileHandleForWriting.close()
+    let diagnostic = errors.fileHandleForReading.readDataToEndOfFile()
+    proc.waitUntilExit()
+    if proc.terminationStatus != 0 {
+        if proc.terminationStatus == 1,
+           let detail = String(decoding: diagnostic, as: UTF8.self).split(separator: "\n").last {
+            throw MailError(String(detail.prefix(400)))
+        }
+        throw MailError(String(localized: "The request failed. You can try again."))
     }
 }
