@@ -24,7 +24,7 @@ SwiftUI views use the four named colors in the asset catalog and the adaptive ro
 | DiscussionSurface | #181818 | #F7F7F7 | Reading background |
 | SessionSurface | #1A1A1A | #F9F9F9 | Right panel, close to the reading background |
 | ComposerSurface | #2B2B2B | #FCFCFC | Message field |
-| composerEdge | #67665F | #A7A49B | Message field at rest |
+| composerEdge | #77766F | #908D85 | Message field at rest, at least 3:1 against both adjacent surfaces |
 | panel / list | #232321 / #1E1E1C | #FAF9F6 / #F2F1ED | Card and inset list |
 | selected / border | #36342E / #45443E | #E5E1D6 / #D5D1C8 | Persistent selection and dividers |
 | text / body / muted | #F0EFE9 / #D1CEC6 / #B3B0A7 | #24231F / #45433D / #605D54 | Title, body text and metadata |
@@ -120,6 +120,8 @@ In Activity, each agent’s action label in a group request crossfades over 140 
 ## Cross-thread references
 
 Typing “#” or “the discussion” in the composer suggests matching titles and messages. Selecting a result opens a local preview. “Link only” sends its title. “Passage” sends editable text. “Entire discussion” sends the messages shown in the preview. For a reference in the same project, select the entire conversation by default or an editable excerpt for long threads. Outside the project, start with the link only. The attached reference retains this snapshot. Its title remains clickable in the thread. “Request a reply” addresses a question to the selected thread, using that thread’s context and agent. Several threads can answer the same request. Each reply stays attached to its source. Before synthesizing, the agent can ask each consulted thread for clarification. The follow-up question and answer appear in both discussions.
+
+“Live” follows up to three conversations in the same project for the current request. Show the initial excerpt and explain that each active agent can receive up to three short updates across all sources. Following a conversation does not request a reply from it.
 
 ## Agent picker
 

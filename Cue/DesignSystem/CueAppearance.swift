@@ -59,7 +59,7 @@ enum ReviewColor {
     static let hover = Color.primary.opacity(0.06)
     static let selected = adaptive(0x36342E, 0xE5E1D6)
     static let border = adaptive(0x45443E, 0xD5D1C8)
-    static let composerEdge = adaptive(0x67665F, 0xA7A49B)
+    static let composerEdge = adaptive(0x77766F, 0x908D85)
     static let text = adaptive(0xF0EFE9, 0x24231F)
     static let body = adaptive(0xD1CEC6, 0x45433D)
     static let muted = adaptive(0xB3B0A7, 0x605D54)

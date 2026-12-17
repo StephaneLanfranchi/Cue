@@ -1,3 +1,4 @@
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -15,7 +16,7 @@ class CodexSessionsTests(unittest.TestCase):
             home = Path(directory)
             now = int(time.time())
             source = json.dumps({"subagent": {"thread_spawn": {}}})
-            with sqlite3.connect(home / "state_5.sqlite") as db:
+            with closing(sqlite3.connect(home / "state_5.sqlite")) as db, db:
                 db.execute("""CREATE TABLE threads(id,source,thread_source,name,agent_nickname,title,
                                                    updated_at,cwd,archived)""")
                 db.executemany("INSERT INTO threads VALUES(?,?,?,?,?,?,?,?,?)", [
@@ -25,7 +26,7 @@ class CodexSessionsTests(unittest.TestCase):
                         ("live", "/p", 0), ("relay", "/p", 0)]])
                 db.execute("INSERT INTO threads VALUES(?,?,?,?,?,?,?,?,?)",
                            ("exec", "exec", "user", "Analyse", None, "", now, "/p", 0))
-            with sqlite3.connect(home / "thread_history_1.sqlite") as db:
+            with closing(sqlite3.connect(home / "thread_history_1.sqlite")) as db, db:
                 db.execute("CREATE TABLE thread_turns(thread_id,rollout_ordinal,status,completed_at,started_at)")
                 db.executemany("INSERT INTO thread_turns VALUES(?,?,?,?,?)",
                                [("child", 1, "completed", now, now), ("child", 2, "inProgress", None, now),
