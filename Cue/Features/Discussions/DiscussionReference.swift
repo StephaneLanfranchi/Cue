@@ -2,12 +2,13 @@ import SwiftUI
 
 struct DiscussionReference: Codable, Equatable, Identifiable {
     enum Scope: String, Codable, CaseIterable {
-        case link, passage, conversation
+        case link, passage, conversation, live
         var sharedLabel: String {
             switch self {
             case .link: String(localized: "Shared link")
             case .passage: String(localized: "Shared excerpt")
             case .conversation: String(localized: "Shared conversation")
+            case .live: String(localized: "Live for this request · Initial excerpt")
             }
         }
 
@@ -15,7 +16,8 @@ struct DiscussionReference: Codable, Equatable, Identifiable {
             switch self {
             case .link: String(localized: "Link only")
             case .passage: String(localized: "Excerpt")
-            case .conversation: String(localized: "Entire conversation")
+            case .conversation: String(localized: "Full thread")
+            case .live: String(localized: "Live")
             }
         }
     }
@@ -60,9 +62,34 @@ struct ReferenceMatch: Identifiable {
         chat.messages.map { $0.displayAuthor + " — " + $0.body }.joined(separator: "\n\n")
     }
 
+    func canFollow(from destination: Location) -> Bool {
+        guard case .thread(let project, _) = id else { return false }
+        return project == destination.projectID && id != destination
+    }
+
+    var liveExcerpt: String {
+        // Keep the preview below 1 KiB without splitting a composed character.
+        chat.messages.reversed().lazy.filter {
+            $0.peerRecipient == nil && $0.delegationOrigin == nil && !($0.fromUser && $0.mode?.isGroup == true)
+        }.prefix(2).reversed().map { message in
+            var line = message.displayAuthor + " — "
+            for character in message.body {
+                if line.utf8.count + character.utf8.count > 508 { return line + "…" }
+                line.append(character)
+            }
+            return line
+        }.joined(separator: "\n\n")
+    }
+
     func suggestedScope(for destination: Location) -> DiscussionReference.Scope {
         guard let project = destination.projectID, project == id.projectID else { return .link }
-        return conversationText.utf8.count <= 60_000 ? .conversation : .passage
+        var remaining = 60_000
+        for (index, message) in chat.messages.enumerated() {
+            remaining -= message.displayAuthor.utf8.count + " — ".utf8.count + message.body.utf8.count
+            if index > 0 { remaining -= 2 }
+            if remaining < 0 { return .passage }
+        }
+        return .conversation
     }
 
     var passage: String {
@@ -93,6 +120,8 @@ extension Inbox {
 
 struct ReferencePreview: View {
     let match: ReferenceMatch
+    let canFollow: Bool
+    let liveLimitReached: Bool
     let recipients: [Agent]
     let attach: (DiscussionReference) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -102,8 +131,11 @@ struct ReferencePreview: View {
     @State private var question = ""
     @State private var replyAgent: Agent
 
-    init(match: ReferenceMatch, destination: Location, recipients: [Agent], attach: @escaping (DiscussionReference) -> Void) {
+    init(match: ReferenceMatch, destination: Location, recipients: [Agent], references: [DiscussionReference] = [],
+         attach: @escaping (DiscussionReference) -> Void) {
         self.match = match
+        canFollow = match.canFollow(from: destination)
+        liveLimitReached = references.filter { $0.scope == .live && $0.id != match.id }.count >= 3
         self.recipients = recipients
         self.attach = attach
         _scope = State(initialValue: match.suggestedScope(for: destination))
@@ -117,26 +149,41 @@ struct ReferencePreview: View {
         case .link: ""
         case .passage: passage
         case .conversation: match.conversationText
+        case .live: match.liveExcerpt
         }
+        let asksForReply = requestReply && scope != .live
+        let exceedsLiveLimit = scope == .live && liveLimitReached
         let tooLong = text.utf8.count > 60000
         VStack(alignment: .leading, spacing: 14) {
             Text(match.title).font(.title2.bold()).lineLimit(2)
             Text(match.projectName).font(.callout).foregroundStyle(ReviewColor.muted)
             Picker(String(localized: "Shared content"), selection: $scope) {
-                ForEach(DiscussionReference.Scope.allCases, id: \.self) { Text($0.label).tag($0) }
+                ForEach(DiscussionReference.Scope.allCases.filter { $0 != .live || canFollow }, id: \.self) {
+                    Text($0.label).tag($0)
+                }
             }.pickerStyle(.segmented).labelsHidden()
             switch scope {
             case .link: Text(String(localized: "The recipient will receive the conversation title.")).foregroundStyle(ReviewColor.body)
             case .passage:
                 TextEditor(text: $passage).font(.body).scrollContentBackground(.hidden).padding(6)
                     .frame(height: 150).cuePanel().accessibilityLabel(String(localized: "Excerpt to share"))
-            case .conversation:
+            case .live where text.isEmpty:
+                Text(String(localized: "Only new public messages will be shared.")).foregroundStyle(ReviewColor.body)
+            case .conversation, .live:
                 ScrollView { Text(verbatim: text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(10) }
                     .frame(height: 150).cuePanel()
             }
             Divider()
-            Toggle(String(localized: "Request a reply from this conversation"), isOn: $requestReply)
-            if requestReply {
+            if exceedsLiveLimit {
+                Text(String(localized: "You can follow up to 3 conversations. Remove a live reference or choose another sharing option."))
+                    .font(.callout).foregroundStyle(ReviewColor.body).fixedSize(horizontal: false, vertical: true)
+            } else if scope == .live {
+                Text(String(localized: "Active agents can use up to 3 short updates per run across all live references. Updates use context and stop when the run ends."))
+                    .font(.callout).foregroundStyle(ReviewColor.body).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Toggle(String(localized: "Request a reply from this conversation"), isOn: $requestReply)
+            }
+            if asksForReply {
                 HStack {
                     Picker(String(localized: "Reply with"), selection: $replyAgent) {
                         ForEach(ModelChoices.shared.installed) { AgentIdentityLabel($0).tag($0) }
@@ -157,10 +204,13 @@ struct ReferencePreview: View {
                 Button(String(localized: "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(String(localized: "Attach")) {
                     attach(DiscussionReference(location: match.id, title: match.title, scope: scope, text: text,
-                                               sourceMessageID: match.chat.messages.first?.id, replyAgent: requestReply ? replyAgent : nil,
-                                               question: requestReply ? question.trimmingCharacters(in: .whitespacesAndNewlines) : nil))
+                                               sourceMessageID: scope == .live ? match.chat.messages.last?.id : match.chat.messages.first?.id,
+                                               replyAgent: asksForReply ? replyAgent : nil,
+                                               question: asksForReply ? question.trimmingCharacters(in: .whitespacesAndNewlines) : nil))
                     dismiss()
-                }.buttonStyle(CuePrimaryAction()).keyboardShortcut(.defaultAction).disabled(tooLong || (requestReply && !ModelChoices.shared.installed.contains(replyAgent)) || (scope == .passage && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                }.buttonStyle(CuePrimaryAction()).keyboardShortcut(.defaultAction)
+                    .disabled(tooLong || exceedsLiveLimit || (asksForReply && !ModelChoices.shared.installed.contains(replyAgent))
+                              || (scope == .passage && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }.padding(20).frame(width: 475).background(ReviewColor.panel).foregroundStyle(ReviewColor.text)
     }

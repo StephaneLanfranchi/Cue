@@ -14,7 +14,7 @@ import mailbox_relay as relay
 import runtime_events
 
 
-def verify(agent, from_codex=False):
+def verify(agent, from_codex=False, follow=False):
     with closing(relay.open_mailbox()) as db:
         project = relay.ROOT / agent
         project.mkdir()
@@ -27,6 +27,15 @@ def verify(agent, from_codex=False):
                   "file while you work, read the corrected filename instead and report only its contents. "
                   "Do not list or search the directory, access the discussion, or modify anything.")
         filename = secrets.token_hex(6) + ".txt"
+        if follow:
+            prompt += (" Use the release filename published in the linked Review thread as the approved filename."
+                       " Cue will supply that context automatically.")
+            anchor = relay.publish_mail(db, project, relay.USER, [other], "Review the release filename.",
+                                        thread="review", topic="mac-chat-address-" + other, intent="task")
+            ref = dict(title="Review", scope="live", text="", sourceMessageID=anchor,
+                       location=relay.discussion_location(*relay.discussion_address(db, anchor)))
+            sources = relay.live_sources(db, project, "release", [ref])
+            prompt += "\n" + relay.reference_context([ref])
         if from_codex:
             prompt += " Treat the filename Codex announces in this conversation as my correction."
         request = relay.publish_mail(db, project, relay.USER, [agent], prompt, thread="release",
@@ -55,6 +64,9 @@ def verify(agent, from_codex=False):
                 (project / filename).write_text(code)
                 if from_codex:
                     relay.publish_mail(db, project, other, [relay.USER], reply, parent=parent)
+                elif follow:
+                    relay.publish_mail(db, project, other, [relay.USER],
+                                       "The approved release filename is " + filename, parent=anchor)
                 else:
                     relay.publish_mail(db, project, relay.USER, [other], "Correction for the current release. "
                                        "Use " + filename + " instead of release.txt.",
@@ -63,6 +75,8 @@ def verify(agent, from_codex=False):
 
         with closing(sqlite3.connect(relay.ROOT / "runtime.sqlite3", isolation_level=None)) as runtime:
             live = relay.LiveDiscussion(read)
+            if follow:
+                live.read_references = lambda: relay.reference_updates(db, sources)
             answer = relay.ask(agent, prompt, {}, cwd=project, request_id=request,
                                interactive_parent=request, live=live)
             matched = code is not None and code in answer
@@ -75,7 +89,10 @@ def verify(agent, from_codex=False):
 
 if __name__ == "__main__":
     from_codex = sys.argv[1:2] == ["--from-codex"]
-    agents = sys.argv[2:] if from_codex else sys.argv[1:] or list(relay.NAMES)
+    follow = sys.argv[1:2] == ["--reference"]
+    agents = sys.argv[2:] if from_codex or follow else sys.argv[1:] or list(relay.NAMES)
+    if follow and not agents:
+        sys.exit("Specify the agent to test after --reference.")
     if from_codex and (len(agents) != 1 or relay.CODEX in agents):
         sys.exit("Specify one agent other than codex after --from-codex.")
     if not set(agents) <= relay.NAMES.keys():
@@ -85,7 +102,7 @@ if __name__ == "__main__":
         relay.MAILBOX = relay.ROOT / "mailbox.sqlite3"
         with closing(sqlite3.connect(relay.ROOT / "runtime.sqlite3")) as runtime:
             runtime_events.prepare(runtime)
-        checks = {name: pool.submit(verify, name, from_codex) for name in agents}
+        checks = {name: pool.submit(verify, name, from_codex, follow) for name in agents}
         failed = []
         for name, result in checks.items():
             try:

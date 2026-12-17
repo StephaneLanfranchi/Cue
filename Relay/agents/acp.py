@@ -101,7 +101,7 @@ class ACPInput(LiveInput):
         self.inflight = None
         if injected:
             self.sent, self.previous = revision, updates
-            self.live.acknowledge(revision)
+            self.live.acknowledge(revision, updates)
         else:
             self.steering = False
             self.live.step(tr("Update queued for the next step"), "running")
@@ -175,7 +175,7 @@ class ACPInput(LiveInput):
             text = self.prompt
         elif self.plan_prefix and self.answer.startswith(self.plan_prefix) and self.steps < 16:
             text = tr("Plan tool result. Continue the assignment using this data:\n") + self.plan_result()
-        elif changed:
+        elif changed and self.live.needs_review:
             text = tr("Continue from the work already done and return the updated answer when ready.")
         elif self.answer == CHECKPOINT:
             text = tr("Continue from the last completed step.")
@@ -280,7 +280,7 @@ class ACPInput(LiveInput):
             if result.get("stopReason") != "end_turn":
                 raise RuntimeError(tr("{0} did not confirm the response.").format(self.turn.agent))
             if self.live:
-                self.live.acknowledge(self.sent)
+                self.live.acknowledge(self.sent, self.previous)
             self.answer = "".join(self.chunks).strip()
             if self.inflight:
                 # A response can race the steer. Bound the wait and retain

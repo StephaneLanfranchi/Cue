@@ -14,7 +14,11 @@ Open a project folder in Cue. Choose an agent in the composer or type `@` to add
 
 You can also split work across agents invited to the conversation. Give each agent an independent step in a shared plan, such as updating the search view and writing a test in a separate file. Start both steps, then review the proposed changes before applying them. A group message alone runs in sequence.
 
-Type `#` to reference another conversation. Within the same project the preview selects the conversation by default, or an editable excerpt for long threads. Other projects and unassigned conversations default to a title only. Check the preview and recipients before attaching. Recipients receive the selected snapshot. Follow-up turns can use up to 12,000 characters of earlier references, starting with the most recent. Later changes to the source are not synchronized.
+Type `#` to reference another conversation. Within the same project the preview selects the conversation by default, or an editable excerpt for long threads. Other projects and unassigned conversations default to a title only. Check the preview and recipients before attaching. These options share a snapshot. Follow-up turns can use up to 12,000 characters of earlier snapshots, starting with the most recent.
+
+Choose **Live** to follow up to three other conversations in this project for the current request. Each addressed agent gets a preview of up to 1 KiB per source. While it works, Cue checks locally for new public messages about once a second. It keeps the latest two per source and groups bursts at least five seconds apart. Private group instructions, peer traffic and nested attachments stay out of the feed. A reference supplies context only and grants no permissions.
+
+Each agent run gets at most three batches of up to 1,600 bytes each across all sources, plus delivery instructions. These use model context and may count toward usage. Cue uses the active session or the next available progress checkpoint. It never wakes an idle agent or requests a separate review for a live reference alone. Check activity for delivery and receipt. Late updates can be missed. Attach the reference again to follow it in a later request.
 
 Cue allows one editing turn per project. A direct coding request from another thread waits automatically. Another agent in the same thread can still reply in read-only mode. Applying a proposed file while the project is busy requires a retry. If the file changed, Cue rejects the outdated proposal and releases its outstanding reservations. Ask for a new proposal based on the current files. Already applied files remain in place.
 
@@ -184,6 +188,7 @@ These checks use real model quota in temporary projects.
 * `python3 -B Tests/live_project_writes.py` checks a referenced decision, consecutive Codex and Claude Code edits in separate threads and a new proposal after an external change.
 * `python3 -B Tests/live_handoff.py` checks references with matching titles, editing during a pending approval and recovery after a completed edit loses its draft.
 * `python3 -B Tests/live_discussion.py claude codex` checks live corrections. Substitute `gemini cursor` to check those clients.
+* `python3 -B Tests/live_discussion.py --reference codex` checks whether a running agent uses a new filename from a linked conversation in a single session. The source reply is staged locally.
 * `python3 -B Tests/live_plan.py` checks shared tasks with Claude Code, Codex and DeepSeek through OpenCode.
 * `python3 -B Tests/live_recovery.py` checks interrupted steps and a late correction with Claude Code and Codex.
 * `python3 -B Tests/live_claude_literals.py` checks literal notation in code blocks.

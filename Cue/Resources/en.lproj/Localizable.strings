@@ -238,7 +238,9 @@
 "Enlarge %@" = "Enlarge %@";
 "Enlarge Simulator" = "Enlarge Simulator";
 "Enter a valid HTTP or HTTPS address." = "Enter a valid HTTP or HTTPS address.";
-"Entire conversation" = "Entire conversation";
+"Full thread" = "Full thread";
+"Only new public messages will be shared." = "Only new public messages will be shared.";
+"You can follow up to 3 conversations. Remove a live reference or choose another sharing option." = "You can follow up to 3 conversations. Remove a live reference or choose another sharing option.";
 "Entire period" = "Entire period";
 "Environment" = "Environment";
 "Excerpt" = "Excerpt";
@@ -515,6 +517,8 @@
 "Share" = "Share";
 "Shared content" = "Shared content";
 "Shared conversation" = "Shared conversation";
+"Live for this request · Initial excerpt" = "Live for this request · Initial excerpt";
+"Active agents can use up to 3 short updates per run across all live references. Updates use context and stop when the run ends." = "Active agents can use up to 3 short updates per run across all live references. Updates use context and stop when the run ends.";
 "Shared excerpt" = "Shared excerpt";
 "Shared files" = "Shared files";
 "Shared link" = "Shared link";

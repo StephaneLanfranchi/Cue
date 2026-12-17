@@ -125,6 +125,9 @@ struct DiscussionModelTests {
         precondition(match.suggestedScope(for: .project(43)) == .link)
         precondition(match.suggestedScope(for: .recent("recent")) == .link)
         precondition(match.conversationText == "Codex — Contenu\n\nCodex — Contenu")
+        precondition(match.canFollow(from: second) && !match.canFollow(from: first))
+        precondition(!match.canFollow(from: .recent("recent")) && !match.canFollow(from: .project(43)))
+        precondition(match.liveExcerpt == match.conversationText)
         let existing = DiscussionReference(location: second, title: match.title, scope: .link, text: "")
         let labeled = match.labeled(for: [existing])
         precondition(labeled.title == "Résultats (2)" && labeled.id == first)
@@ -136,6 +139,12 @@ struct DiscussionModelTests {
         let long = Conversation(id: first, messages: Array(repeating: messages[0], count: 5000), lastActivity: .now)
         let largeMatch = ReferenceMatch(chat: long, title: "", projectName: "", query: "", message: messages[0])
         precondition(largeMatch.suggestedScope(for: second) == .passage)
+        precondition(largeMatch.liveExcerpt == match.conversationText)
+        let unicode = Message(id: 3, projectID: project.id, thread: "first", subject: "", body: String(repeating: "👩🏽‍💻", count: 300),
+                              author: "Codex", date: Date(), parent: nil, readerConfirmed: false, mode: nil)
+        let excerpt = ReferenceMatch(chat: Conversation(id: first, messages: [unicode, unicode], lastActivity: .now),
+                                     title: "", projectName: "", query: "", message: unicode).liveExcerpt
+        precondition(excerpt.utf8.count <= 1024 && excerpt.hasSuffix("👩🏽‍💻…"))
         let context = NotificationContext(project: 42, directory: project.directory, thread: "first", turn: "decision")
         let request = NotificationContext.request(message: 1, agent: "Codex", subject: "Relecture", context: context, inbox: inbox)
         precondition(request.identifier == "cue-question-decision")

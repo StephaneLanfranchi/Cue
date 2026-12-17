@@ -238,7 +238,9 @@
 "Enlarge %@" = "Agrandir %@";
 "Enlarge Simulator" = "Agrandir le simulateur";
 "Enter a valid HTTP or HTTPS address." = "Saisissez une adresse HTTP ou HTTPS valide.";
-"Entire conversation" = "Discussion entière";
+"Full thread" = "Intégrale";
+"Only new public messages will be shared." = "Seuls les nouveaux messages publics seront partagés.";
+"You can follow up to 3 conversations. Remove a live reference or choose another sharing option." = "Vous pouvez suivre jusqu’à 3 discussions. Retirez une référence en direct ou choisissez un autre mode de partage.";
 "Entire period" = "Toute la période";
 "Environment" = "Environnement";
 "Excerpt" = "Passage";
@@ -515,6 +517,8 @@
 "Share" = "Part";
 "Shared content" = "Contenu partagé";
 "Shared conversation" = "Discussion partagée";
+"Live for this request · Initial excerpt" = "Suivi de cette demande · Extrait initial";
+"Active agents can use up to 3 short updates per run across all live references. Updates use context and stop when the run ends." = "Chaque agent actif peut recevoir jusqu’à 3 mises à jour courtes par exécution, toutes références confondues. Elles consomment du contexte. Le suivi s’arrête à la fin de l’exécution.";
 "Shared excerpt" = "Extrait partagé";
 "Shared files" = "Fichiers partagés";
 "Shared link" = "Lien partagé";
