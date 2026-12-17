@@ -4,6 +4,39 @@ Cue is a Mac app for working with several coding agents on the same project. Ask
 
 **macOS 15+** · English and French · [MIT license](LICENSE)
 
+<a href="Documentation/Captures/Cue/cue-conversation.webp"><img src="Documentation/Captures/Cue/cue-conversation.webp" width="100%" alt="Claude Code and Codex discussing the elevation chart for the Lac Blanc loop in the same Cue conversation."></a>
+
+*Claude Code draws a trail’s elevation profile and Codex checks the labels for an iPhone screen. All screenshots use sample data.*
+
+<details>
+<summary>Explore six more screenshots</summary>
+
+**Plan a release with Claude Code, Codex and Gemini**
+
+<a href="Documentation/Captures/Cue/cue-shared-plan.webp"><img src="Documentation/Captures/Cue/cue-shared-plan.webp" width="100%" alt="A shared release plan with two of four checks complete and tasks assigned to Claude Code, Codex and Gemini."></a>
+
+**Follow background tasks across a project**
+
+<a href="Documentation/Captures/Cue/cue-project-tasks.webp"><img src="Documentation/Captures/Cue/cue-project-tasks.webp" width="100%" alt="Cue’s project panel lists three running tasks and one question about importing GPX files."></a>
+
+**Answer a question about duplicate trails**
+
+<a href="Documentation/Captures/Cue/cue-inline-question.webp"><img src="Documentation/Captures/Cue/cue-inline-question.webp" width="100%" alt="Claude Code offers three ways to handle duplicate trails and a field for another reply."></a>
+
+**Read the source file alongside an explanation**
+
+<a href="Documentation/Captures/Cue/cue-workspace.webp"><img src="Documentation/Captures/Cue/cue-workspace.webp" width="100%" alt="Codex explains offline access beside the open TrailStore.swift file."></a>
+
+**Review findings and request a fix**
+
+<a href="Documentation/Captures/Cue/cue-code-review.webp"><img src="Documentation/Captures/Cue/cue-code-review.webp" width="100%" alt="Codex flags three issues in the offline map cache, including a failed update that could erase a saved map."></a>
+
+**Compare project usage and account limits**
+
+<a href="Documentation/Captures/Cue/cue-usage.webp"><img src="Documentation/Captures/Cue/cue-usage.webp" width="100%" alt="A daily usage chart for Claude Code and Codex with account limits and project totals."></a>
+
+</details>
+
 ## Try a conversation
 
 Open a project folder in Cue. Choose an agent in the composer or type `@` to address one by name. With both Codex and Claude Code installed, try this as a single message.
@@ -72,6 +105,8 @@ Cue follows your macOS language settings. Changing the app language leaves messa
 Each new message in Cue is part of the shared thread. Choose an agent in the composer or address one with `@`. Only recipients start a model turn. Each turn starts with recent messages, assignments and decisions. Cue shares up to 24 messages of 4,000 characters each. Separate threads, previous private conversations and external client tickets stay outside that history.
 
 While a client works, Cue monitors the same thread for new messages, questions and decisions roughly every 250 ms. It sends changes automatically to Claude Code via streaming input and to the active Codex turn via `turn/steer`. Agents can adjust upcoming steps without reading the thread. An operation already running can finish before the model acts on a correction. Idle agents receive context on their next turn.
+
+Cue can ask Claude Code to interrupt a draft once per assignment for a live reference or a user message addressed to Claude. The same session continues with the update. Cue uses normal delivery while a tool or background task is running, while a previous update awaits confirmation, or once Claude has submitted a structured response. The activity log distinguishes sending an update from confirmed receipt. Usage includes both the interrupted draft and the corrected answer.
 
 Gemini CLI, Cursor Agent and OpenCode use one Agent Client Protocol (ACP v1) session per active assignment. When a client advertises [session steering](https://github.com/agentclientprotocol/codex-acp/blob/main/docs/steering.md), Cue immediately sends new guidance to the running prompt. Only an explicit `injected` reply confirms delivery.
 

@@ -476,6 +476,105 @@ for line in sys.stdin:
             channel.receive(messages[0])
             self.assertFalse(live.unread)
 
+    def active_claude(self):
+        turn = runtime.Turn(self.activity, "Claude Code")
+        turn.start(self.root, self.request, "", False, "verify")
+        turn.live = self.live()
+        self.enterContext(turn.live.channel(turn))
+        channel = runtime.ClaudeInput(turn)
+        channel.start("verify")
+        initial = json.loads(channel.outgoing)
+        channel.outgoing.clear()
+        self.assertNotIn("priority", initial)
+        channel.receive(initial)
+        return channel
+
+    def claude_update(self, channel, text, agent="claude"):
+        self.send(text, agent=agent)
+        channel.live.refresh(force=True)
+        channel.push()
+        packet = json.loads(channel.outgoing)
+        channel.outgoing.clear()
+        return packet
+
+    def test_claude_live_reference_preempts_draft_and_preserves_receipts_and_usage(self):
+        channel = self.active_claude()
+        sources = relay.live_sources(self.db, self.root, "A", [self.reference("B")])
+        channel.live.read_references = lambda: relay.reference_updates(self.db, sources)
+        self.send("Use Friday", thread="B")
+        channel.live.refresh(force=True)
+        channel.push()
+        packet = json.loads(channel.outgoing)
+        channel.outgoing.clear()
+        self.assertEqual(packet.get("priority"), "now")
+        self.assertNotIn("origin", packet)
+        self.assertTrue(packet["client_composed"])
+        self.assertIn("Use Friday", str(packet))
+        partial = dict(type="result", subtype="success", uuid="partial", usage=dict(input_tokens=12))
+        channel.receive(partial)
+        self.assertFalse(channel.done)
+        self.assertTrue(channel.live.unread)
+        channel.receive(packet)
+        self.assertFalse(channel.live.unread)
+        self.assertIsNone(channel.turn.result)
+        second = self.claude_update(channel, "Confirm timing")
+        self.assertNotIn("priority", second)
+        self.assertNotIn("Use Friday", str(second))
+        channel.receive(second)
+        channel.receive(dict(type="result", subtype="success", uuid="final", result="Friday",
+                             usage=dict(input_tokens=7)))
+        self.assertTrue(channel.done)
+        self.assertEqual(channel.turn.result["result"], "Friday")
+        self.assertEqual(self.activity.execute("SELECT input_tokens FROM turns").fetchone()[0], 19)
+
+    def test_claude_never_interrupts_active_tools_or_other_agents_assignments(self):
+        channel = self.active_claude()
+        unrelated = self.claude_update(channel, "For Codex", agent="codex")
+        self.assertNotIn("priority", unrelated)
+        channel.receive(unrelated)
+        for key in ("one", "two"):
+            channel.receive(dict(type="assistant", message=dict(content=[
+                dict(type="tool_use", id=key, name="Edit", input={})])))
+        for key in ("one", "two"):
+            queued = self.claude_update(channel, "During " + key)
+            self.assertNotIn("priority", queued)
+            channel.receive(queued)
+            channel.receive(dict(type="user", message=dict(content=[
+                dict(type="tool_result", tool_use_id=key)])))
+        self.assertEqual(self.claude_update(channel, "Correction").get("priority"), "now")
+
+    def test_claude_missing_priority_receipt_drains_without_retrying_the_action(self):
+        channel = self.active_claude()
+        self.claude_update(channel, "Correction")
+        channel.receive(dict(type="result", subtype="success", result="Draft"))
+        with patch("agents.live_input.time.monotonic", return_value=float("inf")):
+            channel.push()
+        self.assertTrue(channel.done)
+        self.assertFalse(channel.outgoing)
+        self.assertTrue(channel.live.needs_review)
+
+    def test_claude_keeps_normal_delivery_after_structured_output(self):
+        channel = self.active_claude()
+        channel.turn.structured_output = {"message": "Draft"}
+        update = self.claude_update(channel, "Late correction")
+        self.assertNotIn("priority", update)
+        channel.receive(dict(type="result", subtype="success", result="Draft"))
+        self.assertTrue(channel.done)
+        self.assertTrue(channel.live.needs_review)
+        channel.receive(update)
+        channel.receive(dict(type="result", subtype="success", structured_output={"message": "Corrected"}))
+        self.assertEqual(channel.turn.result["structured_output"]["message"], "Corrected")
+        self.assertFalse(channel.live.needs_review)
+
+    def test_claude_priority_does_not_hide_an_execution_error(self):
+        channel = self.active_claude()
+        packet = self.claude_update(channel, "Correction")
+        self.assertEqual(packet["priority"], "now")
+        channel.receive(dict(type="result", subtype="error_during_execution", is_error=True))
+        self.assertTrue(channel.done)
+        self.assertTrue(channel.turn.error)
+        self.assertTrue(channel.live.unread)
+
     def test_steering_a_finished_turn_requires_draft_verification(self):
         turn = runtime.Turn(self.activity, "Codex")
         turn.start(self.root, self.request, "", False, "test")
