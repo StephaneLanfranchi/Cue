@@ -55,10 +55,15 @@ struct MessageArrivalTests {
                            author: request ? "You" : "Codex", date: .now, parent: request ? nil : id - 1,
                            readerConfirmed: false, mode: ChatMode(addressing: .codex))
         }
-        let chat = Conversation(id: .thread(1, "A"), messages: messages, lastActivity: .now)
-        let transcript = Transcript(conversation: chat, project: Project(id: 1, directory: "/demo"),
-                                    mailbox: inbox.mailbox, inbox: inbox, openReference: { _ in })
-        window.contentView = NSHostingView(rootView: transcript.frame(width: 520, height: 360))
+        let location = Location.thread(1, "A")
+        func transcript(_ messages: [Message]) -> some View {
+            let chat = Conversation(id: location, messages: messages, lastActivity: .now)
+            return Transcript(conversation: chat, project: Project(id: 1, directory: "/demo"),
+                              mailbox: inbox.mailbox, inbox: inbox, openReference: { _ in })
+                .frame(width: 520, height: 360)
+        }
+        let host = NSHostingView(rootView: transcript(messages))
+        window.contentView = host
         window.setContentSize(NSSize(width: 520, height: 360))
         window.setFrameOrigin(NSPoint(x: -30000, y: -30000))
         window.orderBack(nil)
@@ -72,9 +77,45 @@ struct MessageArrivalTests {
             preconditionFailure("Passage did not become visible: \(passage)")
         }
         try await waitFor(.init(message: 100))
+
+        func lastReply(in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView, text.string == "Map 100" { return text }
+            for child in view.subviews {
+                if let text = lastReply(in: child) { return text }
+            }
+            return nil
+        }
+        guard let scroll = lastReply(in: host)?.enclosingScrollView else { preconditionFailure("Missing transcript scroll view") }
+        func replyPosition() -> CGFloat {
+            guard let text = lastReply(in: host) else { preconditionFailure("Lost the last reply") }
+            return text.convert(text.bounds, to: scroll).minY
+        }
+        func scrollTo(_ y: CGFloat) async throws {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        func reply(_ id: Int) -> Message {
+            Message(id: id, projectID: 1, thread: "A", subject: "Map", body: "Updated route \(id)",
+                    author: "Codex", date: .now, parent: 99, readerConfirmed: false, mode: ChatMode(addressing: .codex))
+        }
+        // A short upward gesture must release automatic following before the next reply.
+        try await Task.sleep(for: .milliseconds(350))
+        let bottom = replyPosition()
+        try await scrollTo(scroll.documentVisibleRect.minY - 20)
+        let reading = replyPosition()
+        precondition(reading > bottom + 10)
+        host.rootView = transcript(messages + [reply(101)])
+        try await Task.sleep(for: .milliseconds(350))
+        precondition(abs(replyPosition() - reading) < 2, "A reply interrupted reading near the end")
+        try await scrollTo(scroll.documentView!.bounds.maxY - scroll.documentVisibleRect.height)
+        host.rootView = transcript(messages + [reply(101), reply(102)])
+        try await waitFor(.init(message: 102))
+        print("Verified reading near the end and resuming automatic following.")
+
         let question = NotificationPassage(message: 3, turn: "q")
         precondition(!inbox.visiblePassages.contains(question))
-        inbox.notificationDestination = NotificationDestination(location: chat.id, passage: question)
+        inbox.notificationDestination = NotificationDestination(location: location, passage: question)
         try await waitFor(question)
         print("Verified navigation to an offscreen question below a long message.")
     }

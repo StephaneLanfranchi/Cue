@@ -83,8 +83,12 @@ struct Transcript: View {
     @Namespace private var column
     @State private var position = ScrollPosition()
     @State private var readingOffset: CGFloat = 0
+    @State private var scrollPhase: ScrollPhase = .idle
     @State private var nearEnd = true
     @State private var hasNewMessages = false
+    private var followsReplies: Bool {
+        nearEnd && scrollPhase != .interacting && scrollPhase != .decelerating
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private struct ActivityLoad: Equatable {
         let lastMessage: Int?
@@ -285,12 +289,12 @@ struct Transcript: View {
                             }
                         }
                         .modifier(CueEntrance(enabled: message.id > (initialLastID ?? 0)
-                            && message.id == conversation.messages.last?.id && (nearEnd || message.fromUser)
+                            && message.id == conversation.messages.last?.id && (followsReplies || message.fromUser)
                             && destination == nil && archive == nil, rise: message.fromUser ? 5 : 2))
                         .padding(.top, message.fromUser && message.id != conversation.messages.first?.id ? 14 : 0)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(column)) } action: { old, new in
                             // When a pending strip above the viewport disappears, keep the same line in view.
-                            guard !nearEnd, destination == nil, old.minY != new.minY,
+                            guard scrollPhase == .idle, !nearEnd, destination == nil, new.minY < old.minY,
                                   old.minY <= readingOffset, readingOffset < old.maxY + messageSpacing else { return }
                             position.scrollTo(y: readingOffset + new.minY - old.minY)
                         }
@@ -310,11 +314,13 @@ struct Transcript: View {
                 }
             }
             .scrollPosition($position)
+            .onScrollPhaseChange { _, phase in scrollPhase = phase }
             .onScrollGeometryChange(for: CGFloat.self) { $0.visibleRect.minY } action: { _, y in
                 readingOffset = y
             }
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.height - geometry.visibleRect.maxY < 56
+                // Allow small layout adjustments, but release following on a short upward scroll.
+                geometry.contentSize.height - geometry.visibleRect.maxY < messageSpacing
             } action: { _, visible in
                 nearEnd = visible
                 if visible { hasNewMessages = false }
@@ -390,28 +396,28 @@ struct Transcript: View {
                 }
             }
             // Capture the position before the new row changes the scroll geometry.
-            .onChange(of: conversation.messages.last?.id, initial: true) { [nearEnd] old, id in
+            .onChange(of: conversation.messages.last?.id, initial: true) { [followsReplies] old, id in
                 guard let id, destination == nil || (old != nil && openedNotification == destination?.id && archive == nil) else { return }
                 // With initial delivery SwiftUI passes the same value as old and new.
                 let opening = old == id || old == nil
                 let outgoing = conversation.messages.last?.fromUser == true
-                guard opening || outgoing || nearEnd else {
+                guard opening || outgoing || followsReplies else {
                     hasNewMessages = true
                     return
                 }
-                // Follow a live exchange only. Opening a thread and distant jumps are immediate.
-                let follow = !opening && nearEnd && !reduceMotion && destination == nil
-                withAnimation(follow ? CueMotion.reveal : nil) {
-                    if opening || outgoing {
+                if opening || outgoing {
+                    let animate = !opening && followsReplies && !reduceMotion && destination == nil
+                    withAnimation(animate ? CueMotion.reveal : nil) {
                         proxy.scrollTo(endOfThread, anchor: .bottom)
-                    } else {
-                        proxy.scrollTo(id, anchor: .top)
                     }
+                } else {
+                    // Animate the reply itself. An animated scroll can reclaim the viewport mid-gesture.
+                    proxy.scrollTo(id, anchor: .top)
                 }
             }
-            .onChange(of: latestQuestion) { [nearEnd] _, id in
+            .onChange(of: latestQuestion) { [followsReplies] _, id in
                 guard let id, destination == nil else { return }
-                if nearEnd { revealQuestion(id, anchor: .center, with: proxy) }
+                if followsReplies { revealQuestion(id, anchor: .center, with: proxy) }
                 else { hasNewMessages = true }
             }
         }
