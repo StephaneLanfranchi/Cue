@@ -181,6 +181,7 @@ MESSAGES = {
     "Invalid proposed file.": "Fichier proposé invalide.",
     "Invalid question format.": "Format de question invalide.",
     "Invalid reference format.": "Format des références invalide.",
+    "Two references have the same title. Remove one and attach it again.": "Deux références ont le même titre. Retire l’une des deux et ajoute-la à nouveau.",
     "Invalid reference.": "Référence invalide.",
     "Invalid request recipient.": "Destinataire de la demande invalide.",
     "Invalid shared content.": "Contenu partagé invalide.",

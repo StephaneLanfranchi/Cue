@@ -1,5 +1,6 @@
 """Deliver local Cue conversations in their project directories."""
 
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from itertools import combinations
@@ -181,12 +182,12 @@ def models():
 
 
 def ask(agent, prompt, selected, *, cwd, request_id, extension=None, interactive_parent=None,
-        plan_thread=None, stop_event=None, peer_messages=False, project_edits=False, live=None):
+        plan_thread=None, stop_event=None, peer_messages=False, project_edits=False, live=None, reference_round=0):
     from runtime_events import ask as run_turn
     name = NAMES[agent]
     return run_turn(ROOT, name, prompt, selected.get(name, ""), cwd, request_id, False, None, extension,
                     interactive_parent, plan_thread, stop_event=stop_event, peer_messages=peer_messages,
-                    project_edits=project_edits, live=live)
+                    project_edits=project_edits, live=live, reference_round=reference_round)
 
 
 _notification_lock = threading.Lock()
@@ -450,6 +451,8 @@ def app_command(db, command):
     topic = "mac-chat-" + GROUP_TOPICS.get(mode, mode)
     references = json.loads(payload.get("references", "[]"))
     reference_context(references)
+    if mode.startswith("group-") and len({ref["title"] for ref in references}) != len(references):
+        raise ValueError(tr("Two references have the same title. Remove one and attach it again."))
     for ref in references:
         for key in ("deliveryTicket", "followUpTicket", "followUpQuestion", "response", "askedBy", "fromDiscussion"):
             ref.pop(key, None)
@@ -645,9 +648,11 @@ def addressed_passage(body, recipient, participants, references=()):
 
 
 def visible_references(body, passage, refs):
-    # A citation attached without an inline title belongs to the whole message.
+    # Older drafts may have ambiguous titles. Never infer their recipients from attachment order.
+    counts = Counter(ref["title"] for ref in refs)
     return {i: ref for i, ref in enumerate(refs, 1)
-            if all(title not in body or title in passage for title in quoted_titles(ref["title"]))}
+            if counts[ref["title"]] == 1
+            and all(title not in body or title in passage for title in quoted_titles(ref["title"]))}
 
 
 def plan_roster(db, project, thread, participants, selected):
@@ -1000,11 +1005,13 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                         turn_prompt += (tr("\nIf clarification is essential, you may ask the relevant thread a question. Allowed numbers: ") + ", ".join(map(str, eligible)) +
                                         tr(". Reply only with JSON {\"cue_discussion\": number, \"question\": \"your question\"}. Send only the "
                                             "relevant question to the recipient. Otherwise answer normally."))
+                    # Each consulted thread can answer one follow-up before synthesis.
+                    reference_round = sum(bool(ref.get("followUpQuestion")) for ref in options.get("references", []))
                     state["draft"] = ask(agent, turn_prompt, selected, cwd=project, request_id=number,
                                          extension=extension, interactive_parent=parent if intent or agent in (CLAUDE, CODEX) else None,
                                          plan_thread=thread if intent and not extension else None,
                                          stop_event=stop_event, peer_messages=direct_coding_chat, project_edits=project_edits,
-                                         live=live)
+                                         live=live, reference_round=reference_round)
                 except inline_questions.AwaitingAnswer:
                     if group:
                         waiting_for_answer = True
@@ -1214,7 +1221,9 @@ class ChatWorkers:
                 key = (project, number)
                 if key in self.running:
                     continue
-                if head.get("waiting") == "question" and len(owners) == 1 and self.awaiting_answer(number, project):
+                # An approval handoff is sequential. Independent group recipients can still make progress.
+                if (head.get("waiting") == "question" and (len(owners) == 1 or handoff)
+                        and self.awaiting_answer(number, project)):
                     continue
                 if time.time() < head.get("retry_after", 0) and head.get("models") == selected:
                     continue

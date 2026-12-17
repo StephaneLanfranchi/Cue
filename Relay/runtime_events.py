@@ -773,7 +773,7 @@ def handoff_approved(root, project, request, agent):
 
 
 def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension, interactive_parent=None,
-        plan_thread=None, stop_event=None, peer_messages=False, project_edits=False, live=None):
+        plan_thread=None, stop_event=None, peer_messages=False, project_edits=False, live=None, reference_round=0):
     with closing(sqlite3.connect(root / "runtime.sqlite3", isolation_level=None, timeout=10)) as db:
         prepare(db)
         turn = Turn(db, agent)
@@ -801,7 +801,12 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
                     prompt += "\n" + tr("The user answered your question “{0}”:\n{1}\nContinue the original request.").format(title, answer)
                 if project_edits:
                     prompt += "\n" + tr("Apply changes in this project when the user requests or approves them.")
-        identity = prompt if interactive_parent is None else f"{interactive_parent}/{previous[0] if previous else 'initial'}\n{prompt}"
+        identity = prompt
+        if interactive_parent is not None:
+            # A completed edit may outlive its unsaved mailbox draft. Thread history
+            # changes on restart, but only a new decision or clarification starts another round.
+            phase = f"{interactive_parent}/{previous[0] if previous else 'initial'}"
+            identity = f"edit/{phase}/{reference_round}" if project_edits else f"{phase}\n{prompt}"
         saved = turn.start(cwd, request_id, model, receipt, identity)
         if saved is not None:
             return saved

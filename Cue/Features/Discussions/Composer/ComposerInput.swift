@@ -652,6 +652,7 @@ struct ComposerInput<Controls: View>: View {
             referenceInput = draft.text
             referenceToken = token
             preview = inbox.referenceMatches(token.name, excluding: location).first { $0.id == id }
+                .map { $0.labeled(for: draft.references ?? []) }
             return
         }
         var updated = draft

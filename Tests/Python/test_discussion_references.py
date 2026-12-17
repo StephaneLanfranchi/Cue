@@ -104,6 +104,35 @@ class ReferenceExchangeTests(unittest.TestCase):
             history = relay.shared_messages(self.db, project, "A", 999, agent=agent)
             self.assertEqual("Résumé 731" in str(history), expected)
 
+    def test_ambiguous_group_references_do_not_reach_recipients_or_history(self):
+        project = self.projects[0]
+        refs = []
+        for thread, text in [("A", "alpha-119"), ("B", "beta-852")]:
+            key = self.send(project, thread, "mac-chat-address-claude", relay.USER, relay.CLAUDE, text)
+            refs.append(dict(location=relay.discussion_location(*relay.discussion_address(self.db, key)),
+                             title="Release", text=text, scope="conversation", sourceMessageID=key))
+        payload = dict(project=str(project), thread="C", mode="group-claude+codex",
+                       body="@Claude Summarize “Release” @Codex Verify “Release”", references=json.dumps(refs))
+        with patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), self.assertRaisesRegex(ValueError, "title|titre"):
+            relay.app_command(self.db, "--send-chat")
+        self.assertFalse(self.db.execute("SELECT 1 FROM messages WHERE thread_id='C'").fetchone())
+        # Older saved group messages can still have ambiguous titles.
+        self.assertEqual(relay.visible_references(payload["body"], "Summarize “Release”", refs), {})
+
+        refs[1]["title"] = "Release (2)"
+        payload.update(body="@Claude Summarize “Release” @Codex Verify “Release (2)”", references=json.dumps(refs))
+        with patch.object(sys, "stdin", io.StringIO(json.dumps(payload))):
+            relay.app_command(self.db, "--send-chat")
+        with patch.object(relay, "ask", return_value="OK") as ask:
+            relay.handle_chat(self.db, {"cursor": key}, self.root / "source.json", project, {})
+        self.assertEqual(ask.call_count, 2)
+        for call in ask.call_args_list:
+            agent, prompt = call.args[:2]
+            history = relay.shared_messages(self.db, project, "C", 999, agent=agent)
+            for text in (prompt, str(history)):
+                self.assertEqual([ref["text"] for ref in refs if ref["text"] in text],
+                                 ["alpha-119" if agent == relay.CLAUDE else "beta-852"])
+
     def test_group_reference_scope_applies_to_the_turn_and_later_messages(self):
         project = self.projects[0]
         for index, title in enumerate(("“Review @Gemini”", "«Review @Gemini»")):

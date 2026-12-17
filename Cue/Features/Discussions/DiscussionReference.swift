@@ -44,6 +44,18 @@ struct ReferenceMatch: Identifiable {
     let message: Message?
     var id: Location { chat.id }
 
+    /// The relay matches each quoted title to the recipient's part of a group message.
+    func labeled(for references: [DiscussionReference]) -> Self {
+        let taken = Set(references.filter { $0.id != id }.map(\.title))
+        var label = references.first { $0.id == id }?.title ?? title
+        var suffix = 2
+        while taken.contains(label) {
+            label = "\(title) (\(suffix))"
+            suffix += 1
+        }
+        return Self(chat: chat, title: label, projectName: projectName, query: query, message: message)
+    }
+
     var conversationText: String {
         chat.messages.map { $0.displayAuthor + " — " + $0.body }.joined(separator: "\n\n")
     }

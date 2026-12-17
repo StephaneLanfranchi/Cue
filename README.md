@@ -182,6 +182,7 @@ PYTHONPATH=Relay:Cue/Resources/Helpers python3 -B -m unittest discover -s Tests/
 These checks use real model quota in temporary projects.
 
 * `python3 -B Tests/live_project_writes.py` checks a referenced decision, consecutive Codex and Claude Code edits in separate threads and a new proposal after an external change.
+* `python3 -B Tests/live_handoff.py` checks references with matching titles, editing during a pending approval and recovery after a completed edit loses its draft.
 * `python3 -B Tests/live_discussion.py claude codex` checks live corrections. Substitute `gemini cursor` to check those clients.
 * `python3 -B Tests/live_plan.py` checks shared tasks with Claude Code, Codex and DeepSeek through OpenCode.
 * `python3 -B Tests/live_recovery.py` checks interrupted steps and a late correction with Claude Code and Codex.

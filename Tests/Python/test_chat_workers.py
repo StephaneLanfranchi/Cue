@@ -1,3 +1,4 @@
+from contextlib import closing
 import io
 import json
 from pathlib import Path
@@ -9,6 +10,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import mailbox_relay as relay
+import runtime_events as runtime
 import test_chat_audience
 
 
@@ -31,6 +33,73 @@ class ChatWorkerTests(unittest.TestCase):
         topic = "mac-chat-address-" + ("claude" if agent == relay.CLAUDE else "codex")
         return relay.publish_mail(self.db, self.project, relay.USER, [agent], "Question",
                                   thread=thread, topic=topic, subject="Sujet")
+
+    def run_pass(self, project):
+        workers = relay.ChatWorkers()
+        try:
+            workers.schedule(self.db, self.lane, project, {})
+        finally:
+            workers.close(interrupt=False)
+
+    def test_completed_edit_survives_crash_before_draft_and_changed_history(self):
+        project = self.root.resolve()
+        relay.prepare_project(self.db, project, [relay.CLAUDE, relay.CODEX])
+        request = relay.publish_mail(self.db, project, relay.USER, [relay.CODEX], "Append one line",
+                                     thread="A", topic="mac-chat-address-codex", intent="reply")
+        note = project / "note.txt"
+        save = relay.save
+
+        def interrupt(state, path):
+            if state.get("draft"):
+                raise SystemExit
+            save(state, path)
+
+        def invoke(root, turn, *args, **kwargs):
+            if kwargs["project_edits"] and turn.request_id == request:
+                with note.open("a") as out:
+                    out.write("added\n")
+            return "Complete"
+
+        with patch.object(runtime, "invoke", invoke):
+            with patch.object(relay, "save", interrupt):
+                self.run_pass(project)
+            self.assertEqual(note.read_text(), "added\n")
+            self.assertFalse(relay.message(self.db, relay.CODEX, relay.USER, "1", (), project))
+            relay.publish_mail(self.db, project, relay.USER, [relay.CLAUDE], "Status?",
+                               thread="A", topic="mac-chat-address-claude", intent="reply")
+            self.run_pass(project)
+        self.assertEqual(note.read_text(), "added\n")
+        replies = self.db.execute("""SELECT body_md FROM messages
+            WHERE json_extract(archive_metadata_json,'$.reply_to')=?""", (request,)).fetchall()
+        self.assertEqual(replies, [("Complete",)])
+
+    def test_handoff_releases_writer_until_approval_and_reacquires_before_resume(self):
+        project = self.root.resolve()
+        payload = dict(project=str(project), thread="A", mode="group-claude+codex",
+                       body="@Codex Draft the release, then once approved @Claude implement it")
+        with patch.object(relay.sys, "stdin", io.StringIO(json.dumps(payload))), patch.object(relay, "models", dict):
+            relay.app_command(self.db, "--send-chat")
+        request = self.db.execute("SELECT max(id) FROM messages").fetchone()[0]
+        with patch.object(relay, "ask", return_value="OK") as ask:
+            self.run_pass(project)
+            job = self.lane.with_suffix(f".waiting-{request}.json")
+            self.assertEqual(json.loads(job.read_text())["waiting"], "question")
+            other = relay.publish_mail(self.db, project, relay.USER, [relay.CODEX], "Edit note.txt",
+                                       thread="B", topic="mac-chat-address-codex", intent="reply")
+            self.run_pass(project)
+            self.assertEqual([call.kwargs["request_id"] for call in ask.call_args_list], [request, other])
+            self.assertTrue(ask.call_args.kwargs["project_edits"])
+            with closing(sqlite3.connect(self.root / "runtime.sqlite3")) as activity, activity:
+                turn = activity.execute("SELECT turn_id FROM chat_questions").fetchone()[0]
+                relay.inline_questions.respond(activity, project, request, turn, "0", "")
+            with relay.parallel_steps.try_writer(self.root, project):
+                self.run_pass(project)
+                self.assertEqual(ask.call_count, 2)
+            self.run_pass(project)
+            self.assertEqual(ask.call_count, 3)
+            self.assertEqual(ask.call_args.args[0], relay.CLAUDE)
+            self.assertTrue(ask.call_args.kwargs["project_edits"])
+            self.assertFalse(job.exists())
 
     def test_project_writes_wait_across_threads_and_scheduler_passes(self):
         started, release = threading.Event(), threading.Event()

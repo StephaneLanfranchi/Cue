@@ -88,6 +88,17 @@ class InlineQuestionTests(unittest.TestCase):
             self.assertEqual(ask(),"Proposition terminée")
             self.assertEqual(calls.call_count,2)
 
+    def test_reference_clarification_starts_a_new_edit_round_only_once(self):
+        def ask(prompt, reference_round):
+            return runtime.ask(self.root, "Codex", prompt, "", self.project, 21, False, None, None,
+                               interactive_parent=21, project_edits=True, reference_round=reference_round)
+
+        with patch.object(runtime, "invoke", side_effect=["Clarify", "Edited"]) as calls:
+            self.assertEqual(ask("Initial request", 0), "Clarify")
+            self.assertEqual(ask("With the requested answer", 1), "Edited")
+            self.assertEqual(ask("Same answer plus newer chat history", 1), "Edited")
+            self.assertEqual(calls.call_count, 2)
+
     def test_clients_without_resumable_sessions_keep_the_assignment_and_answer(self):
         for agent in ("Gemini", "Cursor Agent"):
             def ask():
