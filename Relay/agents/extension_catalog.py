@@ -16,6 +16,7 @@ import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from localization import tr
+from agents.catalog import BY_NAME
 
 
 def entry(kind, name, path, scope, enabled, invocation="", description="", plugin=None):
@@ -460,7 +461,8 @@ def manage(action, source, value):
 
 
 def catalog(agent_name, project):
-    agent_name = {"Gemini": "Gemini CLI", "Cursor Agent": "Cursor"}.get(agent_name, agent_name)
+    if agent := BY_NAME.get(agent_name):
+        agent_name = agent.source or agent.name
     project = Path(project)
     if not project.is_absolute() or not project.is_dir():
         raise ValueError(tr("The project folder is inaccessible."))

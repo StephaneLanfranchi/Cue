@@ -161,7 +161,7 @@ def serve(db, turn, local_diff=False, plan_thread=None):
         elif method == "tools/list":
             available = [TOOL, DIFF_TOOL] if local_diff else [TOOL]
             if plan_thread:
-                available = [step_assignments.READ, step_assignments.ASSIGN, step_assignments.START]
+                available = step_assignments.TOOLS
             response["result"] = {"tools": available}
         elif method == "tools/call" and isinstance(params, dict):
             try:

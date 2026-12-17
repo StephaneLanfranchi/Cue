@@ -1,6 +1,11 @@
 """Read the CLI JSONL protocols and persist one observation per relay invocation."""
 
-from contextlib import closing
+from contextlib import closing, nullcontext
+from agents.catalog import BY_NAME
+from agents.acp import ACPInput, CHECKPOINT, CLIENTS as ACP_CLIENTS
+from agents.direct import CLIENTS as DIRECT_CLIENTS
+from agents.live_input import ClaudeInput, CodexInput
+from agents.progress import Progress
 from discussions import inline_questions
 from localization import tr
 from planning import step_assignments
@@ -35,6 +40,15 @@ STATUS = {"in_progress": "running", "pending_init": "pending", "errored": "faile
 CLAUDE_INPUT_KEYS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 # Base tools shared with read-only account queries.
 CLAUDE_READ_TOOLS = "Read,Glob,Grep,TodoWrite,TaskCreate,TaskList,TaskGet,TaskUpdate"
+
+
+PLAIN_LANGUAGE = tr(
+    "Use plain, natural language in messages, questions, task titles and summaries. "
+    "Write characters and accents directly. Explain differences in words. "
+    "Show Unicode escapes or code point notation only when technically necessary, "
+    "in a fenced code block, never inline. Preserve literal code, file contents and required data formats. "
+    "When the user requests literal notation, copy it exactly in the code block, including the original "
+    "number of backslashes. Check that the example works as displayed.")
 
 
 GRAPH_INSTRUCTIONS = (
@@ -311,6 +325,7 @@ class Turn:
         self.error = None
         self.selected_extension = None
         self.skill_reads = {}
+        self.live = None
 
     def update(self, **values):
         columns = ", ".join(f"{key}=?" for key in values)
@@ -351,6 +366,11 @@ class Turn:
         prior = self.tasks.get(key, {})
         status = STATUS.get(status, status) or prior.get("status")
         title = title or prior.get("title")
+        if title in ("read_shared_discussion", "mcp__cue_peer__read_shared_discussion"):
+            # The live channel records availability and confirmed receipt separately.
+            if self.live and status != "failed":
+                return
+            title = tr("Check shared discussion")
         if isinstance(title, str) and status in ("pending", "running", "completed", "failed", "cancelled"):
             self.tasks[key] = dict(id=key, title=title[:500], status=status, kind=kind,
                                    started=prior.get("started") or time.time())
@@ -580,26 +600,28 @@ class Turn:
             return
         if not isinstance(event, dict):
             return
+        self.observe_event(event)
+
+    def observe_event(self, event):
         previous = self.tasks.copy()
-        if self.agent in ("Gemini", "Cursor Agent"):
+        if event.get("type") == "acp.tool":
+            names = {"read": tr("Read a file"), "search": tr("Search files"), "think": tr("Planning")}
+            key = event["id"]
+            self.task(key, None if key in self.tasks else names.get(event.get("kind"), tr("Use a tool")),
+                      event["status"], "tool")
+        elif client := DIRECT_CLIENTS.get(self.agent):
             kind = event.get("type")
             if kind in ("init", "system") and event.get("session_id"):
                 self.update(session_id=event["session_id"])
-            if self.agent == "Gemini" and kind == "message" and event.get("role") == "assistant":
-                if isinstance(event.get("content"), str):
-                    self.direct_text.append(event["content"])
-            if self.agent == "Gemini" and kind in ("tool_use", "tool_result"):
-                key = event.get("tool_id")
-                if isinstance(key, str):
-                    status = "running" if kind == "tool_use" else ("failed" if event.get("status") == "error" else "completed")
-                    self.task(key, event.get("tool_name"), status, "tool")
+            if client.observe:
+                client.observe(self, event)
             if kind == "result":
                 self.result = event
             if kind == "error" or (kind == "result" and (event.get("is_error") or event.get("status") == "error")):
                 self.error = diagnostic(str(event.get("error") or event.get("message") or ""))
         elif self.agent == "Claude Code":
             self.claude_event(event)
-        else:
+        elif self.agent == "Codex":
             self.codex_event(event)
         if previous != self.tasks:
             for key, task in self.tasks.items():
@@ -610,18 +632,51 @@ class Turn:
             self.update(tasks=json.dumps(list(self.tasks.values()), ensure_ascii=False))
 
 
-def stream(args, prompt, cwd, timeout, turn, *, environment=None):
-    # File-backed stdin/stderr avoid blocked pipe writes and keep diagnostics off the event stream.
+def retire_acp_server(proc):
+    # Some ACP servers keep their MCP children alive after EOF. Only retire a
+    # session here once its last prompt has returned a confirmed end_turn.
+    for action, grace in ((None, 0.5), (signal.SIGTERM, 1), (signal.SIGKILL, None)):
+        if action:
+            try:
+                os.killpg(proc.pid, action)
+            except ProcessLookupError:
+                pass
+        try:
+            proc.wait(timeout=grace)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
+def stream(args, prompt, cwd, timeout, turn, *, environment=None, channel=None):
+    # Multiplex writes with reads so a large prompt cannot block cancellation.
     with tempfile.TemporaryFile() as source, tempfile.TemporaryFile() as errors:
-        source.write(prompt.encode())
-        source.seek(0)
-        proc = subprocess.Popen(args, stdin=source, stdout=subprocess.PIPE, stderr=errors,
+        if channel:
+            channel.start(prompt)
+        else:
+            source.write(prompt.encode())
+            source.seek(0)
+        proc = subprocess.Popen(args, stdin=subprocess.PIPE if channel else source, stdout=subprocess.PIPE, stderr=errors,
                                 cwd=cwd, env=environment, start_new_session=True)
         deadline = time.monotonic() + timeout
+        def consume(line):
+            if channel:
+                try:
+                    event = json.loads(line)
+                except (ValueError, UnicodeError):
+                    return
+                if isinstance(event, dict):
+                    channel.receive(event)
+            else:
+                turn.consume(line)
+
         with proc.stdout, selectors.DefaultSelector() as selector:
             selector.register(proc.stdout, selectors.EVENT_READ)
             buffer = bytearray()
             try:
+                if channel:
+                    os.set_blocking(proc.stdin.fileno(), False)
+                writing = False
                 while True:
                     left = deadline - time.monotonic()
                     if left <= 0:
@@ -629,7 +684,33 @@ def stream(args, prompt, cwd, timeout, turn, *, environment=None):
                     stop = getattr(turn, "stop_event", None)
                     if stop is not None and stop.is_set():
                         raise RuntimeError(tr("Cue quit during this step."))
-                    if not selector.select(min(0.5, left) if stop is not None else left):
+                    live = getattr(turn, "live", None)
+                    if live:
+                        live.refresh()
+                    if channel and not proc.stdin.closed:
+                        channel.push()
+                        if channel.outgoing and not writing:
+                            selector.register(proc.stdin, selectors.EVENT_WRITE)
+                            writing = True
+                        elif channel.done and not writing:
+                            proc.stdin.close()
+                            if isinstance(channel, ACPInput) and channel.answer:
+                                retire_acp_server(proc)
+                                return
+                    events = selector.select(min(0.25, left) if channel or stop is not None else left)
+                    if writing and any(key.fileobj is proc.stdin for key, _ in events):
+                        try:
+                            size = os.write(proc.stdin.fileno(), channel.outgoing)
+                            del channel.outgoing[:size]
+                        except BlockingIOError:
+                            pass
+                        except BrokenPipeError:
+                            channel.outgoing.clear()
+                            channel.done = True
+                        if not channel.outgoing:
+                            selector.unregister(proc.stdin)
+                            writing = False
+                    if not any(key.fileobj is proc.stdout for key, _ in events):
                         continue
                     chunk = os.read(proc.stdout.fileno(), 65536)
                     if not chunk:
@@ -637,12 +718,16 @@ def stream(args, prompt, cwd, timeout, turn, *, environment=None):
                     lines = chunk.split(b"\n")
                     buffer.extend(lines[0])
                     if len(lines) > 1:
-                        turn.consume(buffer)
+                        consume(buffer)
                         for line in lines[1:-1]:
-                            turn.consume(line)
+                            consume(line)
                         buffer = bytearray(lines[-1])
+                    # Gemini can ask for OAuth on stdout without a newline before ACP starts.
+                    if (isinstance(channel, ACPInput) and turn.agent == "Gemini" and not channel.session
+                            and buffer.startswith(b"Enter the authorization code:")):
+                        raise RuntimeError(tr("Sign-in required"))
                 if buffer:
-                    turn.consume(buffer)
+                    consume(buffer)
                 code = proc.wait(max(0, deadline - time.monotonic()))
             except BaseException:
                 try:
@@ -651,7 +736,10 @@ def stream(args, prompt, cwd, timeout, turn, *, environment=None):
                     pass
                 proc.wait()
                 raise
-        if not code and turn.agent in ("Gemini", "Cursor Agent") and not turn.result:
+            finally:
+                if proc.stdin:
+                    proc.stdin.close()
+        if not code and turn.agent in DIRECT_CLIENTS and not turn.result and not (channel and channel.done):
             errors.seek(max(0, errors.tell() - 8192))
             detail = diagnostic(errors.read().decode(errors="replace"))
             raise RuntimeError(f"{turn.agent} · {detail}")
@@ -684,21 +772,33 @@ def handoff_approved(root, project, request, agent):
         return None
 
 
-def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension, interactive_parent=None, plan_thread=None, stop_event=None, peer_messages=False, project_edits=False):
+def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension, interactive_parent=None,
+        plan_thread=None, stop_event=None, peer_messages=False, project_edits=False, live=None):
     with closing(sqlite3.connect(root / "runtime.sqlite3", isolation_level=None, timeout=10)) as db:
         prepare(db)
         turn = Turn(db, agent)
         turn.stop_event = stop_event
+        turn.live = live
         previous = None
         if interactive_parent is not None:
-            previous = inline_questions.latest(db, cwd, request_id, interactive_parent, agent)
+            sessionless = agent in DIRECT_CLIENTS or agent in ACP_CLIENTS
+            previous = inline_questions.latest(db, cwd, request_id, interactive_parent, agent, sessionless=sessionless)
             if previous:
                 key, session, question, response, original_model = previous
                 if response is None:
                     raise inline_questions.AwaitingAnswer()
                 model = original_model or ""
-                title = json.loads(question)["title"]
-                prompt = tr("The user answered your question “{0}”:\n{1}\nContinue the original request.").format(title, response)
+                if sessionless:
+                    decisions = db.execute("""SELECT json_extract(q.payload,'$.title'),q.response
+                        FROM chat_questions q JOIN turns t ON t.id=q.turn_id
+                        WHERE t.project=? AND t.request_id=? AND q.parent=? AND t.agent=? AND q.response IS NOT NULL
+                        ORDER BY q.created""", (str(cwd), request_id, interactive_parent, agent))
+                else:
+                    decisions = [(json.loads(question)["title"], response)]
+                    prompt = (tr("Latest shared discussion (context only):\n") +
+                              json.dumps(live.history, ensure_ascii=False)) if live else ""
+                for title, answer in decisions:
+                    prompt += "\n" + tr("The user answered your question “{0}”:\n{1}\nContinue the original request.").format(title, answer)
                 if project_edits:
                     prompt += "\n" + tr("Apply changes in this project when the user requests or approves them.")
         identity = prompt if interactive_parent is None else f"{interactive_parent}/{previous[0] if previous else 'initial'}\n{prompt}"
@@ -708,15 +808,23 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
         try:
             if interactive_parent is not None:
                 db.execute("INSERT INTO chat_turns VALUES(?,?)",(turn.id,interactive_parent))
-            if plan_thread and not step_assignments.current(db, cwd, plan_thread):
-                plan_thread = None
-            answer = invoke(root, turn, prompt, model, cwd, receipt, session, extension, plan_thread=plan_thread,
-                            interactive=interactive_parent is not None, continuing=previous is not None,
-                            peer_messages=peer_messages, project_edits=project_edits)
+            if plan_thread:
+                roster = (live.roster if live else None) or {agent: model}
+                step_assignments.bind(db, turn, plan_thread, roster)
+                if live:
+                    live.thread = plan_thread
+            with live.channel(turn) if live else nullcontext():
+                if live and live.plan:
+                    prompt += "\n" + tr("Current shared plan (context only):\n") + json.dumps(live.plan, ensure_ascii=False)
+                if plan_thread:
+                    prompt += "\n" + step_assignments.INSTRUCTIONS + "\n" + tr("Invited agents: ") + ", ".join(roster)
+                answer = invoke(root, turn, prompt, model, cwd, receipt, session, extension, plan_thread=plan_thread,
+                                interactive=interactive_parent is not None, continuing=previous is not None,
+                                peer_messages=peer_messages, project_edits=project_edits)
             question = inline_questions.parse(answer) if interactive_parent is not None and answer else None
             if question:
                 recorded = db.execute("SELECT session_id FROM turns WHERE id=?", (turn.id,)).fetchone()[0]
-                if not recorded or (previous and recorded != session):
+                if not sessionless and (not recorded or (previous and recorded != session)):
                     raise RuntimeError(tr("The question session was not confirmed."))
                 db.execute("BEGIN IMMEDIATE")
                 try:
@@ -748,32 +856,46 @@ def ask(root, agent, prompt, model, cwd, request_id, receipt, session, extension
             raise
 
 
-def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interactive=False, continuing=False, plan_thread=None, peer_messages=False, project_edits=False):
+def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interactive=False, continuing=False,
+           plan_thread=None, peer_messages=False, project_edits=False):
+    provider = BY_NAME.get(turn.agent)
+    if provider is None:
+        raise ValueError(tr("Invalid message or recipient."))
     option = ["--model", model] if model else []
-    if turn.agent in ("Gemini", "Cursor Agent"):
+    # Claude receives this in the system prompt so native slash commands stay intact.
+    if not receipt and turn.agent != "Claude Code":
+        prompt += "\n" + PLAIN_LANGUAGE
+    if turn.agent in DIRECT_CLIENTS or turn.agent in ACP_CLIENTS:
+        if interactive:
+            prompt += "\n" + inline_questions.INSTRUCTIONS
         if extension and not receipt and extension["kind"] == "skill":
             turn.selected_extension = extension
             turn.db.execute("INSERT INTO skill_runs(turn_id,skill,expects_report) VALUES(?,?,0)", (turn.id, extension["name"]))
             prompt = (tr("Apply {0} to the request below. If the native invocation is unavailable, read the installed instructions at {1}.\n\n")
                       .format(extension["invocation"], extension["path"]) + prompt)
-        if turn.agent == "Gemini":
-            args = ["gemini", "--approval-mode", "default", "--allowed-tools", "read_file",
-                    "--allowed-mcp-server-names", "cue-no-servers", "--extensions", "none",
-                    "--output-format", "stream-json", *option]
-        else:
-            args = ["cursor-agent", "--print", "--mode", "ask", "--output-format", "stream-json", *option]
-        stream(args, prompt + "\n" + GRAPH_INSTRUCTIONS, cwd, 240, turn,
-               environment=os.environ | {"NO_BROWSER": "true", "NO_OPEN_BROWSER": "1"})
-        result = turn.result or {}
-        if turn.error or not result:
+        environment = os.environ | {"NO_BROWSER": "true", "NO_OPEN_BROWSER": "1"}
+        prompt += "\n" + GRAPH_INSTRUCTIONS
+        if turn.agent in ACP_CLIENTS and (turn.live or plan_thread or turn.agent not in DIRECT_CLIENTS):
+            args = [provider.command, *ACP_CLIENTS[turn.agent]]
+            use_progress = turn.live and turn.agent in ("Gemini", "Cursor Agent")
+            with tempfile.TemporaryDirectory() if use_progress else nullcontext() as directory:
+                progress = Progress(directory, "cue_" + uuid.uuid4().hex) if directory else None
+                if turn.agent == "Gemini":
+                    if progress:
+                        args[args.index("cue-no-servers")] = progress.name
+                    args.extend(option)
+                channel = ACPInput(turn, cwd, model, progress, plan_thread)
+                stream(args, prompt, cwd, 240, turn, environment=environment, channel=channel)
+            if not channel.done or not channel.answer or channel.answer == CHECKPOINT:
+                raise RuntimeError(tr("{0} did not confirm the response.").format(turn.agent))
+            return channel.answer
+        client = DIRECT_CLIENTS[turn.agent]
+        stream([provider.command, *client.arguments, *option], prompt, cwd, 240, turn, environment=environment)
+        if turn.error or not turn.result:
             raise RuntimeError(turn.error or tr("{0} did not confirm the response.").format(turn.agent))
-        if turn.agent == "Gemini":
-            if result.get("status") != "success":
-                raise RuntimeError(tr("Gemini did not finish the request."))
-            return "".join(turn.direct_text).strip()
-        if result.get("is_error") or result.get("subtype") not in (None, "success"):
-            raise RuntimeError(tr("Cursor Agent did not finish the request."))
-        return (result.get("result") or "").strip()
+        return client.answer(turn)
+    if turn.agent not in ("Claude Code", "Codex"):
+        raise ValueError(tr("Invalid message or recipient."))
     report_server = None
     structured_review = False
     native_review = bool(extension and not receipt and turn.agent == "Claude Code"
@@ -806,6 +928,7 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
         else:
             prompt = (tr("Use the installed {0} plugin in read-only mode. Identify operations that are unavailable or require approval.\n\n").format(invocation) + prompt)
     peer_server = None
+    peer_tools = ("send_peer_message", "await_peer_reply")
     if peer_messages:
         sender = "claude" if turn.agent == "Claude Code" else "codex"
         peer_server = {"command": sys.executable, "args": ["-IB", str(Path(__file__).with_name("peer_mail.py")),
@@ -819,7 +942,6 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
     if plan_thread:
         plan_server = {"command": sys.executable, "args": ["-IB", str(Path(__file__).resolve().parent / "reviews" / "review_findings.py"),
                        str(root / "runtime.sqlite3"), turn.id, "--plan", plan_thread]}
-        prompt += "\n" + step_assignments.INSTRUCTIONS
     if interactive and not native_review and not structured_review:
         prompt += "\n" + GRAPH_INSTRUCTIONS + "\n" + inline_questions.MOCKUP_FORMAT
         if turn.agent == "Codex":
@@ -846,10 +968,10 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
         servers = {}
         if peer_server:
             servers["cue_peer"] = peer_server
-            allowed += ",mcp__cue_peer__send_peer_message,mcp__cue_peer__await_peer_reply"
+            allowed += "".join(",mcp__cue_peer__" + tool for tool in peer_tools)
         if plan_server:
             servers["cue_plan"] = plan_server
-            allowed += ",mcp__cue_plan__ReadSharedPlan,mcp__cue_plan__AssignPlanSteps,mcp__cue_plan__StartParallelSteps"
+            allowed += "".join(",mcp__cue_plan__" + tool for tool in step_assignments.NAMES)
         if report_server:
             servers["cue"] = report_server
             allowed += ",mcp__cue__ReportFindings"
@@ -859,13 +981,24 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
         if native_review:
             allowed += ",mcp__cue__ReadReviewDiff"
             report_server["args"].append("--local-diff")
-        args = ["claude", "-p", *option, "--tools", tools, "--allowedTools", allowed,
+        args = [provider.command, "-p", *option, "--tools", tools, "--allowedTools", allowed,
                 "--strict-mcp-config", "--mcp-config", json.dumps({"mcpServers": servers}), "--permission-mode",
                 "acceptEdits" if project_edits else "dontAsk", "--output-format", "stream-json", "--verbose"]
         budget = inline_questions.reply_budget(guides) if interactive and not native_review else None
-        system_prompt = GUIDE_INSTRUCTIONS if guidance else ""
+        system_prompt = "" if receipt else PLAIN_LANGUAGE
+        backslash = None
+        if guidance:
+            system_prompt += "\n" + GUIDE_INSTRUCTIONS
         if interactive:
             system_prompt += "\n" + inline_questions.INSTRUCTIONS
+        if interactive and not native_review:
+            # Keep literal backslashes out of the JSON escape layer of Claude's message field.
+            backslash = f"[[bs-{turn.id[:8]}]]"
+            system_prompt += "\n" + tr(
+                "Only when the user explicitly requests literal notation in a code block, use {0} for each "
+                "backslash in that notation inside the fenced code in message. For example, write {0}u0301 "
+                "for the literal escape of a combining acute accent. Cue restores one backslash per marker. "
+                "Never use or mention the marker elsewhere, including in tool calls or files.").format(backslash)
         if native_review or interactive:
             from reviews import review_findings
             layout = review_findings.output_schema() if native_review else None
@@ -881,7 +1014,11 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
             args.extend(["--append-system-prompt", system_prompt])
         if session:
             args.extend(["--resume", session])
-        stream(args, prompt, cwd, 600, turn)
+        if turn.live:
+            args.extend(["--input-format", "stream-json", "--replay-user-messages"])
+            stream(args, prompt, cwd, 600, turn, channel=ClaudeInput(turn))
+        else:
+            stream(args, prompt, cwd, 600, turn)
         result = turn.result or {}
         if turn.error or not result or (session and result.get("session_id") != session):
             raise RuntimeError(turn.error or tr("Claude Code did not confirm the response."))
@@ -889,11 +1026,11 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
             output = result.get("structured_output") or turn.structured_output
             if output is not None:
                 if interactive and (output.get("cue_question") is not None or not native_review):
-                    return inline_questions.unpack(output, budget=budget)
+                    return inline_questions.unpack(output, budget=budget, backslash=backslash)
                 return review_findings.record_output(turn.db, turn.id, output)
         answer = (result.get("result") or "").strip()
-        if budget:
-            return inline_questions.unpack({"message": answer}, budget=budget)
+        if budget or backslash:
+            return inline_questions.unpack({"message": answer}, budget=budget, backslash=backslash)
         if native_review:
             compact = review_findings.native_text_report(answer, cwd, extension["arguments"])
             if compact is not None:
@@ -903,19 +1040,19 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
 
     with tempfile.TemporaryDirectory(dir=root) as scratch:
         output = Path(scratch) / "answer"
-        args = ["codex", "exec", "--sandbox", "workspace-write" if project_edits else "read-only", "--ignore-user-config",
+        args = [provider.command, "exec", "--sandbox", "workspace-write" if project_edits else "read-only", "--ignore-user-config",
                 "--skip-git-repo-check", "-c", 'web_search="disabled"', *option, "--json", "-o", str(output)]
-        if peer_server:
+        if peer_server and not turn.live:
             args.extend(["-c", "mcp_servers.cue_peer.command=" + json.dumps(peer_server["command"]),
-                         "-c", "mcp_servers.cue_peer.args=" + json.dumps(peer_server["args"], ensure_ascii=False),
-                         "-c", 'mcp_servers.cue_peer.tools.send_peer_message.approval_mode="approve"',
-                         "-c", 'mcp_servers.cue_peer.tools.await_peer_reply.approval_mode="approve"'])
-        if plan_server:
+                         "-c", "mcp_servers.cue_peer.args=" + json.dumps(peer_server["args"], ensure_ascii=False)])
+            for tool in peer_tools:
+                args.extend(["-c", f'mcp_servers.cue_peer.tools.{tool}.approval_mode="approve"'])
+        if plan_server and not turn.live:
             args.extend(["-c", "mcp_servers.cue_plan.command=" + json.dumps(plan_server["command"]),
-                         "-c", "mcp_servers.cue_plan.args=" + json.dumps(plan_server["args"], ensure_ascii=False),
-                         "-c", 'mcp_servers.cue_plan.tools.ReadSharedPlan.approval_mode="approve"',
-                         "-c", 'mcp_servers.cue_plan.tools.AssignPlanSteps.approval_mode="approve"',
-                         "-c", 'mcp_servers.cue_plan.tools.StartParallelSteps.approval_mode="approve"'])
+                         "-c", "mcp_servers.cue_plan.args=" + json.dumps(plan_server["args"], ensure_ascii=False)])
+            for tool in step_assignments.NAMES:
+                args.extend(["-c", f'mcp_servers.cue_plan.tools.{tool}.approval_mode="approve"'])
+        layout = None
         if interactive or structured_review:
             from reviews import review_findings
             schema = Path(scratch) / "report-schema.json"
@@ -923,21 +1060,41 @@ def invoke(root, turn, prompt, model, cwd, receipt, session, extension, interact
             if interactive:
                 layout = inline_questions.output_schema(layout, has_guides=bool(guidance))
                 prompt += inline_questions.SCHEMA_INSTRUCTIONS
-            schema.write_text(json.dumps(layout))
-            args.extend(["--output-schema", str(schema)])
+            if not turn.live:
+                schema.write_text(json.dumps(layout))
+                args.extend(["--output-schema", str(schema)])
+        if turn.live:
+            args = [provider.command, "app-server", "--stdio", "--disable", "hooks",
+                    "-c", 'web_search="disabled"']
+            if not (extension and extension.get("pluginID")):
+                args.extend(["--disable", "plugins", "--disable", "apps"])
         if extension and not receipt and extension.get("pluginID"):
             args.extend(codex_plugin_options(extension))
-        if session:
+        if session and not turn.live:
             args.extend(["resume", session])
         elif not receipt and turn.request_id is None:
             args.append("--ephemeral")
         display_images = interactive and not structured_review
         previous_images = generated_images(session) if display_images else set()
-        stream([*args, "-"], prompt, cwd, 900, turn)
+        if turn.live:
+            servers = {}
+            for name, server, tools in (
+                ("cue_peer", peer_server, peer_tools),
+                ("cue_plan", plan_server, step_assignments.NAMES),
+            ):
+                if server:
+                    servers[name] = {**server, "enabled": True, "enabled_tools": list(tools),
+                                     "tools": {name: {"approval_mode": "approve"} for name in tools}}
+            channel = CodexInput(turn, cwd, model, session, project_edits, servers, layout,
+                                 extension.get("pluginID") if extension else None)
+            stream(args, prompt, cwd, 900, turn, channel=channel)
+            answer = channel.answer
+        else:
+            stream([*args, "-"], prompt, cwd, 900, turn)
+            answer = output.read_text().strip() if output.exists() else ""
         recorded_session = turn.db.execute("SELECT session_id FROM turns WHERE id=?", (turn.id,)).fetchone()[0]
         if turn.error or not turn.codex_done or (session and recorded_session != session):
             raise RuntimeError(turn.error or tr("Codex did not confirm the response."))
-        answer = output.read_text().strip() if output.exists() else ""
         images = generated_images(recorded_session) - previous_images if display_images else set()
         if interactive or structured_review:
             if images and not answer:

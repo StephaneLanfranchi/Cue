@@ -75,7 +75,24 @@ def output_schema(review=None, *, has_guides=False, budget=None):
     return obj(fields | {"cue_question":{"anyOf":[question,{"type":"null"}]}})
 
 
-def unpack(output, *, budget=None):
+def restore_code_backslashes(message, marker):
+    """Match Cue's backtick fences without interpreting any existing escapes."""
+    lines = message.splitlines(keepends=True)
+    width = 0
+    for i, line in enumerate(lines):
+        trimmed = line.strip()
+        ticks = len(trimmed) - len(trimmed.lstrip("`"))
+        if not width and ticks >= 3 and "`" not in trimmed[ticks:]:
+            width = ticks
+            start = i + 1
+        elif width and ticks >= width and ticks == len(trimmed):
+            for index in range(start, i):
+                lines[index] = lines[index].replace(marker, "\\")
+            width = 0
+    return "".join(lines)
+
+
+def unpack(output, *, budget=None, backslash=None):
     if output.get("cue_question") is not None:
         return json.dumps({"cue_question":output["cue_question"]}, ensure_ascii=False)
     message = output["message"]
@@ -86,6 +103,8 @@ def unpack(output, *, budget=None):
             message = message["text"]
         elif not isinstance(message, str) or len(message.strip()) > maximum:
             raise RuntimeError(tr("Claude exceeded the {0}-character target without justifying an exception.").format(maximum + 1))
+    if backslash and backslash in message:
+        message = restore_code_backslashes(message, backslash)
     html = output.get("mockup_html")
     if isinstance(html, str) and html.strip():
         # A prototype may itself demonstrate Markdown fences.
@@ -129,10 +148,11 @@ def parse(text):
     return q
 
 
-def latest(db, project, request, parent, agent):
+def latest(db, project, request, parent, agent, *, sessionless=False):
     return db.execute("""SELECT q.turn_id,t.session_id,q.payload,q.response,t.model FROM chat_questions q
           JOIN turns t ON t.id=q.turn_id WHERE t.project=? AND t.request_id=? AND q.parent=? AND t.agent=?
-          AND t.session_id IS NOT NULL ORDER BY q.created DESC LIMIT 1""", (str(project),request,parent,agent)).fetchone()
+          AND (t.session_id IS NOT NULL OR ?) ORDER BY q.created DESC LIMIT 1""",
+          (str(project),request,parent,agent,sessionless)).fetchone()
 
 
 def respond(db, project, request, turn_id, option, text):

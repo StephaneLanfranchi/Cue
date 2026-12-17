@@ -136,6 +136,17 @@ class ChatAudienceTests(unittest.TestCase):
             WHERE r.read_ts IS NOT NULL""")
         self.assertCountEqual(list(read), [(number, claude), (first, codex), (second, claude)])
 
+    def test_same_submission_retried_after_publication_is_delivered_once(self):
+        with TemporaryDirectory() as tmp, patch.object(relay, "ROOT", Path(tmp)):
+            payload = dict(project=tmp, thread="thread", mode="address-codex", body="Check", models="{}")
+            for number in [1, 1, 2]:
+                payload["submission"] = f"{number:032x}"
+                with patch.object(relay.sys, "stdin", io.StringIO(json.dumps(payload))):
+                    relay.app_command(self.db, "--send-chat")
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM messages").fetchone()[0], 2)
+            self.assertEqual(self.db.execute("SELECT COUNT(*) FROM message_recipients").fetchone()[0], 2)
+            self.assertEqual(len(list(Path(tmp).glob("send-*.json"))), 2)
+
     def test_send_preserves_leading_options_in_subject_and_body(self):
         with TemporaryDirectory() as tmp:
             body = "--json\n- observation = 1"
@@ -248,16 +259,17 @@ class ChatAudienceTests(unittest.TestCase):
                     ask.assert_called_once()
                 self.assertFalse(path.exists())
 
-    def test_group_order_follows_real_addresses_without_sharing_independent_replies(self):
+    def test_group_shares_published_replies_but_scopes_the_assignment(self):
         body = "`@Claude` @Codex FIRST @Claude SECOND"
         project = relay.ROOT.resolve()
         payload = dict(project=str(project), thread="thread", mode="group-claude+codex", body=body)
         with patch.object(relay.sys, "stdin", io.StringIO(json.dumps(payload))):
             relay.app_command(self.db, "--send-chat")
-        with patch.object(relay, "ask", side_effect=["PRIVATE_RESULT", "OK"]) as ask, patch.object(relay, "notify"):
+        with patch.object(relay, "ask", side_effect=["PUBLIC_RESULT", "OK"]) as ask, patch.object(relay, "notify"):
             relay.handle_chat(self.db, {"cursor": 0}, project / "job.json", project, {})
         self.assertEqual([call.args[0] for call in ask.call_args_list], [relay.CODEX, relay.CLAUDE])
-        self.assertNotIn("PRIVATE_RESULT", ask.call_args.args[1])
+        self.assertIn("PUBLIC_RESULT", ask.call_args.args[1])
+        self.assertIn("SECOND", ask.call_args.args[1])
         self.assertNotIn("FIRST", ask.call_args.args[1])
 
     def test_synthesis_requires_both_published_replies_after_retry(self):

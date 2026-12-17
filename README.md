@@ -12,7 +12,11 @@ Open a project folder in Cue. Choose an agent in the composer or type `@` to add
 >
 > @Claude Wait for Codex, then review the proposed fix. Which test would catch this regression?
 
-You can also split work across **Claude Code and Codex**. Give each agent an independent step in a shared plan, such as updating the search view and writing a test in a separate file. Start both steps, then review the proposed changes before applying them. A group message alone runs in sequence.
+You can also split work across agents invited to the conversation. Give each agent an independent step in a shared plan, such as updating the search view and writing a test in a separate file. Start both steps, then review the proposed changes before applying them. A group message alone runs in sequence.
+
+Type `#` to reference another conversation. Within the same project the preview selects the conversation by default, or an editable excerpt for long threads. Other projects and unassigned conversations default to a title only. Check the preview and recipients before attaching. Recipients receive the selected snapshot. Follow-up turns can use up to 12,000 characters of earlier references, starting with the most recent. Later changes to the source are not synchronized.
+
+Cue allows one editing turn per project. A direct coding request from another thread waits automatically. Another agent in the same thread can still reply in read-only mode. Applying a proposed file while the project is busy requires a retry. If the file changed, Cue rejects the outdated proposal and releases its outstanding reservations. Ask for a new proposal based on the current files. Already applied files remain in place.
 
 ## Build and run
 
@@ -24,6 +28,8 @@ You’ll need Xcode, Python 3.11 or later and at least one signed-in command-lin
 | Codex CLI | `codex` | `@Codex` |
 | Gemini CLI | `gemini` | `@Gemini` |
 | Cursor Agent | `cursor-agent` | `@Cursor` |
+| OpenCode | `opencode` | `@OpenCode` |
+| Grok and DeepSeek through OpenCode | `opencode` | `@Grok`, `@DeepSeek` |
 
 1. Install Python from [python.org](https://www.python.org/downloads/macos/) or Homebrew. Check the interpreter your terminal uses with `python3 --version`.
 2. Run the client you want to use in Terminal and complete its sign-in.
@@ -55,6 +61,41 @@ If the Python version check fails, put the directory containing Python 3.11 or l
 The Mac interface uses Swift, SwiftUI and AppKit. A Python relay routes messages to the installed clients. SQLite keeps conversations, tasks and plans on your Mac. Each client may send prompts and project context to its provider. Review the [client terms and notices](THIRD_PARTY_NOTICES.md) before using a project with sensitive data.
 
 Cue follows your macOS language settings. Changing the app language leaves messages and project files in their original language.
+
+<details>
+<summary>Shared discussions and delivery guarantees</summary>
+
+Each new message in Cue is part of the shared thread. Choose an agent in the composer or address one with `@`. Only recipients start a model turn. Each turn starts with recent messages, assignments and decisions. Cue shares up to 24 messages of 4,000 characters each. Separate threads, previous private conversations and external client tickets stay outside that history.
+
+While a client works, Cue monitors the same thread for new messages, questions and decisions roughly every 250 ms. It sends changes automatically to Claude Code via streaming input and to the active Codex turn via `turn/steer`. Agents can adjust upcoming steps without reading the thread. An operation already running can finish before the model acts on a correction. Idle agents receive context on their next turn.
+
+Gemini CLI, Cursor Agent and OpenCode use one Agent Client Protocol (ACP v1) session per active assignment. When a client advertises [session steering](https://github.com/agentclientprotocol/codex-acp/blob/main/docs/steering.md), Cue immediately sends new guidance to the running prompt. Only an explicit `injected` reply confirms delivery.
+
+Otherwise, Cue offers Gemini and Cursor a session-local MCP tool called `cue_report_progress`. When the model reports progress between operations, the tool returns pending guidance within the current prompt. Cue stages the update in a private temporary directory and clears it on confirmed receipt or session cleanup. The agent can skip the tool. If the update remains unconfirmed, Cue sends it after the step in the same session. A correction never interrupts an active tool. Continuations can use extra quota, with a limit of 16 prompts and 240 seconds per assignment.
+
+Use signed-in versions supporting `gemini --experimental-acp` or `cursor-agent acp`. For more models, install [OpenCode](https://opencode.ai/docs/cli/acp), [connect a provider](https://opencode.ai/docs/cli/providers) and refresh the agent list in Cue. The relay uses `opencode models --standalone` for discovery. These clients receive read-only instructions. Cue uses Cursor Ask and [OpenCode Plan](https://opencode.ai/docs/agents/). The only ACP permission Cue can grant is a single call to its own session-specific progress tool. Local client permissions still apply.
+
+* `@Grok` and `@DeepSeek` appear when OpenCode lists matching models. Choose a provider and model in Cue to pin the destination. Automatic selection keeps a matching current model, then prefers a matching free model, then the first match. If no match is available at delivery, Cue reports the problem before sending the prompt.
+* `@OpenCode` offers the remaining models as well. Choose a model before sharing project context with a new provider.
+
+Expand a task to see new messages and confirmed delivery. Acknowledgment means the client accepted the input. If confirmation is missing when the main answer finishes, Cue saves the draft and requests one read-only check before publishing. A failed check retries from the saved draft.
+
+</details>
+
+<details>
+<summary>Shared tasks and recovery</summary>
+
+Invite the agents you want to work with in the same discussion. For example, ask “Create a shared checklist for reviewing the importer. Split the parser, accessibility and test reviews among the team. Run the independent checks and leave the final report pending.” To plan without starting work, say “Only prepare the checklist.”
+
+Cue supports up to 30 uniquely titled steps per discussion. All seven catalog agents can read, extend and assign the plan in chat. Claude Code and Codex use MCP tools. The other clients use a session-specific structured reply in ACP. Check the saved plan in the discussion footer or Session panel. A model can describe a task without actually saving it.
+
+Automatic distribution considers agents invited by the user in this thread. It preserves existing assignments and balances unassigned work by outstanding task count. Each agent handles one step per batch at a time. Additional steps wait for the next batch. Background work uses the provider’s quota. Workers receive discussion updates, step status and short result summaries through the same live channels as chat. A client may apply a correction at its next opportunity.
+
+Concurrent edits require the current plan revision. The editor uses step numbers from that revision to preserve assignments across renames and moves. Duplicate detection ignores case, repeated whitespace and equivalent Unicode spellings. “Résumé” and “Resume” remain distinct. Active tasks retain their original title and owner.
+
+If a message arrives too late for confirmed delivery, Cue asks the worker to check its draft in read-only mode, up to twice. Reopening Cue automatically requeues an interrupted background step once. These checks can use additional model quota. Pending file proposals still require approval. Cue rejects overlapping writes and returns failed tasks to the checklist for review.
+
+</details>
 
 <details>
 <summary>Ask for a second opinion from Claude Code or Codex</summary>
@@ -136,6 +177,16 @@ For the Python tests alone, use the same interpreter you checked during setup.
 PYTHONPATH=Relay:Cue/Resources/Helpers python3 -B -m unittest discover -s Tests/Python
 ```
 
+### Optional checks with signed-in agents
+
+These checks use real model quota in temporary projects.
+
+* `python3 -B Tests/live_project_writes.py` checks a referenced decision, consecutive Codex and Claude Code edits in separate threads and a new proposal after an external change.
+* `python3 -B Tests/live_discussion.py claude codex` checks live corrections. Substitute `gemini cursor` to check those clients.
+* `python3 -B Tests/live_plan.py` checks shared tasks with Claude Code, Codex and DeepSeek through OpenCode.
+* `python3 -B Tests/live_recovery.py` checks interrupted steps and a late correction with Claude Code and Codex.
+* `python3 -B Tests/live_claude_literals.py` checks literal notation in code blocks.
+
 ## Source guide
 
 | Area | Where to start |
@@ -145,6 +196,18 @@ PYTHONPATH=Relay:Cue/Resources/Helpers python3 -B -m unittest discover -s Tests/
 | Messages | [app_session.py](Relay/app_session.py) manages the relay. [mailbox_relay.py](Relay/mailbox_relay.py) routes requests. |
 | Collaboration | [Discussions](Relay/discussions), [planning](Relay/planning) and [reviews](Relay/reviews) handle questions, assignments and findings. |
 | Tests | [Python](Tests/Python) covers the relay and helpers. [Swift](Tests/Swift) covers the app. |
+
+<details>
+<summary>Adding an agent</summary>
+
+Start in [the agent catalog](Relay/agents/catalog.py). It supplies the relay and the generated [Swift enum](Cue/Features/Discussions/Agent.swift). No generator runs at app startup or during an Xcode build.
+
+1. Append an entry. Preserve existing names, mentions, programs, order and single-digit topic codes. They identify saved settings, messages and recipients. Choose an unused code, an existing Tabler asset and an adaptive color from [CueAppearance](Cue/DesignSystem/CueAppearance.swift). Leave the skill source empty unless the provider supports [extension discovery](Relay/agents/extension_catalog.py).
+2. For a read-only command that accepts standard input, an optional `--model` and newline-delimited JSON events, register its flags and reply decoder in [direct.py](Relay/agents/direct.py). The shared runner expects a final `result` event. Use the optional observer for text fragments or tool progress. A different protocol needs explicit handling in [runtime_events.py](Relay/runtime_events.py). Project edits, shared plans and peer tools require separate support.
+3. Optionally add model discovery in [agent_models](Relay/agents/account_status.py). Without a list, the command selects its own model. Run `python3 -B Scripts/generate_agents.py` and include the generated Swift file with your changes.
+4. Add a fake CLI test following [the direct provider tests](Tests/Python/test_direct_providers.py). Run the suite above. Check detection, removal, missing sign-in, model selection, mentions, and an existing group conversation after restart. See [DESIGN.md](DESIGN.md) for visual checks.
+
+</details>
 
 ## License and redistribution
 

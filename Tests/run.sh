@@ -34,6 +34,11 @@ xcrun swiftc -target "$target" -parse-as-library -I "$products" \
     Tests/Swift/DiscussionModelTests.swift -o "$work/discussions"
 "$work/discussions"
 
+xcrun swiftc -target "$target" -parse-as-library -I "$products" \
+    "$app/Contents/MacOS/Cue.debug.dylib" -Xlinker -rpath -Xlinker "$app/Contents/MacOS" \
+    Tests/Swift/MessageArrivalTests.swift -o "$work/arrival"
+"$work/arrival"
+
 xcrun swiftc -target "$target" "$@" "$transcript/TranscriptMedia.swift" \
     Tests/Swift/TranscriptMediaTests.swift -o "$work/media"
 "$work/media"

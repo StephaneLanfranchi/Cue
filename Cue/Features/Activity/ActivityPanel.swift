@@ -19,6 +19,11 @@ private struct ActivityEntry: Identifiable {
     var summary: String?
     var chatParent: Int?
     var question: String?
+    var questionPassage: NotificationPassage? {
+        guard question != nil, let requestID else { return nil }
+        let turn = phases.first { $0.question != nil }?.id ?? id
+        return NotificationPassage(message: requestID, turn: turn)
+    }
     var discussion: String?
     var isCurrent: Bool { ["running", "pending", "retry", "blocked", "waitingReferences"].contains(status) }
 }
@@ -37,6 +42,7 @@ struct UsageDay: Identifiable {
     let date: Date
     var counts: [Agent: TokenCount] = [:]
     var id: Date { date }
+    var hasMeasurements: Bool { Agent.collaborators.contains { (counts[$0]?.measured ?? 0) > 0 } }
 
     static func history(ending now: Date, calendar: Calendar = .current) -> [Self] {
         let today = calendar.startOfDay(for: now)
@@ -394,7 +400,7 @@ private actor ActivityStore {
     }
 
     private static func consultation(id: Int, mode: ChatMode, entries: [ActivityEntry]) -> ActivityEntry {
-        let agents = [mode.primary, mode.primary.other, mode.primary]
+        let agents = mode.turns
         let names = [String(localized: "Analysis"), String(localized: "Verification"), String(localized: "Summary")]
         let first = entries[0]
         var phases = agents.enumerated().map { index, agent in
@@ -430,7 +436,7 @@ private actor ActivityStore {
         if deliveryRetry {
             group.summary = String(localized: "Delivering summary · Retrying")
         } else if finished {
-            group.summary = String(localized: "Claude Code and Codex · 3 completed turns")
+            group.summary = String(localized: "\(mode.recipients.map(\.rawValue).formatted(.list(type: .and))) · 3 completed turns")
         } else {
             var activity = activityStatus(active.status)
             if active.status == "running" {
@@ -485,6 +491,7 @@ struct ActivityPanel: View {
     let project: Project?
     var work: ProjectWork? = nil
     var close: (() -> Void)? = nil
+    var openQuestion: ((NotificationPassage) -> Void)? = nil
     private var usageOnly: Bool { work == nil }
     @State private var snapshot = ActivitySnapshot()
     @State private var store = ActivityStore()
@@ -546,7 +553,7 @@ struct ActivityPanel: View {
     @ViewBuilder private var activity: some View {
         if let project, let work {
             ProjectActivityView(entries: work.snapshot.entries, sessions: work.sessions, loading: work.loading,
-                                journalUnavailable: !work.snapshot.issues.isEmpty)
+                                journalUnavailable: !work.snapshot.issues.isEmpty, openQuestion: openQuestion)
                 .id(project.id)
         } else {
             Text("Select a project to see its tasks.").foregroundStyle(.secondary)
@@ -607,7 +614,7 @@ struct ActivityPanel: View {
             }.font(.caption).padding(.horizontal, 16).padding(.vertical, 9)
         }.cuePanel()
         if let project {
-            UsageHistoryView(project: project, days: snapshot.days).id(project.id)
+            UsageHistoryView(days: snapshot.days).id(project.id)
         } else {
             Text("Select a project to view its history.").foregroundStyle(.secondary)
         }
@@ -785,9 +792,11 @@ private struct SidebarRequestRow: View {
         .padding(.bottom, 4)
     }
 
+    private static let addressPrefix = "(?i)^@(ensemble|" + Agent.allCases.map(\.address).joined(separator: "|") + ")\\s+"
+
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(entry.title.replacingOccurrences(of: #"(?i)^@(ensemble|claude|codex|gemini|cursor)\s+"#, with: "", options: .regularExpression))
+            Text(entry.title.replacingOccurrences(of: Self.addressPrefix, with: "", options: .regularExpression))
                 .font(.body.weight(.semibold)).lineLimit(2).help(entry.title)
             HStack(spacing: 5) {
                 AgentIdentityLabel(source: entry.agent)
@@ -827,6 +836,7 @@ private struct ProjectActivityView: View {
     let entries: [ActivityEntry]
     let sessions: ProviderSessions?
     let loading, journalUnavailable: Bool
+    var openQuestion: ((NotificationPassage) -> Void)?
     @State private var showEarlier = false
 
     var body: some View {
@@ -836,12 +846,23 @@ private struct ProjectActivityView: View {
         let completed = entries.filter { $0.status == "completed" }
         let today = completed.filter { Calendar.current.isDateInToday($0.time) }
         let earlier = completed.filter { !Calendar.current.isDateInToday($0.time) }
+        let noActivity = !loading && !journalUnavailable && entries.isEmpty
+            && sessions?.sessions.isEmpty == true && sessions?.issues.isEmpty == true
         VStack(alignment: .leading, spacing: 18) {
             if loading {
                 ProgressView("Loading tasks…").controlSize(.small)
+            } else if noActivity {
+                ContentUnavailableView {
+                    Label(String(localized: "No activity yet"), tabler: "checklist", size: 28)
+                } description: {
+                    Text("Requests and agent sessions for this project will appear here.")
+                }
+                .frame(maxWidth: .infinity, minHeight: 280)
             } else {
-                entrySection(String(localized: "Running"), current, empty: String(localized: "No active requests."))
                 if !waiting.isEmpty { entrySection(String(localized: "Awaiting a reply"), waiting) }
+                if !current.isEmpty || (waiting.isEmpty && !journalUnavailable) {
+                    entrySection(String(localized: "Running"), current, empty: String(localized: "No active requests."))
+                }
                 if !stopped.isEmpty { entrySection(String(localized: "Interrupted or failed"), stopped) }
                 if !today.isEmpty { entrySection(String(localized: "Completed today"), today) }
             }
@@ -866,17 +887,20 @@ private struct ProjectActivityView: View {
 
     @ViewBuilder private func entrySection(_ title: String, _ items: [ActivityEntry], empty: String = "") -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeading(title, count: journalUnavailable ? nil : items.count)
-            if !items.isEmpty { entryList(items) }
-            else if !journalUnavailable { Text(empty).font(.callout).foregroundStyle(ReviewColor.muted) }
+            if items.isEmpty {
+                Label(empty, tabler: "circle-check", size: 15).font(.callout).foregroundStyle(ReviewColor.muted)
+            } else {
+                sectionHeading(title, count: journalUnavailable ? nil : items.count)
+                entryList(items)
+            }
         }
     }
 
     private func entryList(_ items: [ActivityEntry]) -> some View {
         VStack(spacing: 0) {
             ForEach(items) { entry in
-                if entry.id != items.first?.id { Divider().padding(.leading, 12) }
-                ActivityEntryView(entry: entry)
+                if entry.id != items.first?.id { ReviewColor.rule.padding(.leading, 18) }
+                ActivityEntryView(entry: entry, openQuestion: openQuestion)
             }
         }.activityGroup()
     }
@@ -887,29 +911,30 @@ private struct ProjectActivityView: View {
             if !items.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(items) { session in
-                        if session.id != items.first?.id { Divider().padding(.leading, 12) }
+                        if session.id != items.first?.id { ReviewColor.rule.padding(.leading, 18) }
                         HStack(spacing: 10) {
-                            if let agent = Agent(displayName: session.agent) { AgentIcon(agent, size: 16) }
+                            if let agent = Agent(displayName: session.agent) { AgentMark(agent: agent) }
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(session.title).lineLimit(2)
-                                Text(session.agent).font(.caption).foregroundStyle(.secondary)
+                                Text(session.title).fontWeight(.medium).lineLimit(2).help(session.title)
+                                Text(session.agent).font(.callout).foregroundStyle(ReviewColor.muted)
                             }
                             Spacer()
-                            Text(activityStatus(session.status)).font(.caption).foregroundStyle(.secondary)
+                            Label(activityStatus(session.status), tabler: activityIcon(session.status), size: 14)
+                                .font(.callout).foregroundStyle(statusColor(session.status))
                         }.padding(.horizontal, 18).padding(.vertical, 12).accessibilityElement(children: .combine)
                         .help(Date(timeIntervalSince1970: session.time).formatted(date: .abbreviated, time: .shortened))
                     }
                 }.activityGroup()
             }
             ForEach(issues, id: \.self) { issue in
-                Label(issue, tabler: "info-circle", size: 14).font(.caption).foregroundStyle(.secondary)
+                Label(issue, tabler: "info-circle", size: 14).font(.callout).foregroundStyle(ReviewColor.muted)
             }
         }
     }
     private func sectionHeading(_ title: String, count: Int?) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.headline)
-            if let count { Text(String(count)).font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted) }
+            Text(title).font(.title3.weight(.semibold))
+            if let count { Text(count, format: .number).font(.callout.monospacedDigit()).foregroundStyle(ReviewColor.muted) }
         }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 
@@ -919,8 +944,12 @@ private struct ActivityEntryView: View {
     let entry: ActivityEntry
     @State private var expanded: Bool
 
-    init(entry: ActivityEntry) {
+    private let openQuestion: ((NotificationPassage) -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(entry: ActivityEntry, openQuestion: ((NotificationPassage) -> Void)? = nil) {
         self.entry = entry
+        self.openQuestion = openQuestion
         _expanded = State(initialValue: entry.status == "running" && !entry.phases.isEmpty)
     }
 
@@ -938,10 +967,21 @@ private struct ActivityEntryView: View {
                                 .help("\(taskKind(task.kind)) · \(activityStatus(task.status))")
                                 .accessibilityLabel("\(task.title), \(activityStatus(task.status))")
                         }
-                        if let detail = entry.detail { Text(detail).foregroundStyle(.secondary).textSelection(.enabled) }
+                        if let detail = entry.detail { Text(detail).foregroundStyle(ReviewColor.muted).textSelection(.enabled) }
                     }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12).background(ReviewColor.list)
+                        .padding(12).background(ReviewColor.list, in: RoundedRectangle(cornerRadius: 7))
+                        .padding(.top, 6)
                 } label: { label }
+            }
+            if let passage = entry.questionPassage, let openQuestion {
+                Button { openQuestion(passage) } label: {
+                    HStack(spacing: 5) {
+                        Text("Open question")
+                        TablerIcon("arrow-right", size: 14)
+                    }.font(.callout.weight(.medium)).padding(.horizontal, 6).frame(minHeight: 26)
+                }
+                .buttonStyle(WorkspaceRowStyle()).foregroundStyle(ReviewColor.saffron)
+                .padding(.leading, 10).padding(.top, 4)
             }
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
@@ -952,18 +992,20 @@ private struct ActivityEntryView: View {
                 Text(entry.title).font(.body.weight(.semibold)).lineLimit(2).help(entry.title)
                 Spacer(minLength: 4)
                 Label(entry.status == "blocked" ? String(localized: "Decision needed") : activityStatus(entry.status), tabler: activityIcon(entry.status), size: 13)
-                    .font(.caption).foregroundStyle(statusColor(entry.status)).fixedSize()
+                    .font(.callout).foregroundStyle(statusColor(entry.status)).fixedSize()
             }
-            AgentIdentityLabel(source: entry.agent, title: subtitle).font(.caption).foregroundStyle(ReviewColor.muted)
+            AgentIdentityLabel(source: entry.agent, title: subtitle).font(.callout).foregroundStyle(ReviewColor.muted)
+                .contentTransition(reduceMotion ? .identity : .opacity)
+                .animation(reduceMotion ? nil : CueMotion.status, value: subtitle)
             if let question = entry.question {
-                Text(question).font(.callout).foregroundStyle(ReviewColor.saffron).fixedSize(horizontal: false, vertical: true)
+                Text(question).font(.body).foregroundStyle(ReviewColor.text).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
             }
             if !entry.isCurrent {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { historyMetadata }
                     VStack(alignment: .leading, spacing: 3) { historyMetadata }
                 }
-                .font(.caption).foregroundStyle(ReviewColor.muted)
+                .font(.callout).foregroundStyle(ReviewColor.muted)
             }
         }
         .accessibilityElement(children: .combine)
@@ -1008,7 +1050,7 @@ private struct ConsultationPhaseView: View {
                         Label(task.title, tabler: activityIcon(task.status))
                             .accessibilityValue(activityStatus(task.status))
                     }
-                    if let detail = phase.detail { Text(detail).foregroundStyle(.secondary) }
+                    if let detail = phase.detail { Text(detail).foregroundStyle(ReviewColor.muted) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
             } label: { heading }
             .onChange(of: phase.status) { _, status in
@@ -1022,17 +1064,17 @@ private struct ConsultationPhaseView: View {
             TablerIcon(activityIcon(phase.status), size: 14)
             AgentIdentityLabel(source: phase.agent, title: "\(phase.title) · \(phase.agent)")
             Spacer()
-            Text(activityStatus(phase.status)).font(.caption)
+            Text(activityStatus(phase.status)).font(.callout)
                 .foregroundStyle(phase.status == "running" ? ReviewColor.saffron : statusColor(phase.status))
                 .contentTransition(reduceMotion ? .identity : .opacity)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: phase.status)
+                .animation(reduceMotion ? nil : CueMotion.status, value: phase.status)
         }
     }
 }
 
 func statusColor(_ status: String) -> Color {
     switch status {
-    case "blocked", "retry": ReviewColor.saffron
+    case "running", "blocked", "retry": ReviewColor.saffron
     case "completed", "answered": ReviewColor.green
     case "failed": .red
     default: ReviewColor.muted
@@ -1120,10 +1162,10 @@ private struct UsageSwatch: View {
 }
 
 private struct UsageHistoryView: View {
-    let project: Project
     let days: [UsageDay]
     @State private var period = 7
     @State private var selection: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func tokens(_ day: UsageDay, _ agent: Agent) -> Int {
         day.counts[agent]?.total ?? 0
@@ -1138,23 +1180,16 @@ private struct UsageHistoryView: View {
         })
         let total = counts.values.reduce(TokenCount(), +)
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Project usage").font(.title3.weight(.semibold))
-                    Text(project.name).font(.caption).foregroundStyle(ReviewColor.muted)
-                }
-                Spacer()
-                Picker("Period", selection: $period) {
-                    Text("Today").tag(1)
-                    ForEach([7, 15, 30], id: \.self) { Text(String(localized: "\($0) d")).tag($0) }
-                }.pickerStyle(.segmented).fixedSize().labelsHidden().accessibilityLabel("Period")
+            ViewThatFits(in: .horizontal) {
+                HStack { heading; Spacer(); periodPicker }
+                VStack(alignment: .leading, spacing: 10) { heading; periodPicker }
             }
-            if !visible.isEmpty {
+            if visible.contains(where: \.hasMeasurements) {
                 HStack(spacing: 16) {
                     ForEach(Agent.collaborators) { agent in
                         HStack(spacing: 5) { UsageSwatch(agent: agent).frame(width: 14, height: 8); AgentIdentityLabel(agent, size: 12) }
                     }
-                }.font(.caption).foregroundStyle(ReviewColor.muted)
+                }.font(.callout).foregroundStyle(ReviewColor.muted)
                 graph(visible, selected: selected)
                 ReviewColor.rule
                 HStack {
@@ -1163,41 +1198,79 @@ private struct UsageHistoryView: View {
                         .font(.headline)
                     Spacer()
                     if selected != nil {
-                        Button("Entire period") { selection = nil }.buttonStyle(.link)
+                        Button("Entire period") { selection = nil }
+                            .buttonStyle(.link).foregroundStyle(ReviewColor.saffron).fixedSize()
+                    }
+                    if total.measured > 0 {
+                        Text(String(localized: "\(total.total.formatted()) tokens"))
+                            .font(.title2.weight(.semibold)).monospacedDigit()
                     }
                 }
-                if total.measured > 0 {
-                    Text(String(localized: "\(total.total.formatted()) tokens")).font(.title2.weight(.semibold)).monospacedDigit()
-                }
-                Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 8) {
-                    GridRow {
-                        Text("Agent").gridColumnAlignment(.leading)
-                        Text("Input"); Text("Output"); Text("Total"); Text("Share")
-                    }.font(.caption).foregroundStyle(.secondary)
-                    ForEach(Agent.collaborators) { agent in
-                        let count = counts[agent] ?? TokenCount()
-                        GridRow {
-                            HStack(spacing: 6) {
-                                UsageSwatch(agent: agent).frame(width: 11, height: 8)
-                                AgentIdentityLabel(agent, size: 12)
-                                Spacer(minLength: 0)
-                            }
-                            Text(count.measured > 0 ? count.input.formatted() : "—")
-                            Text(count.measured > 0 ? count.output.formatted() : "—")
-                            Text(count.measured > 0 ? count.total.formatted() : "—")
-                            Text(total.total > 0 && count.measured > 0
-                                 ? (Double(count.total) / Double(total.total)).formatted(.percent.precision(.fractionLength(0...1))) : "—")
-                        }.monospacedDigit().accessibilityElement(children: .combine)
-                    }
+                ViewThatFits(in: .horizontal) {
+                    breakdown(counts, total: total.total, compact: false)
+                    breakdown(counts, total: total.total, compact: true)
                 }
                 if total.measured == 0 {
-                    Text("No token measurements for this period.").font(.caption).foregroundStyle(.secondary)
+                    Label(String(localized: "No token measurements for this day."), tabler: "chart-bar", size: 15).font(.callout).foregroundStyle(ReviewColor.muted)
                 } else if total.attempts > total.measured {
                     Text(String(localized: "Measured \(total.measured) of \(total.attempts) runs."))
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(ReviewColor.muted)
                 }
+            } else if !visible.isEmpty {
+                Label(String(localized: "No token measurements for this period."), tabler: "chart-bar", size: 15)
+                    .font(.callout).foregroundStyle(ReviewColor.muted).padding(.vertical, 10)
             }
         }.padding(18).cuePanel().onChange(of: period) { selection = nil }
+    }
+
+    private var heading: some View {
+        Text("Project usage").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+    }
+
+    private var periodPicker: some View {
+        Picker("Period", selection: $period) {
+            Text("Today").tag(1)
+            ForEach([7, 15, 30], id: \.self) { Text(String(localized: "\($0) d")).tag($0) }
+        }.pickerStyle(.segmented).controlSize(.small).fixedSize().labelsHidden().accessibilityLabel("Period")
+    }
+
+    private func breakdown(_ counts: [Agent: TokenCount], total: Int, compact: Bool) -> some View {
+        Grid(alignment: .trailing, horizontalSpacing: 14, verticalSpacing: 9) {
+            if !compact {
+                GridRow {
+                    Text("Agent").gridColumnAlignment(.leading)
+                    Text("Input"); Text("Output"); Text("Total"); Text("Share")
+                }.font(.callout).foregroundStyle(ReviewColor.muted)
+            }
+            ForEach(Agent.collaborators) { agent in
+                let count = counts[agent] ?? TokenCount()
+                let share = total > 0 && count.measured > 0
+                    ? (Double(count.total) / Double(total)).formatted(.percent.precision(.fractionLength(0...1))) : "—"
+                let input = count.measured > 0 ? count.input.formatted() : "—"
+                let output = count.measured > 0 ? count.output.formatted() : "—"
+                let amount = count.measured > 0 ? count.total.formatted() : "—"
+                GridRow {
+                    HStack(spacing: 6) {
+                        UsageSwatch(agent: agent).frame(width: 11, height: 8)
+                        AgentIdentityLabel(agent, size: 12)
+                        Spacer(minLength: 0)
+                    }
+                    if !compact { Text(input); Text(output) }
+                    Text(amount).fontWeight(.medium)
+                    Text(share)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(String(localized: "\(agent.rawValue), input \(input), output \(output), total \(amount), share \(share)"))
+                if compact {
+                    HStack {
+                        Text("Input"); Text(input)
+                        Spacer()
+                        Text("Output"); Text(output)
+                    }
+                    .gridCellColumns(3).font(.callout).foregroundStyle(ReviewColor.muted).accessibilityHidden(true)
+                }
+            }
+        }.monospacedDigit()
     }
 
     private func graph(_ days: [UsageDay], selected: UsageDay?) -> some View {
@@ -1219,14 +1292,15 @@ private struct UsageHistoryView: View {
                         ZStack(alignment: .bottom) {
                             RoundedRectangle(cornerRadius: 4)
                                 .fill(active ? ReviewColor.selected : .clear)
+                                .animation(reduceMotion ? nil : CueMotion.feedback, value: active)
                             VStack(spacing: 0) {
                                 UsageSwatch(agent: .claude).frame(height: 92 * CGFloat(claude) / CGFloat(peak))
                                 UsageSwatch(agent: .codex).frame(height: 92 * CGFloat(codex) / CGFloat(peak))
                             }
                             .clipShape(RoundedRectangle(cornerRadius: 2))
                             .frame(maxWidth: 30).padding(.horizontal, days.count > 15 ? 2 : 4)
-                            if claude + codex == 0 {
-                                Capsule().fill(.tertiary).frame(width: 5, height: 2)
+                            if claude + codex == 0 && day.hasMeasurements {
+                                Capsule().fill(ReviewColor.muted).frame(width: 5, height: 2)
                             }
                         }.overlay(alignment: .bottom) { if active { Rectangle().fill(ReviewColor.saffron).frame(height: 3) } }.frame(maxWidth: .infinity).frame(height: 100).contentShape(Rectangle())
                     }
@@ -1241,7 +1315,7 @@ private struct UsageHistoryView: View {
                 if let first = days.first { Text(first.date.formatted(.dateTime.day().month(.abbreviated))) }
                 Spacer()
                 if days.count > 1, let last = days.last { Text(last.date.formatted(.dateTime.day().month(.abbreviated))) }
-            }.font(.caption2).foregroundStyle(.secondary)
+            }.font(.subheadline).foregroundStyle(ReviewColor.muted)
         }
     }
 }

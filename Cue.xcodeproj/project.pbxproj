@@ -21,6 +21,7 @@
 		887BCC75BBF54FC18716EE4A /* CueAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BD242420D442C492CABC34 /* CueAppearance.swift */; };
 		89AAAC75BBF54FC18716EE4A /* ArchivedDiscussions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BD242420D442C492CACC35 /* ArchivedDiscussions.swift */; };
 		89AAAC75BBF54FC18716EE5A /* DiscussionReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BD242420D442C492CACC45 /* DiscussionReference.swift */; };
+		913F5B13244DDB04A222D18A /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F6E13379F9A532ABFCE18 /* Agent.swift */; };
 		B73C90751CE990844CB2943A /* Mailbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A9C24C8D0F73D3BFBC15AC /* Mailbox.swift */; };
 		BFB1DA3F80C785395D9B719A /* CueApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34DCD0A868789A2DC08D17DD /* CueApp.swift */; };
 		CBD53AFE232520F67B82B2CA /* ExtensionPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 889912A1F5617C47FACD9B7C /* ExtensionPicker.swift */; };
@@ -76,6 +77,7 @@
 		455EC603B01D5DADC6797C54 /* ChatComposer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ChatComposer.swift"; sourceTree = "<group>"; };
 		5ECFD9138E6100AB28C9AEED /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		889912A1F5617C47FACD9B7C /* ExtensionPicker.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ExtensionPicker.swift"; sourceTree = "<group>"; };
+		347F6E13379F9A532ABFCE18 /* Agent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "Agent.swift"; sourceTree = "<group>"; };
 		B6A9C24C8D0F73D3BFBC15AC /* Mailbox.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "Mailbox.swift"; sourceTree = "<group>"; };
 		C5C060188DE3271C02388864 /* InboxView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "InboxView.swift"; sourceTree = "<group>"; };
 		4B3A2459760848988852DB1D /* SkillReportView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "SkillReportView.swift"; sourceTree = "<group>"; };
@@ -231,6 +233,7 @@
 				B6BD242420D442C492CACC45 /* DiscussionReference.swift */,
 				8DA04E9B1A5C87F4F6B66B93 /* Inbox.swift */,
 				C5C060188DE3271C02388864 /* InboxView.swift */,
+				347F6E13379F9A532ABFCE18 /* Agent.swift */,
 				B6A9C24C8D0F73D3BFBC15AC /* Mailbox.swift */,
 				021CBBA70024000000000002 /* TranscriptText.swift */,
 				9A3DEF3E8AD94F20B7869134 /* SessionRail.swift */,
@@ -500,6 +503,7 @@
 				CFE761000000000000000002 /* SimulatorPointerChannel.swift in Sources */,
 				640BC23536F54150BC67B000 /* TablerIcon.swift in Sources */,
 				BFB1DA3F80C785395D9B719A /* CueApp.swift in Sources */,
+				913F5B13244DDB04A222D18A /* Agent.swift in Sources */,
 				B73C90751CE990844CB2943A /* Mailbox.swift in Sources */,
 				9E12330BD061764EB1245A03 /* InboxView.swift in Sources */,
 				CF017B337227420D90FD85BC /* SkillReportView.swift in Sources */,

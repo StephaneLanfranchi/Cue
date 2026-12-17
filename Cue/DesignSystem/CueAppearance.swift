@@ -1,5 +1,50 @@
 import SwiftUI
 
+/// Durations shared by the conversation, navigation and supporting panels.
+enum CueMotion {
+    static let dismiss = Animation.easeOut(duration: 0.10)
+    static let feedback = Animation.easeOut(duration: 0.12)
+    static let status = Animation.easeOut(duration: 0.14)
+    static let reveal = Animation.easeOut(duration: 0.16)
+    static let panel = Animation.easeOut(duration: 0.18)
+}
+
+/// Capture eligibility once per view identity. Scrolling or refreshing must never hide an existing row.
+struct CueEntrance: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var entering: Bool
+    let rise: CGFloat
+    let motion: Animation
+
+    init(enabled: Bool, rise: CGFloat = 0, motion: Animation = CueMotion.reveal) {
+        _entering = State(initialValue: enabled)
+        self.rise = rise
+        self.motion = motion
+    }
+
+    func body(content: Content) -> some View {
+        let hidden = entering && !reduceMotion
+        content
+            .opacity(hidden ? 0 : 1)
+            .offset(y: hidden ? rise : 0)
+            .onAppear {
+                guard entering else { return }
+                withAnimation(reduceMotion ? nil : motion) { entering = false }
+            }
+    }
+}
+
+enum CueTypography {
+    static var heading: NSFont {
+        NSFontManager.shared.convert(.preferredFont(forTextStyle: .title2), toHaveTrait: .boldFontMask)
+    }
+
+    static var message: NSFont {
+        let base = NSFont.preferredFont(forTextStyle: .title3)
+        return base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: base.pointSize) } ?? base
+    }
+}
+
 enum ReviewColor {
     // Surface and ink pairs from the Parcours prototype, with a matching light appearance.
     static let panel = adaptive(0x232321, 0xFAF9F6)
@@ -7,6 +52,7 @@ enum ReviewColor {
     static let hover = Color.primary.opacity(0.06)
     static let selected = adaptive(0x36342E, 0xE5E1D6)
     static let border = adaptive(0x45443E, 0xD5D1C8)
+    static let composerEdge = adaptive(0x67665F, 0xA7A49B)
     static let text = adaptive(0xF0EFE9, 0x24231F)
     static let body = adaptive(0xD1CEC6, 0x45433D)
     static let muted = adaptive(0xB3B0A7, 0x605D54)
@@ -32,26 +78,6 @@ enum ReviewColor {
     }
 
     static var rule: some View { Rectangle().fill(border).frame(height: 1) }
-}
-
-extension Agent {
-    var chatIcon: String {
-        switch self {
-        case .claude: "messages"
-        case .codex: "terminal-2"
-        case .gemini: "layers-intersect"
-        case .cursor: "code"
-        }
-    }
-
-    var chatColor: Color {
-        switch self {
-        case .claude: ReviewColor.claudeSeries
-        case .codex: ReviewColor.codexSeries
-        case .gemini: ReviewColor.gemini
-        case .cursor: ReviewColor.body
-        }
-    }
 }
 
 struct CuePageHeading: View {
@@ -92,5 +118,48 @@ struct WorkspaceRowStyle: ButtonStyle {
                 .opacity(!enabled ? 0.45 : (pressed ? 0.72 : 1))
                 .onHover { hovering = $0 }
         }
+    }
+}
+
+struct CueSearchField: View {
+    let prompt: String
+    @Binding var text: String
+    var focus: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 7) {
+            TablerIcon("search", size: 15).foregroundStyle(ReviewColor.muted)
+            TextField(prompt, text: $text).textFieldStyle(.plain).focused(focus)
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                    focus.wrappedValue = true
+                } label: { TablerIcon("circle-x", size: 15).frame(width: 24, height: 24) }
+                    .buttonStyle(WorkspaceRowStyle()).accessibilityLabel("Clear search").help(String(localized: "Clear search"))
+            }
+        }
+        .padding(.leading, 9).padding(.trailing, 4).frame(minHeight: 31)
+        .background(Color("DiscussionSurface"), in: RoundedRectangle(cornerRadius: 7))
+        .overlay {
+            RoundedRectangle(cornerRadius: 7)
+                .strokeBorder(focus.wrappedValue ? Color(nsColor: .keyboardFocusIndicatorColor) : ReviewColor.border,
+                              lineWidth: focus.wrappedValue ? 2 : 1)
+                .allowsHitTesting(false)
+        }
+    }
+}
+
+struct CuePrimaryAction: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.medium))
+            .padding(.horizontal, 12).frame(minHeight: 30)
+            .foregroundStyle(enabled ? ReviewColor.onSaffron : ReviewColor.muted)
+            .background(enabled ? ReviewColor.saffron : ReviewColor.button, in: RoundedRectangle(cornerRadius: 7))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(configuration.isPressed || reduceMotion ? nil : CueMotion.feedback, value: configuration.isPressed)
     }
 }

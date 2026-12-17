@@ -22,12 +22,42 @@ import sys
 import time
 
 provider = Path(sys.argv[0]).name
-prompt = sys.stdin.read()
+server = "app-server" in sys.argv
+def emit(**event):
+    print(json.dumps(event), flush=True)
+
+if server:
+    for line in sys.stdin:
+        msg = json.loads(line)
+        if msg["method"] == "initialized":
+            continue
+        if msg["method"] == "turn/start":
+            prompt = msg["params"]["input"][0]["text"]
+            emit(id=msg["id"], result={"turn":{"id":"active"}})
+            break
+        emit(id=msg["id"], result={"config":{}, "thread":{"id":"thread"}})
+elif "--input-format" in sys.argv:
+    prompt = json.loads(sys.stdin.readline())["message"]["content"]
+else:
+    prompt = sys.stdin.read()
 marker, = [value for value in ("FROM_CLAUDE", "FROM_CODEX", "FROM_APP") if value in prompt]
 project = Path.cwd()
 with (project / (provider + ".calls")).open("a") as calls:
     calls.write(marker + "\\n")
-if marker != "FROM_APP":
+if provider == "claude" and "CHECK_CONTEXT" in prompt:
+    assert "LONG_TASK" in prompt and '"assigned_to": ["Codex"]' in prompt
+    assert "Edit" not in sys.argv[sys.argv.index("--tools") + 1]
+if server and "LONG_TASK" in prompt:
+    for line in sys.stdin:
+        msg = json.loads(line)
+        assert msg["method"] == "turn/steer"
+        assert msg["params"]["expectedTurnId"] == "active"
+        emit(id=msg["id"], result={"turnId":"active"})
+        if "claude answered FROM_APP" in msg["params"]["input"][0]["text"]:
+            break
+    else:
+        sys.exit("Did not receive Claude's reply")
+elif marker != "FROM_APP":
     for _ in range(300):
         if (project / "release").exists():
             break
@@ -36,7 +66,11 @@ if marker != "FROM_APP":
         sys.exit("Timed out waiting for the two MCP clients to disconnect")
 
 answer = provider + " answered " + marker
-if provider == "codex":
+if server:
+    text = json.dumps({"message":answer,"cue_question":None})
+    emit(method="item/completed", params={"threadId":"thread","turnId":"active","item":{"type":"agentMessage","text":text}})
+    emit(method="turn/completed", params={"threadId":"thread","turn":{"id":"active","status":"completed"}})
+elif provider == "codex":
     if "--output-schema" in sys.argv:
         answer = json.dumps({"message": answer, "cue_question": None})
     Path(sys.argv[sys.argv.index("-o") + 1]).write_text(answer)
@@ -147,3 +181,29 @@ class MailDeliveryTests(unittest.TestCase):
                     session.kill()
                     raise
         self.assertEqual(session.returncode, 0)
+
+    def test_same_thread_conversation_while_codex_is_working(self):
+        launch = ("import sys; sys.path.insert(0, sys.argv[1]); import app_session; "
+                  "app_session.relay.APP = '/usr/bin/true'; app_session.main()")
+        with subprocess.Popen([sys.executable, "-IB", "-c", launch, str(relay.CODE)],
+                              stdin=subprocess.PIPE, env=self.environment, cwd=self.project) as session:
+            try:
+                self.wait_for(lambda: (self.file.parent / "relay.wake").exists(), "Missing wake FIFO")
+                def send(agent, body, **options):
+                    self.cli([relay.__file__, "--send-chat"], json.dumps(
+                        dict(project=str(self.project), thread="same", mode="address-" + agent, body=body, **options)))
+                send("codex", "FROM_APP LONG_TASK", intent="task")
+                self.wait_for(lambda: (self.project / "codex.calls").exists(), "Codex did not start")
+                send("claude", "FROM_APP CHECK_CONTEXT")
+                self.wait_for(lambda: len(self.deliveries()) >= 3, "Claude must respond while Codex is blocked")
+                self.assertEqual(self.deliveries()[2][:2], ("claude", "user"))
+                self.wait_for(lambda: len(self.deliveries()) == 4, "Missing Codex result")
+                self.assertEqual((self.project / "codex.calls").read_text().splitlines(), ["FROM_APP"])
+                with closing(sqlite3.connect(self.file)) as db:
+                    parents = db.execute("""SELECT json_extract(archive_metadata_json,'$.reply_to')
+                        FROM messages WHERE id>2 ORDER BY id""").fetchall()
+                    self.assertEqual(parents, [(2,), (1,)])
+            finally:
+                (self.project / "release").touch()
+                session.stdin.close()
+                session.wait(timeout=10)

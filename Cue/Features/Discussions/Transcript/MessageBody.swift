@@ -92,32 +92,32 @@ struct MarkdownParagraph: View {
     static func readingBlocks(_ chunk: String) -> [String] {
         let text = chunk.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
-        if text.contains("!["), text.contains("\n") {
-            let lines = text.components(separatedBy: "\n")
-            if lines.contains(where: { TranscriptMedia.markdownImage($0) != nil }) {
-                var blocks = [String]()
-                var prose = [String]()
-                for line in lines {
-                    if TranscriptMedia.markdownImage(line) != nil {
-                        blocks += readingBlocks(prose.joined(separator: "\n"))
-                        prose.removeAll(keepingCapacity: true)
-                        blocks.append(line)
-                    } else {
-                        prose.append(line)
-                    }
-                }
-                return blocks + readingBlocks(prose.joined(separator: "\n"))
-            }
-        }
         var blocks = [String]()
         var prose = [String]()
-        for part in text.components(separatedBy: "\n\n") {
-            if isTable(part.components(separatedBy: .newlines)) || heading(part) != nil {
-                if !prose.isEmpty { blocks.append(prose.joined(separator: "\n\n")); prose.removeAll() }
-                blocks.append(part)
-            } else { prose.append(part) }
+        func flushProse() {
+            let value = prose.joined(separator: "\n").trimmingCharacters(in: .newlines)
+            if !value.isEmpty { blocks.append(value) }
+            prose.removeAll(keepingCapacity: true)
         }
-        if !prose.isEmpty { blocks.append(prose.joined(separator: "\n\n")) }
+
+        for part in text.components(separatedBy: "\n\n") {
+            let lines = part.components(separatedBy: "\n")
+            if isTable(lines) {
+                flushProse()
+                blocks.append(part)
+                continue
+            }
+            if !prose.isEmpty { prose.append("") }
+            for line in lines {
+                if heading(line) != nil || (line.contains("![") && TranscriptMedia.markdownImage(line) != nil) {
+                    flushProse()
+                    blocks.append(line)
+                } else {
+                    prose.append(line)
+                }
+            }
+        }
+        flushProse()
         return blocks
     }
 

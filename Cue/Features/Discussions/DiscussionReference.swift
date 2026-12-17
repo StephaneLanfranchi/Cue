@@ -44,6 +44,15 @@ struct ReferenceMatch: Identifiable {
     let message: Message?
     var id: Location { chat.id }
 
+    var conversationText: String {
+        chat.messages.map { $0.displayAuthor + " — " + $0.body }.joined(separator: "\n\n")
+    }
+
+    func suggestedScope(for destination: Location) -> DiscussionReference.Scope {
+        guard let project = destination.projectID, project == id.projectID else { return .link }
+        return conversationText.utf8.count <= 60_000 ? .conversation : .passage
+    }
+
     var passage: String {
         guard let message else { return "" }
         let body = message.body
@@ -81,11 +90,11 @@ struct ReferencePreview: View {
     @State private var question = ""
     @State private var replyAgent: Agent
 
-    init(match: ReferenceMatch, recipients: [Agent], attach: @escaping (DiscussionReference) -> Void) {
+    init(match: ReferenceMatch, destination: Location, recipients: [Agent], attach: @escaping (DiscussionReference) -> Void) {
         self.match = match
         self.recipients = recipients
         self.attach = attach
-        _scope = State(initialValue: .link)
+        _scope = State(initialValue: match.suggestedScope(for: destination))
         _passage = State(initialValue: match.passage)
         let last = match.chat.messages.last(where: { $0.fromUser && $0.mode != nil })?.mode?.primary
         _replyAgent = State(initialValue: last.flatMap { ModelChoices.shared.installed.contains($0) ? $0 : nil } ?? ModelChoices.shared.installed.first ?? .claude)
@@ -95,7 +104,7 @@ struct ReferencePreview: View {
         let text: String = switch scope {
         case .link: ""
         case .passage: passage
-        case .conversation: match.chat.messages.map { $0.displayAuthor + " — " + $0.body }.joined(separator: "\n\n")
+        case .conversation: match.conversationText
         }
         let tooLong = text.utf8.count > 60000
         VStack(alignment: .leading, spacing: 14) {
@@ -128,7 +137,10 @@ struct ReferencePreview: View {
             }
             if tooLong { Text(String(localized: "This text is too long. Choose a shorter excerpt.")).foregroundStyle(ReviewColor.muted) }
             HStack {
-                ForEach(recipients) { AgentIdentityLabel($0).foregroundStyle(ReviewColor.muted).font(.callout) }
+                ViewThatFits(in: .horizontal) {
+                    HStack { ForEach(recipients) { AgentIdentityLabel($0).font(.callout) } }
+                    Text(String(localized: "\(recipients.count) recipients")).help(recipients.map(\.rawValue).joined(separator: ", "))
+                }.foregroundStyle(ReviewColor.muted)
                 Spacer()
                 Button(String(localized: "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(String(localized: "Attach")) {
@@ -136,7 +148,7 @@ struct ReferencePreview: View {
                                                sourceMessageID: match.chat.messages.first?.id, replyAgent: requestReply ? replyAgent : nil,
                                                question: requestReply ? question.trimmingCharacters(in: .whitespacesAndNewlines) : nil))
                     dismiss()
-                }.keyboardShortcut(.defaultAction).disabled(tooLong || (requestReply && !ModelChoices.shared.installed.contains(replyAgent)) || (scope == .passage && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                }.buttonStyle(CuePrimaryAction()).keyboardShortcut(.defaultAction).disabled(tooLong || (requestReply && !ModelChoices.shared.installed.contains(replyAgent)) || (scope == .passage && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }.padding(20).frame(width: 475).background(ReviewColor.panel).foregroundStyle(ReviewColor.text)
     }

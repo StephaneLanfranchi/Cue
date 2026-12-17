@@ -136,7 +136,7 @@ private struct DiscussionPlanObserver: ViewModifier {
                         displayedScope = scope
                         snapshot = latest
                     }
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(for: .milliseconds(500))
                 }
             }
     }
@@ -190,7 +190,12 @@ struct DiscussionPlanFooter: View {
                     ForEach(preview, id: \.self) { i in row(steps[i], next: i == next) }
                 }
                 if let latest = plan.parallel.first {
-                    let statuses = plan.parallel.filter { $0.request == latest.request }
+                    let batch = plan.parallel.filter { $0.request == latest.request }
+                    let statuses = Agent.allCases.compactMap { agent in
+                        let jobs = batch.filter { $0.agent == agent.rawValue }
+                        return jobs.first(where: { $0.status == "running" })
+                            ?? jobs.first(where: { $0.status != "completed" }) ?? jobs.first
+                    }
                     let heading = Label(String(localized: "Parallel work"), tabler: "git-branch", size: 14)
                     let agents = ForEach(statuses) { job in
                         AgentIdentityLabel(source: job.agent, title: job.agent + " · " + job.statusLabel, size: 12)
@@ -206,7 +211,8 @@ struct DiscussionPlanFooter: View {
                                 }
                                 VStack(alignment: .leading, spacing: 4) {
                                     heading
-                                    VStack(alignment: .leading, spacing: 3) { agents }
+                                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)],
+                                              alignment: .leading, spacing: 4) { agents }
                                         .padding(.leading, 20)
                                 }
                             }
@@ -221,7 +227,7 @@ struct DiscussionPlanFooter: View {
                     AgentIdentityLabel(source: working, title: String(localized: "\(working) is updating the plan…")).font(.caption).foregroundStyle(ReviewColor.muted)
                 }
                 if let error = plan.error {
-                    Text(error).font(.caption).foregroundStyle(ReviewColor.muted)
+                    Label(error, tabler: "alert-circle", size: 14).font(.callout).foregroundStyle(.red)
                 }
             }
             .animation(motion, value: plan.revision)
@@ -294,10 +300,10 @@ struct SharedPlanView: View {
             }
             if let working = state.working {
                 AgentIdentityLabel(source: working, title: String(localized: "\(working) is updating the plan…")).font(.callout)
-            } else if editing {
+            } else if editing && !ModelChoices.shared.installed.isEmpty {
                 Picker(String(localized: "Agent"), selection: $recipient) {
-                    ForEach(ModelChoices.shared.installed.filter(Agent.collaborators.contains)) { AgentIdentityLabel($0).tag($0) }
-                }.pickerStyle(.segmented)
+                    ForEach(ModelChoices.shared.installed) { AgentIdentityLabel($0).tag($0) }
+                }.pickerStyle(.menu)
                 TextField(String(localized: "Plan instructions"), text: $instruction, axis: .vertical)
                     .textFieldStyle(.roundedBorder).lineLimit(2...5)
                 Text(String(localized: "This agent will receive the plan and your instructions.")).font(.caption).foregroundStyle(ReviewColor.muted)
@@ -305,20 +311,20 @@ struct SharedPlanView: View {
                     Button(String(localized: "Cancel")) { editing = false }.buttonStyle(.borderless)
                     Spacer()
                     Button(String(localized: "Ask \(recipient.rawValue)"), action: submit)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(CuePrimaryAction())
                         .disabled(submitting || !ModelChoices.shared.installed.contains(recipient) || instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || instruction.count > 4000)
                 }
             } else if snapshot != nil {
                 Button {
-                    recipient = ModelChoices.shared.installed.first(where: Agent.collaborators.contains) ?? .claude
+                    recipient = ModelChoices.shared.installed.first ?? .claude
                     base = state.revision
                     editing = true
                 } label: {
                     Label(state.revision == 0 ? String(localized: "Create Plan…") : String(localized: "Update…"), tabler: "checklist", size: 15)
-                }.disabled(submitting)
+                }.disabled(submitting || ModelChoices.shared.installed.isEmpty)
             }
             if let detail = error ?? state.error {
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+                Label(detail, tabler: "alert-circle", size: 14).font(.callout).foregroundStyle(ReviewColor.saffron)
             }
         }
     }
@@ -403,10 +409,10 @@ private struct ParallelResultRow: View {
                             Text(verbatim: file.diff).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                         }.frame(maxHeight: 210)
                         Button(file.applied ? String(localized: "Applied") : String(localized: "Apply to Project")) { apply(file) }
-                            .disabled(file.applied || applying != nil)
+                            .disabled(job.status != "ready" || file.applied || applying != nil)
                     }
                 }
-                if let error { Text(error).font(.callout).foregroundStyle(.secondary) }
+                if let error { Label(error, tabler: "alert-circle", size: 14).font(.callout).foregroundStyle(.red) }
             }.frame(maxWidth: .infinity, alignment: .leading)
                 .task(id: job) { await refresh() }
         } label: {

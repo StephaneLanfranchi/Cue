@@ -108,7 +108,16 @@ def register(db, project, required):
         return project_id
 
 
-def publish(db, project, sender, recipients, body, *, subject=None, parent=None, thread=None, topic=None, origin_request=None):
+def submitted_message(db, project, sender, thread, submission):
+    row = db.execute("""SELECT m.id FROM messages m JOIN agents a ON a.id=m.sender_id
+                        WHERE m.project_id=? AND m.thread_id=? AND a.name=?
+                        AND json_extract(m.archive_metadata_json,'$.cue_submission')=? LIMIT 1""",
+                     (_project_id(db, project), thread, sender, submission)).fetchone()
+    return row[0] if row else None
+
+
+def publish(db, project, sender, recipients, body, *, subject=None, parent=None, thread=None, topic=None,
+            origin_request=None, intent=None, submission=None):
     if not recipients or isinstance(recipients, str):
         raise ValueError(tr("Choose at least one recipient."))
     with _write(db):
@@ -121,8 +130,15 @@ def publish(db, project, sender, recipients, body, *, subject=None, parent=None,
                 raise ValueError(tr("The address {0} is unavailable in this project.").format(name))
         sender_id = agents[sender]
         metadata = {"cue_request": origin_request} if origin_request is not None else {}
+        if submission is not None:
+            # Check under the same write lock as insertion. Identical texts can be intentional.
+            previous = submitted_message(db, project, sender, thread, submission)
+            if previous is not None:
+                return previous
+            metadata["cue_submission"] = submission
         if parent is not None:
-            original = db.execute("SELECT subject,thread_id,topic FROM messages WHERE project_id=? AND id=?",
+            original = db.execute("""SELECT subject,thread_id,topic,json_extract(archive_metadata_json,'$.cue_intent')
+                                  FROM messages WHERE project_id=? AND id=?""",
                                   (project_id, parent)).fetchone()
             if original is None:
                 raise ValueError(tr("The message to reply to is unavailable in this project."))
@@ -131,7 +147,7 @@ def publish(db, project, sender, recipients, body, *, subject=None, parent=None,
                                   (project_id, sender_id, parent)).fetchone()
             if existing:
                 return existing[0]
-            parent_subject, parent_thread, topic = original
+            parent_subject, parent_thread, topic, intent = original
             thread = parent_thread or str(parent)
             if subject is None:
                 subject = parent_subject if parent_subject.lower().startswith("re:") else f"Re: {parent_subject}"
@@ -146,6 +162,8 @@ def publish(db, project, sender, recipients, body, *, subject=None, parent=None,
                 if existing[1:] != (subject or "", body) or destinations != {agents[name] for name in addresses}:
                     raise ValueError(tr("This identifier already belongs to another request."))
                 return existing[0]
+        if intent:
+            metadata["cue_intent"] = intent
         message_id = db.execute("""INSERT INTO messages(project_id,sender_id,thread_id,topic,subject,body_md,
                                 created_ts,archive_metadata_json,recipients_json) VALUES(?,?,?,?,?,?,?,?,?)""",
                                 (project_id, sender_id, thread, topic, subject or "", body, time.time_ns() // 1000,

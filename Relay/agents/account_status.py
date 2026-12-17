@@ -18,6 +18,7 @@ ROOT = Path.home() / "Library/Application Support/Cue/Relay"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # the app runs Python in isolated mode
 from runtime_events import CLAUDE_READ_TOOLS, command_activity  # noqa: E402
 from localization import tr
+from agents.catalog import BY_NAME, MODEL_PREFIXES, accepts_model
 
 # Control requests answer without a model turn. Hooks and MCP servers stay off so a
 # reading neither runs the user's automations nor starts servers.
@@ -435,7 +436,7 @@ def timeout(*_):
 
 
 def agent_models(agent):
-    command = {"Claude Code": "claude", "Codex": "codex", "Gemini": "gemini", "Cursor Agent": "cursor-agent"}[agent]
+    command = BY_NAME[agent].command
     if not shutil.which(command):
         return {"installed": False, "models": []}
     models = {}
@@ -454,6 +455,13 @@ def agent_models(agent):
                     models[key] = key
             if configured := os.environ.get("GEMINI_MODEL"):
                 models[configured] = configured
+        elif command == "opencode":
+            result = subprocess.run([command, "models", "--standalone"], stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, timeout=9, check=True)
+            for line in result.stdout.splitlines():
+                key = line.strip()
+                if re.fullmatch(r"[\w.-]+/[\w./:-]+", key):
+                    models[key] = key
         elif agent == "Cursor Agent":
             result = subprocess.run([command, "--list-models"], stdin=subprocess.DEVNULL,
                                     capture_output=True, text=True, timeout=9, check=True)
@@ -464,7 +472,7 @@ def agent_models(agent):
                     models[match[1]] = match[2]
             if not models:
                 return {"installed": True, "models": [], "issue": tr("Cursor does not report any models for this account.")}
-        else:
+        elif agent == "Codex":
             with codex_rpc("--listen", "stdio://") as request:
                 cursor = None
                 while True:
@@ -481,12 +489,27 @@ def agent_models(agent):
     return {"installed": True, "models": [{"id": key, "title": title} for key, title in models.items()]}
 
 
+def agent_catalogs(command):
+    # One discovery per executable, even when it serves several recipients.
+    agents = [agent.name for agent in BY_NAME.values() if agent.command == command]
+    primary = next(name for name in agents if name not in MODEL_PREFIXES)
+    catalog = agent_models(primary)
+    result = {primary: catalog}
+    for agent in agents:
+        if agent in MODEL_PREFIXES:
+            models = [item for item in catalog["models"] if accepts_model(agent, item["id"])]
+            result[agent] = {"installed": bool(models), "models": models}
+            if not models and catalog["installed"]:
+                result[agent]["issue"] = catalog.get("issue") or tr("Connect a matching model in OpenCode.")
+    return result
+
+
 def main():
     signal.signal(signal.SIGALRM, timeout)
-    if len(sys.argv) == 3 and sys.argv[1] == "--agent-models":
+    if len(sys.argv) == 3 and sys.argv[1] == "--agent-catalogs":
         signal.alarm(12)
         try:
-            print(json.dumps(agent_models(sys.argv[2])))
+            print(json.dumps(agent_catalogs(sys.argv[2])))
         finally:
             signal.alarm(0)
         return
