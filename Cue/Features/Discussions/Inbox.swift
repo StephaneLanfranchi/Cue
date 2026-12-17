@@ -134,6 +134,10 @@ struct NotificationDestination: Identifiable, Equatable {
         ModelChoices.shared.values.merging(preferences[id.pinKey]?.modelOverrides ?? [:]) { _, local in local }
     }
 
+    func modelOverride(for agent: Agent, in id: Location) -> String? {
+        preferences[id.pinKey]?.modelOverrides?[agent.rawValue]
+    }
+
     func setModel(_ model: String?, for agent: Agent, in id: Location) {
         var overrides = preferences[id.pinKey]?.modelOverrides ?? [:]
         overrides[agent.rawValue] = model
@@ -330,25 +334,29 @@ struct NotificationDestination: Identifiable, Equatable {
         }
         if let (passage, thread) = pendingNotification {
             pendingNotification = nil
-            archivedNotification = nil
-            notificationDestination = nil
-            notificationError = nil
-            guard let message = current.messages.first(where: { $0.id == passage.message }) else {
-                notificationError = String(localized: "The excerpt for this notification is unavailable.")
-                return
-            }
-            let target = location(for: message)
-            guard (thread.isEmpty || target.pinKey == thread), !hiddenProjects.contains(message.projectID), !isRemoved(target) else {
-                notificationError = String(localized: "This conversation is unavailable in Cue.")
-                return
-            }
-            let destination = NotificationDestination(location: target, passage: passage)
-            if isArchived(target) {
-                archivedNotification = destination
-            } else {
-                selected = target
-                notificationDestination = destination
-            }
+            reveal(passage, thread: thread)
+        }
+    }
+
+    func reveal(_ passage: NotificationPassage, thread: String = "") {
+        archivedNotification = nil
+        notificationDestination = nil
+        notificationError = nil
+        guard let message = previous?.messages.first(where: { $0.id == passage.message }) else {
+            notificationError = String(localized: "The excerpt for this notification is unavailable.")
+            return
+        }
+        let target = location(for: message)
+        guard (thread.isEmpty || target.pinKey == thread), !hiddenProjects.contains(message.projectID), !isRemoved(target) else {
+            notificationError = String(localized: "This conversation is unavailable in Cue.")
+            return
+        }
+        let destination = NotificationDestination(location: target, passage: passage)
+        if isArchived(target) {
+            archivedNotification = destination
+        } else {
+            selected = target
+            notificationDestination = destination
         }
     }
 

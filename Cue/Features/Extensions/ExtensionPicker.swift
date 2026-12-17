@@ -51,8 +51,9 @@ struct MailExtension: Codable, Identifiable, Hashable, Sendable {
 }
 
 enum ExtensionCatalog {
-    static func load(agent: String, project: String) async throws -> [MailExtension] {
-        return try await installed(source: agent, project: project)
+    static func load(agent: Agent, project: String) async throws -> [MailExtension] {
+        guard let source = agent.skillSource else { return [] }
+        return try await installed(source: source, project: project)
     }
 
     static func installed(source: String, project: String) async throws -> [MailExtension] {
@@ -109,9 +110,9 @@ struct ExtensionPicker: View {
     @State private var removal: MailExtension?
     @State private var installingPlugin = false
 
-    private let sources = ["Claude Code", "Codex", "Cursor", "Gemini CLI", "Visual Studio Code", "Xcode"]
+    private var sources: [String] { skillSources + ["Visual Studio Code", "Xcode"] }
     private let editorSources = ["Cursor", "Visual Studio Code"]
-    private let skillSources = ["Claude Code", "Codex", "Cursor", "Gemini CLI"]
+    private let skillSources = Agent.allCases.compactMap(\.skillSource)
 
     private var matches: [MailExtension] {
         entries.filter { item in
@@ -375,8 +376,8 @@ struct ExtensionPicker: View {
                         let order = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
                         if order != .orderedSame { return order == .orderedAscending }
                         if lhs.source == rhs.source { return lhs.id < rhs.id }
-                        if lhs.source == initialAgent.rawValue { return true }
-                        if rhs.source == initialAgent.rawValue { return false }
+                        if lhs.source == initialAgent.skillSource { return true }
+                        if rhs.source == initialAgent.skillSource { return false }
                         return (lhs.source ?? "") < (rhs.source ?? "")
                     }
                 } else { unavailable.append(name) }

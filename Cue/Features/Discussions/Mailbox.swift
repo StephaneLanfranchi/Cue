@@ -1,32 +1,20 @@
 import Foundation
 import SQLite3
 
-enum Agent: String, CaseIterable, Identifiable, Codable {
-    case claude = "Claude Code"
-    case codex = "Codex"
-    case gemini = "Gemini"
-    case cursor = "Cursor Agent"
+extension Agent {
+    // Only compiled catalog constants enter the mailbox filters.
+    fileprivate static let mailboxPrograms = (allCases.map(\.program) + ["cue-user"]).map { "'\($0)'" }.joined(separator: ",")
+    fileprivate static let byProgram = Dictionary(uniqueKeysWithValues: allCases.map { ($0.program, $0) })
     static let collaborators: [Agent] = [.claude, .codex]
-    var id: Self { self }
-    var command: String {
-        switch self { case .claude: "claude"; case .codex: "codex"; case .gemini: "gemini"; case .cursor: "cursor-agent" }
+    var peer: Self? {
+        guard Self.collaborators.contains(self) else { return nil }
+        return Self.collaborators.first { $0 != self }
     }
-    var program: String {
-        switch self { case .claude: "claude-code"; case .codex: "codex-cli"; case .gemini: "gemini-cli"; case .cursor: "cursor-agent" }
-    }
-    var address: String {
-        mention.lowercased()
-    }
-    var mention: String {
-        switch self { case .claude: "Claude"; case .codex: "Codex"; case .gemini: "Gemini"; case .cursor: "Cursor" }
-    }
-    var other: Self { self == .claude ? .codex : .claude }
 }
 
 struct ChatMode: RawRepresentable, Hashable {
     let rawValue: String
     let turns: [Agent]
-
     private static let legacy: [String: [Agent]] = [
         "claude": [.claude], "codex": [.codex], "duo": [.claude, .codex], "duo-codex": [.codex, .claude],
         "consult-claude": [.claude, .codex, .claude], "consult-codex": [.codex, .claude, .codex]
@@ -34,10 +22,9 @@ struct ChatMode: RawRepresentable, Hashable {
 
     /// Decodes the compact recipient list stored with a conversation.
     init?(topicMode: String) {
-        let codes: [Character: Agent] = ["1": .claude, "2": .codex, "3": .gemini, "4": .cursor]
         let suffix = topicMode.dropFirst("group-".count)
         if topicMode.hasPrefix("group-"), let first = suffix.first, first.isNumber {
-            let members = suffix.compactMap { codes[$0] }
+            let members = suffix.compactMap { code in Agent.allCases.first { $0.topicCode == code } }
             guard members.count >= 2, members.count == suffix.count,
                   Agent.allCases.filter(members.contains) == members else { return nil }
             self.init(recipients: members)
@@ -49,11 +36,18 @@ struct ChatMode: RawRepresentable, Hashable {
     init?(rawValue: String) {
         if let legacyTurns = Self.legacy[rawValue] {
             turns = legacyTurns
-        } else if let agent = Agent.allCases.first(where: { rawValue == "address-" + $0.mention.lowercased() }) {
+        } else if rawValue.hasPrefix("consult-") {
+            let codes = rawValue.dropFirst("consult-".count)
+            guard codes.count == 2,
+                  let lead = Agent.allCases.first(where: { $0.topicCode == codes.first }),
+                  let peer = Agent.allCases.first(where: { $0.topicCode == codes.last }),
+                  lead != peer else { return nil }
+            turns = [lead, peer, lead]
+        } else if let agent = Agent.allCases.first(where: { rawValue == "address-" + $0.address }) {
             turns = [agent]
         } else {
             let ids = rawValue.dropFirst("group-".count).split(separator: "+")
-            let members = Agent.allCases.filter { ids.contains(Substring($0.mention.lowercased())) }
+            let members = Agent.allCases.filter { ids.contains(Substring($0.address)) }
             guard members.count > 1, rawValue == Self.groupKey(members) else { return nil }
             turns = members
         }
@@ -61,18 +55,17 @@ struct ChatMode: RawRepresentable, Hashable {
     }
 
     private static func groupKey(_ members: [Agent]) -> String {
-        "group-" + members.map { $0.mention.lowercased() }.joined(separator: "+")
+        "group-" + members.map { $0.address }.joined(separator: "+")
     }
 
-    init(addressing agent: Agent, consult: Bool) {
-        let consultation = consult && Agent.collaborators.contains(agent)
-        self.init(rawValue: (consultation ? "consult-" : "address-") + agent.mention.lowercased())!
+    init(addressing agent: Agent) {
+        self.init(rawValue: "address-" + agent.address)!
     }
 
     init?(recipients: [Agent]) {
         let members = Agent.allCases.filter(recipients.contains)
         guard let first = members.first else { return nil }
-        if members.count == 1 { self.init(addressing: first, consult: false) }
+        if members.count == 1 { self.init(addressing: first) }
         else { self.init(rawValue: Self.groupKey(members)) }
     }
 
@@ -81,11 +74,8 @@ struct ChatMode: RawRepresentable, Hashable {
     var recipients: [Agent] { Agent.allCases.filter(turns.contains) }
     var isGroup: Bool { rawValue.hasPrefix("group-") }
     var isConsultation: Bool { rawValue.hasPrefix("consult-") }
-    var wasAddressedDirectly: Bool { rawValue == "address-claude" || rawValue == "address-codex" }
-
-    static let addressGemini = Self(addressing: .gemini, consult: false)
-    static let addressCursor = Self(addressing: .cursor, consult: false)
-
+    var reviewer: Agent? { isConsultation ? turns[1] : nil }
+    var receiptReader: Agent? { rawValue.hasPrefix("address-") ? primary.peer : nil }
 }
 
 struct Project: Identifiable, Equatable {
@@ -129,9 +119,18 @@ struct Message: Identifiable, Equatable {
     var location: Location { .thread(projectID, thread) }
     var references: [DiscussionReference] = []
     var prerequisites: [String: [String]] = [:]
+    var deliveryOrder: [Agent] = []
+    var progressOrder: [Agent] {
+        guard mode?.isGroup == true, deliveryOrder.isEmpty else { return deliveryOrder }
+        // Older messages have no saved order. Keep the first occurrence of each mention.
+        var seen = Set<Agent>()
+        return ComposerToken.addressees(in: body).filter { seen.insert($0).inserted }
+    }
     var skillNames: [Agent: String] = [:]
     var peerRecipient: Agent?
     var delegationOrigin: Int?
+    var peerFailure: String?
+    var isTask = false
     var fromUser: Bool { author == "Vous" || author == "You" }
     var displayAuthor: String { fromUser ? String(localized: "You") : author }
 }
@@ -144,7 +143,8 @@ struct Conversation: Identifiable {
 
     func pendingRequest(where include: (Message) -> Bool) -> Int? {
         let children = Dictionary(grouping: messages.compactMap { message in message.parent.map { ($0, message.id) } }, by: { $0.0 })
-        for question in messages.reversed() where question.parent == nil && question.delegationOrigin == nil && include(question) {
+        for question in messages.reversed() where question.parent == nil && question.delegationOrigin == nil
+            && question.peerFailure == nil && include(question) {
             if let mode = question.mode, mode.isGroup {
                 let authors = Set(messages.lazy.filter { $0.parent == question.id }.map(\.author))
                 if !mode.recipients.allSatisfy({ authors.contains($0.rawValue) }) { return question.id }
@@ -259,6 +259,7 @@ struct StoredRequests {
         let project, thread: String
         let references: [DiscussionReference]
         let prerequisites: [String: [String]]?
+        let deliveryOrder: [String]?
         let messageBody, messageTitle, originTitle: String?
         let skillNames: [String: String]?
     }
@@ -308,18 +309,19 @@ actor Mailbox {
             EXISTS (SELECT 1 FROM message_recipients receipt JOIN agents reader ON reader.id=receipt.agent_id
               WHERE receipt.message_id=m.id AND reader.program IN ('claude-code','codex-cli')
               AND reader.id<>m.sender_id AND receipt.read_ts IS NOT NULL),
-            json_extract(m.archive_metadata_json,'$.cue_request')
+            json_extract(m.archive_metadata_json,'$.cue_request'),f.detail,json_extract(m.archive_metadata_json,'$.cue_intent')='task'
             FROM messages m JOIN agents a ON a.id=m.sender_id
-            WHERE a.program IN ('codex-cli','claude-code','gemini-cli','cursor-agent','cue-user')
+            LEFT JOIN peer_failures f ON f.request_id=m.id
+            WHERE a.program IN (\(Agent.mailboxPrograms))
             AND coalesce(m.topic,'') <> 'cue-system'
             AND EXISTS (SELECT 1 FROM message_recipients r JOIN agents b ON b.id=r.agent_id
-              WHERE m.id=r.message_id AND r.kind='to' AND b.id<>a.id AND b.program IN ('codex-cli','claude-code','gemini-cli','cursor-agent','cue-user'))
+              WHERE m.id=r.message_id AND r.kind='to' AND b.id<>a.id AND b.program IN (\(Agent.mailboxPrograms)))
             ORDER BY m.id
             """) { row in
             func text(_ i: Int32) -> String { String(cString: sqlite3_column_text(row, i)) }
             func number(_ i: Int32) -> Int { Int(sqlite3_column_int64(row, i)) }
             let program = text(5)
-            let author = Agent.allCases.first { $0.program == program }?.rawValue ?? "You"
+            let author = Agent.byProgram[program]?.rawValue ?? "You"
             let topic = text(8)
             if program == "cue-user", topic.hasSuffix("--ref1") {
                 let parts = topic.components(separatedBy: "--")
@@ -331,10 +333,12 @@ actor Mailbox {
                 body: stored?.messageBody ?? text(4), author: author, date: Date(timeIntervalSince1970: Double(number(6)) / 1_000_000),
                 parent: sqlite3_column_type(row, 7) == SQLITE_NULL ? nil : number(7),
                 readerConfirmed: number(9) != 0, mode: ChatMode(topicMode: String(topic.components(separatedBy: "--")[0].dropFirst("mac-chat-".count))), references: stored?.references ?? [], prerequisites: stored?.prerequisites ?? [:],
+                deliveryOrder: (stored?.deliveryOrder ?? []).compactMap { address in Agent.allCases.first { $0.address == address } },
                 skillNames: Dictionary(uniqueKeysWithValues: (stored?.skillNames ?? [:]).compactMap { key, name in
                     Agent(rawValue: key).map { ($0, name) }
-                }), peerRecipient: topic.hasPrefix("cue-peer-") ? Agent(rawValue: author)?.other : nil,
-                delegationOrigin: sqlite3_column_type(row, 10) == SQLITE_NULL ? nil : number(10)))
+                }), peerRecipient: topic.hasPrefix("cue-peer-") ? Agent(rawValue: author)?.peer : nil,
+                delegationOrigin: sqlite3_column_type(row, 10) == SQLITE_NULL ? nil : number(10),
+                peerFailure: sqlite3_column_type(row, 11) == SQLITE_NULL ? nil : text(11), isTask: number(12) != 0))
         }
         if !requestIndexByTicket.isEmpty {
             var replies: [Int: [Message]] = [:]

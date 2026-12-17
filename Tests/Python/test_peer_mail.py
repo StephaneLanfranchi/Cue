@@ -119,7 +119,7 @@ class ExternalPeerTests(unittest.TestCase):
         with closing(relay.open_mailbox()) as db:
             relay.prepare_project(db, self.project, [relay.CODEX, relay.CLAUDE])
             origin = mail_store.publish(db, self.project, relay.USER, [relay.CODEX], "Confie la lecture à Claude.",
-                                        thread="discussion", topic="mac-chat-address-codex")
+                                        thread="discussion", topic="mac-chat-address-codex", intent="task")
         args = {"body": "Vérifie le lot B."}
         saved = peer.call(peer.SEND, args, self.project, relay.CODEX, "a" * 32, origin)
         self.assertEqual(saved, peer.call(peer.SEND, args, self.project, relay.CODEX, "b" * 32, origin))
@@ -127,6 +127,12 @@ class ExternalPeerTests(unittest.TestCase):
             number, thread = db.execute("SELECT id,thread_id FROM messages WHERE topic=?", (peer.TOPIC + saved["ticket"],)).fetchone()
             self.assertEqual(thread, "discussion")
             mail_store.publish(db, self.project, relay.CLAUDE, [relay.CODEX], "Iris-42", parent=number)
+            shared = relay.shared_messages(db, self.project, "discussion", 0)
+            self.assertEqual([row["text"] for row in shared[1:]], ["Vérifie le lot B.", "Iris-42"])
+            self.assertEqual(shared[1]["assigned_to"], ["Claude Code"])
+            self.assertEqual(shared[2]["reply_to"], number)
+            self.assertEqual([row["text"] for row in relay.shared_messages(db, self.project, "discussion", origin)],
+                             ["Iris-42"])
             self.assertEqual(peer.await_reply(db, self.project, relay.CODEX, relay.CLAUDE, saved["ticket"], 0, origin)["reply"], "Iris-42")
             with self.assertRaises(ValueError):
                 peer.await_reply(db, self.project, relay.CODEX, relay.CLAUDE, saved["ticket"], 0, origin + 1)
@@ -139,3 +145,25 @@ class ExternalPeerTests(unittest.TestCase):
         self.assertTrue(denied["isError"])
         self.assertFalse(peer.relay.MAILBOX.exists())
         self.wake.assert_not_called()
+
+    def test_live_context_is_limited_to_public_messages_in_the_same_thread(self):
+        relay = peer.relay
+        with closing(relay.open_mailbox()) as db:
+            relay.prepare_project(db, self.project, list(relay.NAMES))
+            def send(body, owner=relay.CODEX, thread="A", intent="reply"):
+                return mail_store.publish(db, self.project, relay.USER, [owner], body,
+                                          thread=thread, topic="mac-chat-address-" + owner, intent=intent)
+            private = send("Private", intent=None)
+            origin = send("Task", intent="task")
+            send("Other thread", thread="B")
+            self.assertEqual(peer.call(peer.READ, {}, self.project, relay.CODEX, "", origin)["messages"], [])
+            later = send("Question", relay.CLAUDE)
+            mail_store.publish(db, self.project, relay.CLAUDE, [relay.USER], "Answer", parent=later)
+            history = peer.call(peer.READ, {}, self.project, relay.CODEX, "", origin)["messages"]
+            self.assertEqual([entry["text"] for entry in history], ["Question", "Answer"])
+            self.assertEqual(history[1]["reply_to"], later)
+            self.assertEqual(history[0]["assigned_to"], ["Claude Code"])
+            with self.assertRaises(ValueError):
+                peer.call(peer.READ, {}, self.project, relay.CLAUDE, "", origin)
+            with self.assertRaises(ValueError):
+                peer.call(peer.READ, {}, self.project, relay.CODEX, "", private)

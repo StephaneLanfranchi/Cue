@@ -22,9 +22,10 @@ AGENTS = {"claude": relay.CLAUDE, "codex": relay.CODEX}
 TOPIC = "cue-peer-"
 SEND = "send_peer_message"
 AWAIT = "await_peer_reply"
+READ = "read_shared_discussion"
 
 
-def tools_for(project):
+def tools_for(project, origin=None):
     path = {"type": "string", "description": "Absolute path of the project in this conversation."}
     definitions = [
         (SEND, "Send a read-only request to the other agent. Keep the returned ticket and call "
@@ -35,9 +36,12 @@ def tools_for(project):
          {"ticket": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
           "timeout_seconds": {"type": "integer", "minimum": 0, "maximum": 30, "default": 20}}, "ticket"),
     ]
+    if origin is not None:
+        definitions.append((READ, "Read recent messages in this shared discussion. Only your assigned request requires a reply.",
+                            {}, None))
     return [{"name": name, "description": description,
              "inputSchema": {"type": "object", "properties": dict(fields, project=path),
-                             "required": [argument] if project else [argument, "project"],
+                             "required": ([argument] if argument else []) + ([] if project else ["project"]),
                              "additionalProperties": False}} for name, description, fields, argument in definitions]
 
 
@@ -104,6 +108,14 @@ def call(name, arguments, configured, sender, ticket, origin=None):
         raise ValueError("Expected tool arguments.")
     project = project_for(configured, arguments.get("project"))
     recipient = relay.CODEX if sender == relay.CLAUDE else relay.CLAUDE
+    if name == READ and origin is not None and not arguments.keys() - {"project"}:
+        with closing(relay.open_mailbox()) as db:
+            incoming = relay.message(db, relay.USER, sender,
+                "m.id=? AND m.topic GLOB 'mac-chat-address-*' AND json_extract(m.archive_metadata_json,'$.cue_intent') IS NOT NULL",
+                (origin,), project)
+            if not incoming:
+                raise ValueError(tr("The originating request is unavailable to this agent."))
+            return {"request": origin, "messages": relay.shared_messages(db, project, incoming[3], origin)}
     if name == AWAIT:
         if arguments.keys() - {"ticket", "timeout_seconds", "project"}:
             raise ValueError("Unexpected await_peer_reply argument.")
@@ -118,18 +130,23 @@ def call(name, arguments, configured, sender, ticket, origin=None):
         raise ValueError("Provide a non-empty message and subject.")
     with closing(relay.open_mailbox()) as db:
         thread = TOPIC + ticket
+        intent = None
         if origin is not None:
             incoming = relay.message(db, relay.USER, sender, "m.id=? AND m.topic LIKE 'mac-chat-address-%'",
                                      (origin,), project)
             if not incoming:
                 raise ValueError(tr("The originating request is unavailable to this agent."))
             thread = incoming[3] or str(origin)
+            if db.execute("""SELECT 1 FROM messages WHERE id=?
+                             AND json_extract(archive_metadata_json,'$.cue_intent') IS NOT NULL""", (origin,)).fetchone():
+                intent = "peer"
             # A resumed agent may repeat an already delivered task with a new MCP session.
             key = json.dumps([origin, sender, subject, body], ensure_ascii=False).encode()
             ticket = hashlib.blake2b(key, digest_size=16).hexdigest()
         relay.prepare_project(db, project, [sender, recipient])
         request_id = mail_store.publish(db, project, sender, [recipient], body,
-                                        subject=subject, thread=thread, topic=TOPIC + ticket, origin_request=origin)
+                                        subject=subject, thread=thread, topic=TOPIC + ticket,
+                                        origin_request=origin, intent=intent)
     return {"ticket": ticket, "status": "pending", **wake(request_id)}
 
 
@@ -138,8 +155,18 @@ def rpc_error(code, message):
 
 
 def serve(sender, project, origin=None):
-    initialized = False
     session_key = secrets.token_bytes(32)
+
+    def invoke(name, arguments, identifier):
+        # The same RPC retried in this session maps to the same persisted request.
+        ticket = hashlib.blake2b(json.dumps(identifier).encode(), key=session_key, digest_size=16).hexdigest()
+        return call(name, arguments, project, sender, ticket, origin)
+
+    serve_tools("cue-peer", tools_for(project, origin), invoke)
+
+
+def serve_tools(server, definitions, invoke):
+    initialized = False
     for line in sys.stdin.buffer:
         identifier = None
         try:
@@ -167,18 +194,16 @@ def serve(sender, project, origin=None):
                         initialized = True
                         payload = {"result": {"protocolVersion": version if version in PROTOCOLS else PROTOCOLS[0],
                                               "capabilities": {"tools": {}},
-                                              "serverInfo": {"name": "cue-peer", "version": "1.0"}}}
+                                              "serverInfo": {"name": server, "version": "1.0"}}}
                 elif method == "ping":
                     payload = {"result": {}}
                 elif not initialized:
                     payload = rpc_error(-32002, "Initialize this server first")
                 elif method == "tools/list":
-                    payload = {"result": {"tools": tools_for(project)}}
-                elif method == "tools/call" and params.get("name") in (SEND, AWAIT):
-                    # The same RPC retried in this session maps to the same persisted request.
-                    ticket = hashlib.blake2b(json.dumps(identifier).encode(), key=session_key, digest_size=16).hexdigest()
+                    payload = {"result": {"tools": definitions}}
+                elif method == "tools/call" and any(tool["name"] == params.get("name") for tool in definitions):
                     try:
-                        value = call(params["name"], params.get("arguments", {}), project, sender, ticket, origin)
+                        value = invoke(params["name"], params.get("arguments", {}), identifier)
                         result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False)}]}
                     except (ValueError, RuntimeError, sqlite3.Error, OSError) as error:
                         result = {"isError": True, "content": [{"type": "text", "text": str(error)}]}

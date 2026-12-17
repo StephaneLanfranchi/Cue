@@ -1,15 +1,6 @@
 import SwiftUI
 
 extension Agent {
-    init?(displayName: String) {
-        switch displayName {
-        case "Cursor": self = .cursor
-        case "Gemini CLI": self = .gemini
-        case "Claude": self = .claude
-        default: self.init(rawValue: displayName)
-        }
-    }
-
     var chatImage: NSImage? { NSImage(named: "tabler-" + chatIcon) }
 
     var menuIcon: NSImage? {
@@ -32,6 +23,16 @@ struct AgentIcon: View {
         TablerIcon(agent.chatIcon, size: size)
             .foregroundStyle(agent.chatColor)
             .accessibilityHidden(true)
+    }
+}
+
+struct AgentMark: View {
+    let agent: Agent
+
+    var body: some View {
+        AgentIcon(agent, size: 18)
+            .padding(7)
+            .background(agent.chatColor.opacity(0.11), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

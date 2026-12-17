@@ -3,6 +3,7 @@ import os
 import sqlite3
 import time
 import unittest
+from types import SimpleNamespace
 
 from planning import step_assignments as assignments
 from shared_plan import SCHEMA, parse_steps
@@ -15,6 +16,7 @@ class PlanAssignmentTests(unittest.TestCase):
         self.db.execute(SCHEMA)
         self.db.execute("CREATE TABLE turns(id,project,agent,request_id,status)")
         self.db.execute("INSERT INTO turns VALUES('turn','/demo','Codex',42,'running')")
+        assignments.bind(self.db, SimpleNamespace(id="turn", agent="Codex"), "shared", {"Claude Code": "", "Codex": ""})
         self.steps = [{"title": "Implémenter", "status": "doing"}, {"title": "Tester", "status": "todo"}]
         for thread in ("shared", "private"):
             self.db.execute("INSERT INTO cue_plan_updates VALUES(?,?,?,?,?,?,?,?,NULL)",

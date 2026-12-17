@@ -8,6 +8,52 @@ import shared_plan as plan
 
 
 class SharedPlanTests(unittest.TestCase):
+    def edit(self, *steps):
+        revision = self.db.execute("SELECT max(revision) FROM cue_plan_updates").fetchone()[0] or 0
+        req = dict(self.req, id=str(uuid4()), base=revision)
+        with patch.object(plan, "request_plan", return_value=json.dumps(steps)):
+            plan.update(self.db, req)
+        return json.loads(self.db.execute("SELECT steps FROM cue_plan_updates WHERE revision=?", (revision+1,)).fetchone()[0])
+
+    def test_equivalent_titles_preserve_owners_and_locked_job_identity(self):
+        self.db.execute(plan.SCHEMA)
+        first = dict(self.step, title="Re\u0301sume\u0301  client", assignee="Codex", status="doing")
+        other = dict(self.step, title="Resume client", assignee="Claude Code")
+        self.edit(first, other)
+        plan.parallel_steps.prepare(self.db)
+        self.db.execute("""INSERT INTO parallel_steps(project,thread,request,agent,title,instruction,model,status)
+            VALUES(?,?,1,'Codex',?,'test','','running')""", (self.req["project"],self.req["thread"],first["title"]))
+        variant = dict(self.step, title="RÉSUMÉ client", status="doing")
+        self.assertEqual(self.edit(dict(self.step, title="Resume  client"), variant), [other, first])
+        for change in (dict(variant, status="done"), dict(variant, assignee="Claude Code"), dict(variant, title="New")):
+            with self.assertRaises(ValueError):
+                self.edit(other, change)
+
+    def test_legacy_variants_keep_separate_owners_and_new_duplicates_are_rejected(self):
+        first = dict(self.step, title="Review login", assignee="Codex")
+        second = dict(self.step, title="Review  login", assignee="Claude Code")
+        previous = [first, second]
+        reordered = [dict(self.step, title=old["title"]) for old in reversed(previous)]
+        self.assertEqual(plan.parse_steps(json.dumps(reordered), previous), [second, first])
+        for extra in ("Review login", "REVIEW LOGIN", "Review   login"):
+            with self.assertRaises(ValueError):
+                plan.parse_steps(json.dumps(reordered + [dict(self.step, title=extra)]), previous)
+
+    def test_case_only_edit_preserves_owner_and_locked_title(self):
+        old = dict(self.step, title="Review Login", assignee="Codex")
+        reply = json.dumps([dict(self.step, title="Review login")])
+        self.assertEqual(plan.parse_steps(reply, [old]), [dict(old, title="Review login")])
+        self.assertEqual(plan.parse_steps(reply, [old], {old["title"]}), [old])
+
+    def test_renamed_step_keeps_owner_by_source_and_rejects_reused_reference(self):
+        self.db.execute(plan.SCHEMA)
+        self.edit(dict(self.step, assignee="Codex"), dict(self.step, title="Another"))
+        renamed = dict(self.step, title="Verify the empty state", source=1)
+        result = self.edit(dict(self.step, title="Another", source=2), renamed)
+        self.assertEqual(result[1], dict(self.step, title=renamed["title"], assignee="Codex"))
+        with self.assertRaises(ValueError):
+            self.edit(renamed, dict(self.step, source=1))
+
     def setUp(self):
         self.db = sqlite3.connect(":memory:", isolation_level=None)
         self.addCleanup(self.db.close)

@@ -110,7 +110,9 @@ struct InboxView: View {
         threads.filter { pins.contains($0.id.pinKey) } + threads.filter { !pins.contains($0.id.pinKey) }
     }
     @FocusState private var writing: Bool
+    @State private var composerShortcut: String?
     @State private var discussionToFocus: Location?
+    @State private var firstSend: Location?
 
     private func newChat(in project: Project?) {
         guard let project else { choosingFolder = true; return }
@@ -328,20 +330,23 @@ struct InboxView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if let project = project, let location = selection {
                     if let thread = conversation, !thread.messages.isEmpty {
-                        Transcript(conversation: thread, project: project, mailbox: inbox.mailbox, inbox: inbox) { id in
+                        Transcript(conversation: thread, project: project, mailbox: inbox.mailbox, inbox: inbox,
+                                   firstSend: firstSend == thread.id) { id in
                             guard inbox.conversations.contains(where: { $0.id == id }) else {
                                 error = String(localized: "The source conversation is unavailable in Cue.")
                                 return
                             }
                             search = ""
                             selection = id
-                        }.id(thread.id)
+                        }
+                        .modifier(CueEntrance(enabled: !sidebarFocused && firstSend != thread.id
+                            && inbox.notificationDestination == nil, motion: CueMotion.dismiss))
+                        .id(thread.id)
+                        .onAppear { if firstSend == thread.id { firstSend = nil } }
                         DiscussionPlanFooter().id(thread.id)
                     } else {
-                        Spacer()
-                        Text(String(localized: "New Conversation")).font(.title.bold())
-                        if !project.isRecentWorkspace { Text(project.name).foregroundStyle(.secondary).padding(.top, 4) }
-                        Spacer()
+                        NewConversationPrompt(project: project) { composerShortcut = $0 }
+                            .disabled(composition.sending.contains(location))
                     }
                     composer(location, project)
                 } else {
@@ -360,7 +365,8 @@ struct InboxView: View {
                                          headerHeight: WindowHeader.height + 1, didDelete: { batch.removeAll() }))
         }
         .sheet(isPresented: $showingActivity) {
-            ActivityPanel(project: project, work: work, close: { showingActivity = false })
+            ActivityPanel(project: project, work: work, close: { showingActivity = false },
+                          openQuestion: { inbox.reveal($0) })
                 .frame(minWidth: 520, idealWidth: 790, minHeight: 470, idealHeight: 650)
         }
         .sheet(item: $renaming) { thread in
@@ -412,6 +418,7 @@ struct InboxView: View {
         }
         .onChange(of: selection) { old, selected in
             batch.removeAll()
+            if selected != firstSend { firstSend = nil }
             if inbox.notificationDestination?.location != selected { inbox.notificationDestination = nil }
             if let id = inbox.project(for: selected)?.id {
                 collapsed.remove(id)
@@ -665,7 +672,7 @@ struct InboxView: View {
             if pinned && !showsActions {
                 TablerIcon("pinned", size: 13).accessibilityLabel(String(localized: "Pinned"))
             }
-            if thread.pending { TablerIcon("clock", size: 13).accessibilityLabel(String(localized: "Waiting")) }
+            if thread.pending { TablerIcon("clock", size: 14).foregroundStyle(ReviewColor.muted).accessibilityLabel(String(localized: "Waiting")) }
             if selected && !batch.isEmpty {
                 TablerIcon("check", size: 12).foregroundStyle(ReviewColor.saffron).accessibilityHidden(true)
             }
@@ -739,12 +746,14 @@ struct InboxView: View {
             set: { fresh in
                 let previous = composition.drafts[location] ?? inbox.composerDraft(for: location, lastAgent: lastAgent)
                 if fresh.agent != previous.agent { inbox.rememberRoute(fresh, in: location) }
+                composition.failures[location] = nil
                 composition.drafts[location] = fresh
             })
         return ChatComposer(draft: draft, project: project, inbox: inbox, location: location, messageIDs: conversation?.messages.map(\.id) ?? [],
-                            sending: composition.sending.contains(location), focus: $writing) {
+                            sending: composition.sending.contains(location), focus: $writing, shortcut: $composerShortcut,
+                            sendError: composition.failures[location]?.detail) {
             send(location, project, draft.wrappedValue)
-        } onError: { error = $0 }
+        }
         .id(location)
         .task(id: location) {
             guard discussionToFocus == location else { return }
@@ -757,16 +766,23 @@ struct InboxView: View {
 
     private func send(_ location: Location, _ project: Project, _ draft: AddressedDraft) {
         guard !composition.sending.contains(location) else { return }
-        guard !draft.obsoleteEnsemble, draft.recipients.allSatisfy(ModelChoices.shared.installed.contains) else {
-            error = String(localized: "Type @ to choose available recipients.")
-            return
-        }
+        guard !draft.messageBody.isEmpty, !draft.obsoleteEnsemble,
+              draft.recipients.allSatisfy(ModelChoices.shared.installed.contains) else { return }
+        // Keep the original identity if the relay saved a message but confirmation was lost.
+        let submission = composition.failures.removeValue(forKey: location)?.submission ?? UUID()
         let requestModels = draft.models(over: inbox.models(for: location))
         let thread: String
+        let destination: Location
         switch location {
-        case .project: thread = UUID().uuidString
-        case .thread(_, let id), .recent(let id): thread = id
+        case .project:
+            thread = submission.uuidString
+            destination = .thread(project.id, thread)
+        case .thread(_, let id), .recent(let id):
+            thread = id
+            destination = location
         }
+        // The first publication creates the transcript, so there is no previous row to compare.
+        if conversation?.messages.isEmpty ?? true { firstSend = destination }
         composition.sending.insert(location)
         Task {
             defer { composition.sending.remove(location) }
@@ -793,11 +809,11 @@ struct InboxView: View {
                 let referenceJSON = String(decoding: try JSONEncoder().encode(references), as: UTF8.self)
                 try await inbox.mailbox.command("--send-chat", values: ["project": project.directory, "thread": thread,
                     "originTitle": inbox.conversations.first(where: { $0.id == location }).map(inbox.title(for:)) ?? "",
-                    "mode": route.rawValue, "body": draft.messageBody, "models": modelsJSON, "extensions": extensionsJSON, "references": referenceJSON])
-                let next = AddressedDraft(agent: draft.agent)
+                    "mode": route.rawValue, "submission": submission.uuidString,
+                    "body": draft.messageBody, "models": modelsJSON, "extensions": extensionsJSON, "references": referenceJSON])
+                let next = draft.nextDraft
                 inbox.rememberRoute(next, in: location)
                 if case .project = location {
-                    let destination = Location.thread(project.id, thread)
                     inbox.moveComposerSettings(from: location, to: destination)
                     composition.drafts[location] = nil
                     composition.drafts[destination] = next
@@ -806,10 +822,60 @@ struct InboxView: View {
                 }
                 await inbox.refresh()
                 if selection == location {
-                    if case .project = location { selection = .thread(project.id, thread) }
+                    if case .project = location { selection = destination }
                     writing = true
                 }
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                if firstSend == destination { firstSend = nil }
+                composition.failures[location] = .init(submission: submission, detail: error.localizedDescription)
+            }
         }
+    }
+}
+
+struct NewConversationPrompt: View {
+    let project: Project
+    let insert: (String) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 9) {
+                TablerIcon("messages", size: 30).foregroundStyle(ReviewColor.saffron)
+                Text("New Conversation").font(.title.weight(.semibold))
+                    .foregroundStyle(ReviewColor.text).accessibilityAddTraits(.isHeader)
+                if !project.isRecentWorkspace {
+                    Text(project.name).font(.body).foregroundStyle(ReviewColor.body)
+                        .lineLimit(1).truncationMode(.middle).help(project.directory)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 18) { hints }
+                    VStack(alignment: .leading, spacing: 6) { hints }
+                }
+                .padding(.top, 10)
+            }
+            Text("New Conversation").font(.headline).foregroundStyle(ReviewColor.text)
+            Color.clear
+        }
+        .padding(.horizontal, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    @ViewBuilder private var hints: some View {
+        hint("@", String(localized: "Agent"), help: String(localized: "Mention an Agent"))
+        hint("/", String(localized: "Skill"), help: String(localized: "Choose a skill"))
+        hint("#", String(localized: "Conversation"), help: String(localized: "Reference a conversation"))
+    }
+
+    private func hint(_ key: String, _ label: String, help: String) -> some View {
+        Button { insert(key) } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: key).font(.body.monospaced().weight(.medium)).foregroundStyle(ReviewColor.body)
+                    .frame(minWidth: 23, minHeight: 23)
+                    .background(ReviewColor.button, in: RoundedRectangle(cornerRadius: 5))
+                Text(label).font(.callout).foregroundStyle(ReviewColor.body)
+            }.fixedSize().padding(4)
+        }
+        .buttonStyle(WorkspaceRowStyle()).help(help)
+        .accessibilityLabel(label).accessibilityHint(key)
     }
 }

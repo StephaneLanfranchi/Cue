@@ -27,6 +27,7 @@ struct SettingsView: View {
     @Bindable var caffeine: CaffeineMode
     let inbox: Inbox
     @State private var showsArchives = false
+    @State private var showsOtherAgents = false
     @Environment(\.openWindow) private var openWindow
     @AppStorage(AppTheme.key) private var theme: AppTheme = .automatic
     @State private var choices = ModelChoices.shared
@@ -54,7 +55,7 @@ struct SettingsView: View {
         var subtitle: String {
             switch self {
             case .general: String(localized: "Appearance, sleep, and notifications on this Mac.")
-            case .agents: String(localized: "Choose which model each agent uses.")
+            case .agents: String(localized: "Type @ in a message to choose an agent or change its model for that message.")
             case .discussions: String(localized: "Find conversations removed from the sidebar.")
             }
         }
@@ -77,7 +78,7 @@ struct SettingsView: View {
                         Text(page.title)
                             .font(.system(size: 28, weight: .semibold)).tracking(-0.9)
                             .accessibilityAddTraits(.isHeader)
-                        Text(page.subtitle).font(.system(size: 14)).foregroundStyle(ReviewColor.muted)
+                        Text(subtitle).font(.system(size: 14)).foregroundStyle(ReviewColor.muted)
                             .padding(.top, 9).padding(.bottom, 31)
                         VStack(alignment: .leading, spacing: 25) {
                             switch page {
@@ -101,6 +102,13 @@ struct SettingsView: View {
         .background(SettingsWindowChrome())
         .foregroundStyle(ReviewColor.text)
         .sheet(isPresented: $showsArchives) { ArchivedDiscussions(inbox: inbox) }
+    }
+
+    private var subtitle: String {
+        guard page == .agents else { return page.subtitle }
+        if choices.scanning { return String(localized: "Looking for installed agents…") }
+        if choices.installed.isEmpty { return String(localized: "Install one of these command-line tools, sign in, then click Refresh.") }
+        return page.subtitle
     }
 
     private func navigation(compact: Bool) -> some View {
@@ -137,42 +145,83 @@ struct SettingsView: View {
     }
 
     private var agents: some View {
-        Group {
-            section(String(localized: "Default models")) {
-                ForEach(choices.installed) { agent in
-                    HStack(spacing: 12) {
-                        AgentIcon(agent, size: 21).frame(width: 33, height: 33)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(agent.rawValue).fontWeight(.medium)
-                            if let issue = choices.issues[agent] { Text(issue).font(.caption).foregroundStyle(ReviewColor.muted) }
+        let showAll = choices.installed.isEmpty
+        let visible = Agent.allCases.filter { showAll || choices.options[$0] != nil || choices.issues[$0] != nil }
+        let otherAgents = Agent.allCases.filter { !visible.contains($0) }
+        return Group {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Default models").font(.headline).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button {
+                        Task { await choices.refreshIfNeeded(force: true) }
+                    } label: {
+                        Label(String(localized: "Refresh"), tabler: "refresh", size: 14)
+                            .padding(.horizontal, 6).frame(minHeight: 26)
+                    }
+                    .buttonStyle(WorkspaceRowStyle()).foregroundStyle(ReviewColor.body)
+                    .disabled(choices.scanning).help(String(localized: "Refresh catalog"))
+                }.padding(.bottom, 6)
+                ForEach(visible) { agent in
+                    ReviewColor.rule
+                    agentRow(agent)
+                }
+                ReviewColor.rule
+                if !otherAgents.isEmpty {
+                    DisclosureGroup(isExpanded: $showsOtherAgents) {
+                        ForEach(otherAgents) { agent in
+                            agentRow(agent)
                         }
-                        Spacer()
-                        ModelSelector(agent: agent, choices: choices) { error = $0 }
-                            .labelsHidden().frame(maxWidth: 180, alignment: .trailing).fixedSize(horizontal: false, vertical: true)
-                    }.frame(minHeight: 44)
-                    Divider()
-                }
-                if choices.installed.isEmpty {
-                    Text(choices.scanning ? String(localized: "Looking for installed agents…") : String(localized: "No compatible agents found."))
-                        .font(.callout).padding(.vertical, 12)
-                }
-                let fable = choices.values[Agent.claude.rawValue]?.contains("fable") == true
-                Text(fable ? String(localized: "Fable may use credits depending on your subscription.") : String(localized: "These settings apply to conversations that use Cue’s default model."))
-                    .font(.callout).foregroundStyle(fable ? ReviewColor.saffron : ReviewColor.muted)
+                    } label: {
+                        Text(String(localized: "Other agents (\(otherAgents.count))"))
+                            .font(.callout.weight(.medium)).foregroundStyle(ReviewColor.body)
+                    }
                     .padding(.top, 12)
-                if let error { Text(error).font(.callout).foregroundStyle(.red) }
+                }
+                if choices.options[.claude] != nil, choices.values[Agent.claude.rawValue]?.contains("fable") == true {
+                    Text("Fable may use credits depending on your subscription.")
+                        .font(.callout).foregroundStyle(ReviewColor.saffron).padding(.top, 10)
+                }
+                if let error { Text(error).font(.callout).foregroundStyle(.red).padding(.top, 8) }
             }
-            section(String(localized: "Usage settings")) {
-                Button { openWindow(id: "consumption") } label: {
-                    HStack(spacing: 12) {
-                        mark("chart-bar")
-                        rowTitle(String(localized: "Usage"), note: String(localized: "View Claude Code and Codex usage history."))
-                        Spacer()
-                        TablerIcon("chevron-right")
-                    }.padding(.horizontal, 4).frame(minHeight: 48)
-                }.buttonStyle(WorkspaceRowStyle())
+            Button { openWindow(id: "consumption") } label: {
+                HStack(spacing: 12) {
+                    mark("chart-bar")
+                    rowTitle(String(localized: "Usage"), note: String(localized: "View Claude Code and Codex usage history."))
+                    Spacer()
+                    TablerIcon("chevron-right")
+                }.padding(.horizontal, 6).padding(.vertical, 8).frame(minHeight: 48)
+            }.buttonStyle(WorkspaceRowStyle())
+        }
+    }
+
+    private func agentRow(_ agent: Agent) -> some View {
+        let detected = choices.options[agent] != nil
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 12) {
+                AgentMark(agent: agent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(agent.rawValue).font(.system(.body, weight: .semibold))
+                    Text(verbatim: detected ? "@" + agent.mention : agent.command)
+                        .font(detected ? .callout : .callout.monospaced())
+                        .foregroundStyle(ReviewColor.muted).textSelection(.enabled)
+                }.accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if detected {
+                    ModelSelector(agent: agent, choices: choices) { error = $0 }
+                        .labelsHidden().frame(maxWidth: 180, alignment: .trailing)
+                } else {
+                    Text(choices.scanning ? String(localized: "Searching…") : String(localized: "Not detected"))
+                        .font(.callout).foregroundStyle(ReviewColor.muted)
+                }
+            }
+            if let issue = choices.issues[agent] {
+                Label(issue, tabler: "alert-circle", size: 14)
+                    .font(.callout).foregroundStyle(ReviewColor.saffron)
+                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 44).textSelection(.enabled)
             }
         }
+        .padding(.vertical, 10)
     }
 
     private var general: some View {

@@ -30,6 +30,8 @@ struct InlineActivity: Identifiable {
     fileprivate var questions: [Question] = []
     var pendingQuestionID: String? { questions.last(where: { $0.answer == nil })?.id }
     func containsQuestion(_ id: String) -> Bool { questions.contains { $0.id == id } }
+    // A start marker alone is not useful history once the answer has arrived.
+    var recordedSteps: [Step] { steps.filter { !$0.id.hasSuffix("-start") } }
     var hasQuestions: Bool { !questions.isEmpty }
     var isActive: Bool { ["running", "blocked"].contains(status) }
 
@@ -110,16 +112,13 @@ struct InlineActivity: Identifiable {
     }
 }
 
-struct PublicationRetry {
+struct DeliveryRetry {
     let agent: Agent
-    let isReply: Bool
+    let isPublication: Bool
+    let title: String
     let failedAt: Double?
     let retryAt: Date
     let detail: String
-
-    var title: String {
-        isReply ? String(localized: "Failed to publish the reply from \(agent.rawValue)") : String(localized: "Failed to send the request to \(agent.rawValue)")
-    }
 
     var caption: String {
         let today = Calendar.current.isDateInToday(retryAt)
@@ -129,18 +128,45 @@ struct PublicationRetry {
     }
 
     init?(job: [String: Any], request: Message, replies: [Message]) {
-        guard job["target"] as? Int == request.id, request.mode != nil,
-              let retry = job["retry_after"] as? Double, job["error_phase"] as? String == "publication",
-              let operation = job["error_operation"] as? String, ["send", "reply"].contains(operation),
-              let name = job["error_agent"] as? String, let agent = Agent(rawValue: name),
-              let parent = job["error_parent"] as? Int else { return nil }
+        guard job["target"] as? Int == request.id, let mode = request.mode, replies.count < mode.replies,
+              let retry = job["retry_after"] as? Double else { return nil }
+        let agent = (job["error_agent"] as? String).flatMap(Agent.init(rawValue:)) ?? mode.turns[replies.count]
         self.agent = agent
-        isReply = operation == "reply"
-        detail = job["error"] as? String ?? String(localized: "The mailbox did not confirm publication.")
-        let author = agent.rawValue
-        guard !isReply || !replies.contains(where: { $0.parent == parent && $0.author == author }) else { return nil }
+        isPublication = job["error_phase"] as? String == "publication"
+        if isPublication {
+            guard let operation = job["error_operation"] as? String, ["send", "reply"].contains(operation),
+                  let parent = job["error_parent"] as? Int else { return nil }
+            if operation == "reply" {
+                guard !replies.contains(where: { $0.parent == parent && $0.author == agent.rawValue }) else { return nil }
+                title = String(localized: "Failed to publish the reply from \(agent.rawValue)")
+            } else {
+                title = String(localized: "Failed to send the request to \(agent.rawValue)")
+            }
+            detail = job["error"] as? String ?? String(localized: "The mailbox did not confirm publication.")
+        } else {
+            guard let reason = job["error"] as? String else { return nil }
+            title = String(localized: "No reply from \(agent.rawValue)")
+            detail = reason
+        }
         failedAt = job["error_at"] as? Double
         retryAt = Date(timeIntervalSince1970: retry)
+    }
+}
+
+/// A missing job is normal before scheduling and after publication.
+struct PendingDelivery {
+    let retry: DeliveryRetry?
+    let readOnly: Bool
+    let queued: Bool
+    let waitingForProject: Bool
+    let waitingForReferences: Bool
+
+    init(job: [String: Any], request: Message, replies: [Message]) {
+        retry = DeliveryRetry(job: job, request: request, replies: replies)
+        readOnly = job["read_only"] as? Bool == true
+        queued = job["queued"] as? Bool == true
+        waitingForProject = job["waiting_for_project"] as? Bool == true
+        waitingForReferences = job["waiting"] as? String == "references"
     }
 
     static func load(project: Project, requests: [Message], replies: [Int: [Message]]) async throws -> [Int: Self] {
@@ -151,7 +177,8 @@ struct PublicationRetry {
                 guard let mode = request.mode, answers.count < mode.replies else { continue }
                 let file = LocalMail.relay.appending(path: "project-\(project.id).chat.waiting-\(request.id).json")
                 do {
-                    if let job = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any] {
+                    if let job = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any],
+                       job["target"] as? Int == request.id {
                         result[request.id] = Self(job: job, request: request, replies: answers)
                     }
                 } catch let error as CocoaError where error.code == .fileReadNoSuchFile { continue }
@@ -164,71 +191,126 @@ struct PublicationRetry {
 struct InlineActivitySummary: View {
     let activities: [InlineActivity]
     let mode: ChatMode
-    private var recipients: [Agent] { mode.recipients }
+    private var recipients: [Agent] {
+        if let reviewer = mode.reviewer { return [mode.primary, reviewer] }
+        if let peer = exchanges.first?.peerRecipient { return [mode.primary, peer] }
+        return mode.recipients
+    }
     let prerequisites: [String: [String]]
     let replies: [Message]
-    var publicationRetry: PublicationRetry?
+    var delivery: PendingDelivery?
+    var deliveryOrder: [Agent] = []
+    private var deliveryRetry: DeliveryRetry? { delivery?.retry }
+    var exchanges: [Message] = []
+    var requestedAt: Date?
     @State private var expanded = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private struct Entry: Identifiable {
+    struct Entry: Identifiable {
         let agent: String
         let step: InlineActivity.Step
         var id: String { step.id }
     }
 
     private var entries: [Entry] {
-        let steps = activities.flatMap { activity in activity.steps.map { Entry(agent: activity.agent, step: $0) } }
-        let publications = replies.filter { Agent(rawValue: $0.author) != nil }.map { reply in
-            Entry(agent: reply.author, step: .init(id: "mail-\(reply.id)", title: String(localized: "Reply published"), status: "completed",
+        let steps = activities.flatMap { activity in activity.recordedSteps.map { Entry(agent: activity.agent, step: $0) } }
+        let publications = (replies + exchanges).filter { Agent(rawValue: $0.author) != nil }.map { reply in
+            let title = reply.parent == nil ? String(localized: "Request sent") : String(localized: "Reply published")
+            return Entry(agent: reply.author, step: .init(id: "mail-\(reply.id)", title: title, status: "completed",
                                                   date: reply.date.timeIntervalSince1970))
         }
         var rows = (steps + publications).sorted { ($0.step.date ?? 0) < ($1.step.date ?? 0) }
-        if let retry = publicationRetry {
+        if let retry = deliveryRetry {
             rows.append(Entry(agent: retry.agent.rawValue, step: .init(id: "publication-retry", title: retry.detail,
                                                                        status: "failed", date: retry.failedAt)))
         }
         return rows
     }
 
+    private var pendingPeer: Message? {
+        let answered = Set(exchanges.compactMap(\.parent))
+        return exchanges.first { $0.parent == nil && $0.peerFailure == nil && !answered.contains($0.id) }
+    }
+
     var agentProgress: [RequestAgentProgress] {
         let sources = recipients.filter { prerequisites[$0.rawValue] == nil }
-        let ordered = sources + recipients.filter { prerequisites[$0.rawValue] != nil }
+        let fallback = sources + recipients.filter { prerequisites[$0.rawValue] != nil }
+        let hasOrder = deliveryOrder.count == recipients.count && Set(deliveryOrder) == Set(recipients)
+        let ordered = hasOrder ? deliveryOrder : fallback
         return ordered.map { agent in
             let turn = activities.filter { $0.agent == agent.rawValue }.max { $0.latestStart < $1.latestStart }
-            let reply = replies.last { $0.author == agent.rawValue }
+            let isPeer = !exchanges.isEmpty && agent != mode.primary
+            let reply = (isPeer ? exchanges : replies).last { $0.author == agent.rawValue }
             let required = prerequisites[agent.rawValue] ?? []
             let inputs = replies.filter { required.contains($0.author) }
             let latestInput = inputs.max { $0.date < $1.date }
             let observedStart = turn?.latestStart ?? 0
             let prerequisitesMet = !required.isEmpty && Set(inputs.map(\.author)) == Set(required)
-            let source = prerequisitesMet && (latestInput?.date.timeIntervalSince1970 ?? .infinity) <= observedStart
+            var source = prerequisitesMet && (latestInput?.date.timeIntervalSince1970 ?? .infinity) <= observedStart
                 ? latestInput.flatMap { Agent(rawValue: $0.author) } : nil
+            if mode.isConsultation, let previous = replies.last, previous.author != agent.rawValue,
+               previous.date.timeIntervalSince1970 <= observedStart {
+                source = Agent(rawValue: previous.author)
+            }
             let published = reply.map { $0.date.timeIntervalSince1970 >= observedStart } ?? false
             let state: RequestAgentState
-            if publicationRetry?.agent == agent { state = .publicationFailed }
+            if let retry = deliveryRetry, retry.agent == agent { state = retry.isPublication ? .publicationFailed : .interrupted }
             else if turn?.pendingQuestionID != nil { state = .question }
-            else if let turn, ["failed", "cancelled", "interrupted"].contains(turn.status) { state = .interrupted }
+            else if isPeer, let pending = pendingPeer {
+                state = turn?.requestID == pending.id && turn?.status == "running" ? .running : .waiting
+            }
+            else if isPeer && exchanges.contains(where: { $0.peerFailure != nil }) { state = .interrupted }
+            else if agent == mode.primary && pendingPeer != nil { state = .waiting }
+            else if mode.isConsultation && agent == mode.primary && replies.count == 2 && published { state = .waiting }
             else if published { state = .published }
+            else if let turn, ["failed", "cancelled", "interrupted"].contains(turn.status) { state = .interrupted }
             else if turn?.status == "running" { state = .running }
             else { state = .waiting }
             return RequestAgentProgress(agent: agent, state: state, started: turn?.latestStart, lastPrerequisite: source)
         }
     }
 
-    private func caption(_ progress: [RequestAgentProgress]) -> String {
-        if let retry = publicationRetry { return retry.caption }
-        if let asks = progress.first(where: { $0.state == .question }) { return String(localized: "\(asks.agent.mention) is waiting for your reply") }
+    func caption(_ progress: [RequestAgentProgress]) -> String {
+        if let retry = deliveryRetry { return retry.caption }
+        if let asks = progress.first(where: { $0.state == .question }) {
+            return progress.count == 1 ? String(localized: "Waiting for your reply")
+                : String(localized: "\(asks.agent.mention) is waiting for your reply")
+        }
+        if delivery?.waitingForProject == true { return String(localized: "Waiting for another conversation to finish editing this project") }
+        if delivery?.queued == true { return String(localized: "Queued") }
+        if delivery?.waitingForReferences == true { return String(localized: "Waiting for referenced conversations") }
         let published = Set(progress.filter { $0.state == .published }.map { $0.agent.rawValue })
         let running = progress.filter { $0.state == .running }
+        if let peer = pendingPeer?.peerRecipient {
+            let waiting = String(localized: "\(mode.primary.rawValue) is waiting for \(peer.rawValue)")
+            if let step = activities.last(where: { $0.requestID == pendingPeer?.id })?.steps.last,
+               step.status == "running", !step.id.hasSuffix("-start") { return "\(waiting) · \(step.title)" }
+            return waiting
+        }
+        if mode.isConsultation {
+            guard replies.count < mode.replies else { return String(localized: "Summary published") }
+            let phase = [String(localized: "Analysis"), String(localized: "Verification"), String(localized: "Summary")][replies.count]
+            let next = mode.turns[replies.count]
+            let step = activities.last(where: { $0.agent == next.rawValue && $0.status == "running" })?.steps.last
+            var label = "\(replies.count + 1)/3 · \(phase) · \(next.rawValue)"
+            if let step, step.status == "running", !step.id.hasSuffix("-start") { label += " · \(step.title)" }
+            else if progress.first(where: { $0.agent == next })?.state == .interrupted { label += " · " + String(localized: "Interrupted") }
+            else if running.isEmpty { label += " · " + String(localized: "Waiting") }
+            return label
+        }
         var detail: String
         if let active = running.first {
             if running.count > 1 {
                 detail = String(localized: "\(running.map { $0.agent.mention }.formatted(.list(type: .and))) are working")
             } else if prerequisites[active.agent.rawValue] != nil { detail = String(localized: "\(active.agent.mention) is preparing the summary") }
             else if let task = activities.last(where: { $0.agent == active.agent.rawValue })?.steps.last,
-                    task.status == "running", !task.id.hasSuffix("-start") { detail = "\(active.agent.mention) · \(task.title)" }
-            else { detail = String(localized: "\(active.agent.mention) is working") }
+                    task.status == "running", !task.id.hasSuffix("-start") {
+                detail = progress.count == 1 ? task.title : "\(active.agent.mention) · \(task.title)"
+            } else {
+                detail = progress.count == 1 ? String(localized: "In progress") : String(localized: "\(active.agent.mention) is working")
+            }
+        } else if let failure = exchanges.compactMap(\.peerFailure).first {
+            detail = failure
         } else if let stopped = progress.first(where: { $0.state == .interrupted }) {
             detail = String(localized: "Work by \(stopped.agent.mention) was interrupted")
         } else if replies.count >= mode.replies && published.count == recipients.count {
@@ -253,51 +335,87 @@ struct InlineActivitySummary: View {
         let rows = entries
         let progress = agentProgress
         let status = caption(progress)
-        let stepCount = rows.count == 1 ? String(localized: "1 step") : String(localized: "\(rows.count) steps")
+        let accessibleStatus = [status, accessNote, rows.isEmpty ? nil : Self.stepCount(rows.count)]
+            .compactMap { $0 }.joined(separator: ". ")
         VStack(alignment: .leading, spacing: 0) {
             Divider()
-            Button {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { expanded.toggle() }
-            } label: {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        AgentStatusStrip(agents: progress)
-                        Text(status).font(.caption).foregroundStyle(ReviewColor.muted)
-                            .contentTransition(.opacity)
-                            .animation(reduceMotion ? nil : .easeOut(duration: 0.20), value: status)
-                    }.padding(.vertical, 9)
-                    Spacer(minLength: 4)
-                    Text(stepCount).font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
-                    TablerIcon("chevron-down", size: 13).rotationEffect(.degrees(expanded ? 180 : 0))
-                        .foregroundStyle(ReviewColor.muted)
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "Summary, \(status), \(stepCount)"))
+            if rows.isEmpty {
+                header(progress, status: status, count: 0)
+                    .accessibilityElement(children: .combine)
+            } else {
+                Button {
+                    withAnimation(reduceMotion ? nil : CueMotion.reveal) { expanded.toggle() }
+                } label: {
+                    header(progress, status: status, count: rows.count)
+                }
+                .buttonStyle(WorkspaceRowStyle())
+                .accessibilityLabel(accessibleStatus)
                 .accessibilityValue(([expanded ? String(localized: "Expanded") : String(localized: "Collapsed")] + progress.map { "\($0.agent.rawValue), \($0.state.label)" }).joined(separator: ". "))
                 .help(expanded ? String(localized: "Hide Steps") : String(localized: "Show All Steps"))
-            if expanded {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(rows) { row in
-                        HStack(alignment: .firstTextBaseline, spacing: 9) {
-                            if let date = row.step.date {
-                                Text(Date(timeIntervalSince1970: date), format: .dateTime.hour().minute().second())
-                                    .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
-                            }
-                            AgentIdentityLabel(source: row.agent, size: 13)
-                                .frame(width: 92, alignment: .leading).foregroundStyle(ReviewColor.muted)
-                            Text(row.step.title)
-                            Spacer(minLength: 0)
-                            TablerIcon(activityIcon(row.step.status), size: 12).foregroundStyle(ReviewColor.muted)
-                                .accessibilityLabel(activityStatus(row.step.status))
-                        }.accessibilityElement(children: .combine)
-                            .transition(.opacity.combined(with: .offset(y: 2)))
-                    }
-                    if rows.isEmpty { Text(String(localized: "Waiting for the first step.")).foregroundStyle(ReviewColor.muted) }
-                }.font(.subheadline).padding(.bottom, 12).textSelection(.enabled)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: rows.count)
+                if expanded { ActivitySteps(rows: rows).padding(.bottom, 10) }
             }
             Divider()
         }
+    }
+
+    static func stepCount(_ count: Int) -> String {
+        count == 1 ? String(localized: "1 step") : String(localized: "\(count) steps")
+    }
+
+    private var accessNote: String? {
+        delivery?.readOnly == true ? String(localized: "Read-only · Another agent has editing access") : nil
+    }
+
+    private func header(_ progress: [RequestAgentProgress], status: String, count: Int) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 5) {
+                AgentStatusStrip(agents: progress)
+                Text(status).font(.callout).foregroundStyle(ReviewColor.muted)
+                    .contentTransition(.opacity)
+                    .animation(reduceMotion ? nil : CueMotion.status, value: status)
+                if let accessNote {
+                    Label(accessNote, tabler: "info-circle", size: 14)
+                        .font(.callout).foregroundStyle(ReviewColor.saffron)
+                }
+            }.padding(.vertical, 8)
+            Spacer(minLength: 2)
+            VStack(alignment: .trailing, spacing: 4) {
+                if let requestedAt, replies.count < mode.replies, !progress.contains(where: { $0.state == .question }) {
+                    Text(requestedAt, style: .timer).foregroundStyle(ReviewColor.text)
+                }
+                if count > 0 { Text(Self.stepCount(count)).foregroundStyle(ReviewColor.muted) }
+            }.font(.callout.monospacedDigit()).fixedSize()
+            if count > 0 {
+                TablerIcon("chevron-down", size: 13).rotationEffect(.degrees(expanded ? 180 : 0))
+                    .foregroundStyle(ReviewColor.muted)
+            }
+        }.frame(minHeight: 40).contentShape(Rectangle())
+    }
+}
+
+struct ActivitySteps: View {
+    let rows: [InlineActivitySummary.Entry]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(rows) { row in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let date = row.step.date {
+                        Text(Date(timeIntervalSince1970: date), format: .dateTime.hour().minute().second())
+                            .monospacedDigit().foregroundStyle(ReviewColor.muted)
+                    }
+                    AgentIdentityLabel(source: row.agent, size: 13)
+                        .foregroundStyle(ReviewColor.muted)
+                    Text(row.step.title)
+                    Spacer(minLength: 0)
+                    TablerIcon(activityIcon(row.step.status), size: 12).foregroundStyle(ReviewColor.muted)
+                        .accessibilityLabel(activityStatus(row.step.status))
+                }.accessibilityElement(children: .combine)
+                    .transition(.opacity)
+            }
+        }.font(.callout).textSelection(.enabled)
+            .animation(reduceMotion ? nil : CueMotion.status, value: rows.count)
     }
 }
 
@@ -308,13 +426,15 @@ struct InlineActivityQuestions: View {
     let send: (String, String, String) async throws -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            AgentIdentityLabel(source: activity.agent, size: 15).font(.subheadline.bold())
+            if activity.pendingQuestionID == nil {
+                AgentIdentityLabel(source: activity.agent, size: 15).font(.callout.bold())
+            }
             ForEach(activity.questions) { question in
                 Group {
                     if let answer = question.answer {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(question.data.title).font(.headline)
-                            Text(String(localized: "Your reply to \(activity.agent)")).font(.caption).foregroundStyle(ReviewColor.muted)
+                            Text(String(localized: "Your reply to \(activity.agent)")).font(.callout).foregroundStyle(ReviewColor.muted)
                             Text(answer).textSelection(.enabled)
                         }.padding(16)
                     } else if readOnly {
@@ -347,6 +467,7 @@ private struct InlineQuestionForm: View {
     @State private var submitting = false
     @State private var error: String?
     @FocusState private var editing: Bool
+    @ScaledMetric(relativeTo: .title) private var questionSize: CGFloat = 21
 
     private var custom: Bool { choice == question.choices.count }
     private let answerLimit = 4_000
@@ -358,8 +479,8 @@ private struct InlineQuestionForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(question.title).font(.system(size: 17, weight: .semibold)).tracking(-0.5).accessibilityAddTraits(.isHeader)
-            Text(question.context).font(.system(size: 13)).foregroundStyle(ReviewColor.muted).padding(.bottom, 9)
+            Text(question.title).font(.system(size: questionSize, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(question.context).font(.body).foregroundStyle(ReviewColor.muted).padding(.bottom, 9)
             ForEach(0...question.choices.count, id: \.self) { i in
                 let other = i == question.choices.count
                 let label = other ? String(localized: "Other reply") : question.choices[i].label
@@ -375,7 +496,7 @@ private struct InlineQuestionForm: View {
                         }.frame(width: 15, height: 15).padding(.top, 2)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(label).font(.system(size: 14, weight: .medium))
-                            Text(detail).font(.system(size: 12)).foregroundStyle(ReviewColor.muted)
+                            Text(detail).font(.callout).foregroundStyle(ReviewColor.muted)
                         }
                         Spacer(minLength: 0)
                     }
@@ -419,9 +540,6 @@ private struct InlineQuestionForm: View {
     private var submit: some View {
         Button(action: sendReply) {
             Text(submitting ? String(localized: "Sending…") : String(localized: "Reply to \(agent)"))
-                .font(.system(size: 13, weight: .medium)).padding(.horizontal, 12).padding(.vertical, 6)
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(valid ? ReviewColor.saffron : ReviewColor.muted) }
-                .opacity(valid && !submitting ? 1 : 0.55)
-        }.buttonStyle(.plain).disabled(!valid || submitting)
+        }.buttonStyle(CuePrimaryAction()).disabled(!valid || submitting)
     }
 }

@@ -1,5 +1,48 @@
 import SwiftUI
 
+/// Keep internal mail out of the count of replies owed to the user.
+struct TranscriptDelivery {
+    var replies: [Int: [Message]] = [:]
+    var exchanges: [Int: [Message]] = [:]
+    var summaries: [Int: Message] = [:]
+    var pending: [Message] = []
+    var delayedReplies: [Int: Message] = [:]
+
+    init(_ messages: [Message]) {
+        var roots: [Int: Int] = [:]
+        var origins: [Int: Int] = [:]
+        for message in messages {
+            if let origin = message.delegationOrigin {
+                origins[message.id] = origin
+                exchanges[origin, default: []].append(message)
+            } else if let parent = message.parent, let origin = origins[parent] {
+                exchanges[origin, default: []].append(message)
+            } else if let parent = message.parent, let root = roots[parent] {
+                roots[message.id] = root
+                replies[root, default: []].append(message)
+            } else if message.parent == nil {
+                roots[message.id] = message.id
+            }
+        }
+        var nextRequest: Int?
+        for request in messages.reversed() where request.fromUser && request.parent == nil {
+            guard let mode = request.mode else { continue }
+            if let nextRequest {
+                for reply in replies[request.id] ?? [] where reply.id > nextRequest {
+                    delayedReplies[reply.id] = request
+                }
+            }
+            nextRequest = request.id
+            // The answer itself confirms delivery. Keep a separate strip only while work is pending.
+            guard (replies[request.id]?.count ?? 0) < mode.replies else { continue }
+            pending.append(request)
+            let anchor = exchanges[request.id]?.last ?? replies[request.id]?.last ?? request
+            summaries[anchor.id] = request
+        }
+        pending.reverse()
+    }
+}
+
 struct Transcript: View {
     let conversation: Conversation
     let project: Project
@@ -9,19 +52,29 @@ struct Transcript: View {
     let archive: NotificationDestination?
     let openReference: (Location) -> Void
 
-    init(conversation: Conversation, project: Project, mailbox: Mailbox, inbox: Inbox? = nil, archive: NotificationDestination? = nil, openReference: @escaping (Location) -> Void) {
+    init(conversation: Conversation, project: Project, mailbox: Mailbox, inbox: Inbox? = nil, archive: NotificationDestination? = nil,
+         firstSend: Bool = false, openReference: @escaping (Location) -> Void) {
         self.inbox = inbox
         self.archive = archive
         self.openReference = openReference
         self.conversation = conversation
+        _initialLastID = State(initialValue: firstSend ? nil : conversation.messages.last?.id)
         self.project = project
         self.mailbox = mailbox
     }
 
     @State private var activities: [Int: [InlineActivity]] = [:]
-    @State private var publicationRetries: [Int: PublicationRetry] = [:]
+    @State private var deliveries: [Int: PendingDelivery] = [:]
+    @State private var initialLastID: Int?
     @State private var skillRuns: [Int: [SkillRun]] = [:]
     @State private var reportError: String?
+    @Namespace private var endOfThread
+    @Namespace private var column
+    @State private var position = ScrollPosition()
+    @State private var readingOffset: CGFloat = 0
+    @State private var nearEnd = true
+    @State private var hasNewMessages = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private struct ActivityLoad: Equatable {
         let lastMessage: Int?
         let destinationID: UUID?
@@ -89,20 +142,6 @@ struct Transcript: View {
         return result
     }
 
-    private var repliesByRequest: [Int: [Message]] {
-        var roots: [Int: Int] = [:]
-        var replies: [Int: [Message]] = [:]
-        for message in conversation.messages {
-            if let parent = message.parent, let root = roots[parent] {
-                roots[message.id] = root
-                replies[root, default: []].append(message)
-            } else if message.fromUser && message.parent == nil {
-                roots[message.id] = message.id
-            }
-        }
-        return replies
-    }
-
     private func skillAnchors(replies: [Int: [Message]]) -> [Int: [SkillRun]] {
         var anchors: [Int: [SkillRun]] = [:]
         for (request, runs) in skillRuns {
@@ -118,24 +157,88 @@ struct Transcript: View {
         return anchors
     }
 
+    @ViewBuilder private func backgroundWork(_ delivery: TranscriptDelivery, proxy: ScrollViewProxy) -> some View {
+        let earlier = delivery.pending.filter { $0.id != conversation.messages.last?.id }
+        if archive == nil && !earlier.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Divider()
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(earlier) { request in
+                            let turns = activities[request.id] ?? []
+                            let question = turns.first { $0.pendingQuestionID != nil }
+                            let active = turns.last { $0.status == "running" }
+                            let retry = deliveries[request.id]?.retry
+                            let agent = question?.agent ?? active?.agent ?? retry?.agent.rawValue ?? request.mode?.primary.rawValue ?? ""
+                            let status = question != nil ? "blocked" : retry != nil ? "retry" : active?.status ?? "pending"
+                            Button {
+                                if let id = question?.pendingQuestionID { proxy.scrollTo(id, anchor: .center) }
+                                else { proxy.scrollTo(request.id, anchor: .top) }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    AgentIdentityLabel(source: agent, size: 14)
+                                    TablerIcon(activityIcon(status), size: 14)
+                                    if question == nil, retry == nil, deliveries[request.id]?.readOnly == true {
+                                        Text("Read-only")
+                                    } else if question == nil, retry == nil, deliveries[request.id]?.queued == true {
+                                        Text("Queued")
+                                    } else {
+                                        Text(activityStatus(status))
+                                    }
+                                    Text(request.subject).foregroundStyle(ReviewColor.muted).lineLimit(1).frame(maxWidth: 150)
+                                }
+                                .font(.callout).padding(.horizontal, 6).frame(minHeight: 32)
+                                .foregroundStyle(question == nil ? ReviewColor.body : ReviewColor.saffron)
+                            }
+                            .buttonStyle(WorkspaceRowStyle()).help(request.body)
+                        }
+                    }.padding(.horizontal, 16)
+                }.fixedSize(horizontal: false, vertical: true)
+            }.background(Color("DiscussionSurface"))
+        }
+    }
+
     var body: some View {
         let datedMessages = firstMessagesOfDay
         let visibleActivities = activitiesByAnchor
-        let replies = repliesByRequest
+        let delivery = TranscriptDelivery(conversation.messages)
+        let replies = delivery.replies
         let visibleSkills = skillAnchors(replies: replies)
+        let history = Dictionary(uniqueKeysWithValues: activities.values.joined().map { ($0.id, $0) })
+        let messageSpacing: CGFloat = 8
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 32) {
+                VStack(alignment: .leading, spacing: messageSpacing) {
                     ForEach(conversation.messages) { message in
                         VStack(alignment: .leading, spacing: 12) {
+                            if let request = delivery.delayedReplies[message.id] {
+                                Button { proxy.scrollTo(request.id, anchor: .top) } label: {
+                                    Label(String(localized: "In reply to “\(request.subject)”"), tabler: "messages", size: 14)
+                                        .font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1)
+                                }.buttonStyle(.plain).help(request.body)
+                            }
                             TranscriptMessageRow(message: message, directory: project.directory, archived: archive != nil,
-                                                 showsDate: datedMessages.contains(message.id), openReference: openReference)
+                                                 showsDate: datedMessages.contains(message.id),
+                                                 activity: message.parent.flatMap { history[.init(parent: $0, agent: message.author)] },
+                                                 openReference: openReference)
                             .onScrollVisibilityChange(threshold: 0.01) { visibility(.init(message: message.id), $0) }
                             .onDisappear { visibility(.init(message: message.id), false) }
-                            if message.fromUser, message.parent == nil, let mode = message.mode {
-                                InlineActivitySummary(activities: activities[message.id] ?? [], mode: mode,
-                                                      prerequisites: message.prerequisites, replies: replies[message.id] ?? [],
-                                                      publicationRetry: publicationRetries[message.id])
+                            if let failure = message.peerFailure {
+                                Label(failure, tabler: "alert-circle", size: 14)
+                                    .font(.callout).foregroundStyle(.red).textSelection(.enabled)
+                            } else if let peer = message.peerRecipient, message.parent == nil,
+                                      message.delegationOrigin == nil, replies[message.id, default: []].isEmpty {
+                                InlineActivitySummary(activities: activities[message.id] ?? [],
+                                                      mode: ChatMode(addressing: peer),
+                                                      prerequisites: [:], replies: replies[message.id] ?? [], requestedAt: message.date)
+                            }
+                            if let request = delivery.summaries[message.id], let mode = request.mode {
+                                let mail = delivery.exchanges[request.id] ?? []
+                                let turns = (activities[request.id] ?? []) + mail.flatMap { activities[$0.id] ?? [] }
+                                InlineActivitySummary(activities: turns, mode: mode, prerequisites: request.prerequisites,
+                                                      replies: replies[request.id] ?? [], delivery: deliveries[request.id],
+                                                      deliveryOrder: request.progressOrder,
+                                                      exchanges: mail, requestedAt: request.date)
                             }
                             ForEach(visibleActivities[message.id] ?? []) { activity in
                                 InlineActivityQuestions(activity: activity, readOnly: archive != nil, visibilityChanged: { turn, visible in
@@ -150,18 +253,74 @@ struct Transcript: View {
                             ForEach(archive == nil ? visibleSkills[message.id] ?? [] : []) { run in
                                 SkillReportView(run: run, directory: project.directory, showsAgent: message.fromUser)
                             }
-                        }.id(message.id)
+                        }
+                        .modifier(CueEntrance(enabled: message.id > (initialLastID ?? 0)
+                            && message.id == conversation.messages.last?.id && (nearEnd || message.fromUser)
+                            && destination == nil && archive == nil, rise: message.fromUser ? 5 : 2))
+                        .padding(.top, message.fromUser && message.id != conversation.messages.first?.id ? 14 : 0)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(column)) } action: { old, new in
+                            // When a pending strip above the viewport disappears, keep the same line in view.
+                            guard !nearEnd, destination == nil, old.minY != new.minY,
+                                  old.minY <= readingOffset, readingOffset < old.maxY + messageSpacing else { return }
+                            position.scrollTo(y: readingOffset + new.minY - old.minY)
+                        }
+                        .id(message.id)
                     }
-                    if let reportError { Text(reportError).font(.caption).foregroundStyle(.secondary) }
-                    if conversation.pendingRequest(where: { !$0.fromUser || $0.mode == nil }) != nil {
-                        Label(String(localized: "Waiting for a reply"), tabler: "clock", size: 14).font(.caption).foregroundStyle(.secondary)
+                    if let reportError { Label(reportError, tabler: "alert-circle", size: 14).font(.callout).foregroundStyle(ReviewColor.saffron) }
+                    if conversation.pendingRequest(where: { $0.peerRecipient == nil && (!$0.fromUser || $0.mode == nil) }) != nil {
+                        Label(String(localized: "Waiting for a reply"), tabler: "clock", size: 14).font(.caption).foregroundStyle(ReviewColor.muted)
                     }
-                }.frame(maxWidth: skillRuns.values.joined().contains(where: \.usesWalkthrough) ? 836 : 680, alignment: .leading).padding(.horizontal, 24).padding(.vertical, 26).frame(maxWidth: .infinity)
+                }
+                .frame(maxWidth: skillRuns.values.joined().contains(where: \.usesWalkthrough) ? 836 : 680, alignment: .leading)
+                .padding(.horizontal, 24).padding(.vertical, 26)
+                .frame(maxWidth: .infinity)
+                .coordinateSpace(name: column)
+                .background(alignment: .bottom) {
+                    Color.clear.frame(height: 1).id(endOfThread)
+                }
             }
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.visibleRect.minY } action: { _, y in
+                readingOffset = y
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentSize.height - geometry.visibleRect.maxY < 56
+            } action: { _, visible in
+                nearEnd = visible
+                if visible { hasNewMessages = false }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                ZStack(alignment: .trailing) {
+                    if !nearEnd, !conversation.messages.isEmpty {
+                        Button {
+                            withAnimation(reduceMotion ? nil : CueMotion.panel) {
+                                proxy.scrollTo(endOfThread, anchor: .bottom)
+                            }
+                        } label: {
+                            HStack(spacing: 5) {
+                                if hasNewMessages { Text("New messages").font(.callout.weight(.medium)) }
+                                TablerIcon("chevron-down", size: 16)
+                            }
+                            .padding(.horizontal, 10).frame(height: 34)
+                            .foregroundStyle(hasNewMessages ? ReviewColor.onSaffron : ReviewColor.text)
+                            .background(hasNewMessages ? ReviewColor.saffron : ReviewColor.button, in: Capsule())
+                            .overlay { Capsule().strokeBorder(hasNewMessages ? .clear : ReviewColor.buttonEdge) }
+                        }
+                        .buttonStyle(WorkspaceRowStyle()).clipShape(Capsule())
+                        .help(String(localized: "Jump to the latest message"))
+                        .accessibilityLabel(hasNewMessages ? String(localized: "New messages") : String(localized: "Latest messages"))
+                        .padding(.trailing, 20).padding(.bottom, 12)
+                        .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? nil : CueMotion.feedback, value: nearEnd)
+                .animation(reduceMotion ? nil : CueMotion.status, value: hasNewMessages)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { backgroundWork(delivery, proxy: proxy) }
             .task(id: ActivityLoad(lastMessage: conversation.messages.last?.id, destinationID: destination?.id)) {
                 let requestedID = destination?.id
                 let roots = conversation.messages.filter { $0.fromUser && $0.parent == nil }
-                let requests = roots.map(\.id)
+                let requests = roots.map(\.id) + conversation.messages.filter { $0.peerRecipient != nil && $0.parent == nil }.map(\.id)
                 guard !requests.isEmpty else {
                     loadedDestinationID = requestedID
                     return
@@ -169,9 +328,9 @@ struct Transcript: View {
                 repeat {
                     var trackingError: String?
                     do {
-                        let retries = try await PublicationRetry.load(project: project, requests: roots, replies: replies)
+                        let pending = try await PendingDelivery.load(project: project, requests: roots, replies: replies)
                         try Task.checkCancellation()
-                        publicationRetries = retries
+                        deliveries = pending
                     } catch {
                         guard !Task.isCancelled else { return }
                         trackingError = String(localized: "Publication details are unavailable.")
@@ -180,7 +339,7 @@ struct Transcript: View {
                         let latest = try await InlineActivity.load(project: project, requests: requests)
                         try Task.checkCancellation()
                         activities = latest
-                        let runs = archive == nil ? try await SkillRun.load(project: project, requests: requests) : []
+                        let runs = archive == nil ? try await SkillRun.load(project: project, requests: roots.map(\.id)) : []
                         try Task.checkCancellation()
                         skillRuns = Dictionary(grouping: runs, by: \.requestID)
                     } catch {
@@ -200,13 +359,30 @@ struct Transcript: View {
                     inbox?.notificationDestination = nil
                 }
             }
-            .onChange(of: conversation.messages.last?.id, initial: true) { old, id in
-                if destination == nil || (old != nil && openedNotification == destination?.id && archive == nil) {
-                    proxy.scrollTo(id, anchor: .bottom)
+            // Capture the position before the new row changes the scroll geometry.
+            .onChange(of: conversation.messages.last?.id, initial: true) { [nearEnd] old, id in
+                guard let id, destination == nil || (old != nil && openedNotification == destination?.id && archive == nil) else { return }
+                // With initial delivery SwiftUI passes the same value as old and new.
+                let opening = old == id || old == nil
+                let outgoing = conversation.messages.last?.fromUser == true
+                guard opening || outgoing || nearEnd else {
+                    hasNewMessages = true
+                    return
+                }
+                // Follow a live exchange only. Opening a thread and distant jumps are immediate.
+                let follow = !opening && nearEnd && !reduceMotion && destination == nil
+                withAnimation(follow ? CueMotion.reveal : nil) {
+                    if opening || outgoing {
+                        proxy.scrollTo(endOfThread, anchor: .bottom)
+                    } else {
+                        proxy.scrollTo(id, anchor: .top)
+                    }
                 }
             }
-            .onChange(of: latestQuestion) { _, id in
-                if let id, destination == nil { proxy.scrollTo(id, anchor: .center) }
+            .onChange(of: latestQuestion) { [nearEnd] _, id in
+                guard let id, destination == nil else { return }
+                if nearEnd { proxy.scrollTo(id, anchor: .center) }
+                else { hasNewMessages = true }
             }
         }
     }
@@ -217,8 +393,11 @@ private struct TranscriptMessageRow: View {
     let directory: String
     let archived: Bool
     let showsDate: Bool
+    let activity: InlineActivity?
+    @State private var showsHistory = false
     let openReference: (Location) -> Void
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var copyFocused: Bool
 
     private var referenceOrigin: String? {
@@ -235,6 +414,10 @@ private struct TranscriptMessageRow: View {
         if message.fromUser {
             VStack(alignment: .trailing, spacing: 4) {
                 VStack(alignment: .leading, spacing: 7) {
+                    if message.isTask, let owner = message.mode?.primary {
+                        AgentIdentityLabel(owner, title: String(localized: "Task for \(owner.rawValue)"))
+                            .font(.callout.weight(.medium)).foregroundStyle(ReviewColor.saffron)
+                    }
                     if let referenceOrigin {
                         Text(referenceOrigin).font(.subheadline.bold())
                     }
@@ -246,7 +429,7 @@ private struct TranscriptMessageRow: View {
 
                 HStack(spacing: 4) {
                     timestamp
-                        .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(ReviewColor.muted)
                         .accessibilityHidden(true)
                     if !archived {
                         TranscriptCopyButton(title: String(localized: "Copy Message"), text: message.body)
@@ -256,6 +439,7 @@ private struct TranscriptMessageRow: View {
                 }
                 .padding(.trailing, 4)
                 .opacity(hovering || copyFocused ? 1 : 0)
+                .animation(reduceMotion || copyFocused ? nil : CueMotion.dismiss, value: hovering)
             }
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
@@ -268,12 +452,13 @@ private struct TranscriptMessageRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
+            let steps = activity?.recordedSteps ?? []
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 9) {
                     if let author = Agent(rawValue: message.author) {
                         HStack(spacing: 7) {
-                            AgentIcon(author, size: 17)
-                            Text(author.rawValue).font(.subheadline.bold()).foregroundStyle(ReviewColor.text)
+                            AgentMark(agent: author)
+                            Text(author.rawValue).font(.body.weight(.semibold)).foregroundStyle(ReviewColor.text)
                             if let peer = message.peerRecipient {
                                 Text(String(localized: "to \(peer.rawValue)")).font(.subheadline).foregroundStyle(ReviewColor.muted)
                             }
@@ -282,9 +467,28 @@ private struct TranscriptMessageRow: View {
                         Text(referenceOrigin ?? message.displayAuthor).font(.subheadline.bold())
                     }
                     timestamp
-                        .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
+                        .font(.subheadline.monospacedDigit()).foregroundStyle(ReviewColor.muted)
                         .help(message.date.formatted(date: .complete, time: .shortened))
                         .accessibilityLabel(message.date.formatted(date: .complete, time: .shortened))
+                    if !steps.isEmpty {
+                        Spacer(minLength: 0)
+                        Button {
+                            withAnimation(reduceMotion ? nil : CueMotion.reveal) { showsHistory.toggle() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(InlineActivitySummary.stepCount(steps.count)).font(.callout)
+                                TablerIcon("chevron-down", size: 13).rotationEffect(.degrees(showsHistory ? 180 : 0))
+                            }
+                            .padding(.horizontal, 4).frame(minHeight: 26).foregroundStyle(ReviewColor.muted)
+                        }
+                        .buttonStyle(WorkspaceRowStyle())
+                        .accessibilityValue(showsHistory ? String(localized: "Expanded") : String(localized: "Collapsed"))
+                        .help(showsHistory ? String(localized: "Hide Steps") : String(localized: "Show All Steps"))
+                    }
+                }
+                if showsHistory && !steps.isEmpty {
+                    ActivitySteps(rows: steps.map { .init(agent: message.author, step: $0) })
+                        .padding(.vertical, 4).transition(.opacity)
                 }
                 content
             }
@@ -295,7 +499,7 @@ private struct TranscriptMessageRow: View {
 
     @ViewBuilder private var content: some View {
         if archived {
-            Text(verbatim: message.body).textSelection(.enabled)
+            Text(verbatim: message.body).font(Font(CueTypography.message)).lineSpacing(5).textSelection(.enabled)
         } else {
             MessageBody(text: message.body, accessibilityName: String(localized: "Message from \(message.displayAuthor)"),
                         directory: directory)
@@ -331,9 +535,9 @@ private struct TranscriptMessageRow: View {
                 }
             }
         }
-        if message.readerConfirmed, let mode = message.mode, mode.wasAddressedDirectly, message.parent != nil {
-            AgentIdentityLabel(mode.primary.other, title: String(localized: "Read by \(mode.primary.other.rawValue)"))
-                .font(.caption).foregroundStyle(.secondary)
+        if message.readerConfirmed, let reader = message.peerRecipient ?? message.mode?.receiptReader, message.parent != nil {
+            AgentIdentityLabel(reader, title: String(localized: "Read by \(reader.rawValue)"))
+                .font(.caption).foregroundStyle(ReviewColor.muted)
         }
     }
 }

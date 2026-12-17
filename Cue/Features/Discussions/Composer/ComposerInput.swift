@@ -82,7 +82,7 @@ struct ComposerToken: Equatable {
         guard !commands.isEmpty else { return selected }
         var catalogs: [Agent: [MailExtension]] = [:]
         for agent in draft.recipients {
-            catalogs[agent] = try await ExtensionCatalog.load(agent: agent.rawValue, project: project.directory)
+            catalogs[agent] = try await ExtensionCatalog.load(agent: agent, project: project.directory)
         }
         for command in commands {
             let matches = recipients(before: command, in: draft.commandText, fallback: draft.recipients).compactMap { agent -> (Agent, MailExtension)? in
@@ -143,8 +143,8 @@ private struct MentionEditor: NSViewRepresentable {
         editor.isRichText = false
         editor.isAutomaticTextReplacementEnabled = false
         editor.allowsUndo = true
-        editor.font = .preferredFont(forTextStyle: .body)
-        editor.textColor = .labelColor
+        editor.font = CueTypography.message
+        editor.textColor = NSColor(ReviewColor.text)
         editor.textContainerInset = NSSize(width: 0, height: 2)
         editor.textContainer?.lineFragmentPadding = 0
         editor.setAccessibilityLabel(String(localized: "Message"))
@@ -181,11 +181,17 @@ private struct MentionEditor: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite,
-              let editor = nsView.documentView as? NSTextView, let font = editor.font else { return nil }
-        let line = ceil(font.ascender - font.descender + font.leading)
-        let height = (text + " ").boundingRect(with: NSSize(width: max(1, width - 8), height: .greatestFiniteMagnitude),
-                                               options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]).height
-        return CGSize(width: width, height: max(2 * line, min(7 * line, ceil(height))) + 4)
+              let editor = nsView.documentView as? NSTextView,
+              let layout = editor.layoutManager, let container = editor.textContainer else { return nil }
+        // Measure the actual mentions and skill names. Leave room for the caret after a newline.
+        let displayedSize = container.containerSize
+        defer { container.containerSize = displayedSize }
+        container.containerSize = CGSize(width: max(1, width), height: .greatestFiniteMagnitude)
+        layout.ensureLayout(for: container)
+        let height = max(layout.usedRect(for: container).maxY, layout.extraLineFragmentRect.maxY)
+        let line = ceil(layout.defaultLineHeight(for: CueTypography.message))
+        let visible = max(line, min(7 * line, ceil(height)))
+        return CGSize(width: width, height: visible + 2 * editor.textContainerInset.height)
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -195,8 +201,8 @@ private struct MentionEditor: NSViewRepresentable {
 
         func style(_ editor: NSTextView) {
             guard let storage = editor.textStorage else { return }
-            let font = NSFont.preferredFont(forTextStyle: .body)
-            let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.labelColor]
+            let font = CueTypography.message
+            let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(ReviewColor.text)]
             storage.beginEditing()
             storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
             AgentCartoucheLayout.style(storage, allowed: Agent.allCases, skills: parent.skills, font: font)
@@ -249,8 +255,9 @@ private struct MentionResult: Identifiable {
     let model: ModelOption
     var isDefault = false
     var id: String { agent.rawValue + "/" + model.id }
-    var title: String { model.title }
-    var detail: String { agent.rawValue }
+    private var showsAgentFirst: Bool { isDefault || model.id.isEmpty }
+    var title: String { showsAgentFirst ? agent.rawValue : model.title }
+    var detail: String { showsAgentFirst ? model.title : agent.rawValue }
 }
 
 private struct MentionSearch: View {
@@ -273,7 +280,7 @@ private struct MentionSearch: View {
                 let defaultID = defaults[agent.rawValue] ?? ""
                 if isDefault {
                     let title = options.first { $0.id == defaultID && !$0.id.isEmpty }?.title ??
-                        (defaultID.isEmpty ? autoTitles[agent] ?? String(localized: "Default") : defaultID)
+                        (defaultID.isEmpty ? autoTitles[agent] ?? String(localized: "Let the agent choose") : defaultID)
                     return [MentionResult(agent: agent, model: ModelOption(id: defaultID, title: title), isDefault: true)]
                 }
                 return options.filter { $0.id != defaultID }.map { MentionResult(agent: agent, model: $0) }
@@ -291,25 +298,30 @@ private struct MentionSearch: View {
             HStack {
                 Text(String(localized: "Mention an Agent")).font(.headline)
                 Spacer()
-                Button(action: cancel) { TablerIcon("x", size: 15) }.buttonStyle(WorkspaceRowStyle()).accessibilityLabel(String(localized: "Close"))
+                Button(action: cancel) { TablerIcon("x", size: 15).padding(5) }
+                    .buttonStyle(WorkspaceRowStyle()).accessibilityLabel(String(localized: "Close")).help(String(localized: "Close"))
             }.padding(.horizontal, 6)
-            HStack {
-                TablerIcon("search", size: 15).foregroundStyle(ReviewColor.muted)
-                TextField(String(localized: "Search agents or models…"), text: $query)
-                    .textFieldStyle(.plain).focused($searching).accessibilityLabel(String(localized: "Search agents or models"))
-                    .onKeyPress(keys: [.upArrow, .downArrow, .return, .escape]) { key in
-                        if key.key == .escape { cancel(); return .handled }
-                        guard !rows.isEmpty else { return .handled }
-                        if key.key == .upArrow { index = max(0, index - 1) }
-                        else if key.key == .downArrow { index = min(rows.count - 1, index + 1) }
-                        else { let row = rows[min(index, rows.count - 1)]; choose(row.agent, row.model.id) }
-                        return .handled
+            CueSearchField(prompt: String(localized: "Search agents or models…"), text: $query, focus: $searching)
+                .onKeyPress(keys: [.upArrow, .downArrow, .return, .escape]) { key in
+                    if key.key == .escape { cancel(); return .handled }
+                    guard !rows.isEmpty else { return .handled }
+                    if key.key == .upArrow { index = max(0, index - 1) }
+                    else if key.key == .downArrow { index = min(rows.count - 1, index + 1) }
+                    else {
+                        let row = rows[min(index, rows.count - 1)]
+                        choose(row.agent, row.model.id)
                     }
-            }.padding(.horizontal, 10).padding(.vertical, 8).background(ReviewColor.list, in: RoundedRectangle(cornerRadius: 7))
-                .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
+                    return .handled
+                }
             if rows.isEmpty {
-                Text(ModelChoices.shared.scanning ? String(localized: "Searching for agents…") : String(localized: "No matching agents or models"))
-                    .font(.callout).foregroundStyle(ReviewColor.muted).padding(6)
+                if ModelChoices.shared.scanning {
+                    Text("Searching for agents…").foregroundStyle(ReviewColor.muted).padding(6)
+                } else if ModelChoices.shared.installed.isEmpty {
+                    Text("No compatible agents found.").foregroundStyle(ReviewColor.muted).padding(6)
+                    SettingsLink { Label(String(localized: "Agents and models"), tabler: "settings") }.padding(6)
+                } else {
+                    Text("No matching agents or models").foregroundStyle(ReviewColor.muted).padding(6)
+                }
             } else {
                 ScrollViewReader { scroll in
                     ScrollView {
@@ -320,34 +332,48 @@ private struct MentionSearch: View {
                                         .font(.caption.weight(.medium)).foregroundStyle(ReviewColor.muted)
                                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.top, 6)
                                 }
+                                let chosen = selected.contains(row.agent) &&
+                                    (selectedModels[row.agent] ?? defaults[row.agent.rawValue] ?? "") == row.model.id
+                                let highlighted = rows.indices.contains(index) && rows[index].id == row.id
                                 Button { choose(row.agent, row.model.id) } label: {
-                                    HStack {
-                                        AgentIcon(row.agent, size: 15)
-                                            .frame(width: 25, height: 25)
-                                            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(ReviewColor.border) }
-                                        Text(row.title).lineLimit(1)
-                                        Spacer()
-                                        Text(row.detail).font(.caption).foregroundStyle(ReviewColor.muted)
-                                        if selected.contains(row.agent), (selectedModels[row.agent] ?? defaults[row.agent.rawValue] ?? "") == row.model.id {
-                                            TablerIcon("check", size: 13).foregroundStyle(ReviewColor.saffron)
+                                    HStack(spacing: 10) {
+                                        AgentMark(agent: row.agent)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(row.title).fontWeight(.medium).lineLimit(1)
+                                            Text(row.detail).font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1)
                                         }
-                                    }.padding(.horizontal, 7).frame(height: 38).contentShape(Rectangle())
-                                }.buttonStyle(WorkspaceRowStyle()).id(row.id)
-                                    .background(rows.indices.contains(index) && rows[index].id == row.id ? ReviewColor.selected : .clear,
-                                                in: RoundedRectangle(cornerRadius: 5))
+                                        Spacer(minLength: 0)
+                                        TablerIcon("check", size: 16).foregroundStyle(ReviewColor.saffron)
+                                            .opacity(chosen ? 1 : 0)
+                                    }
+                                    .padding(.horizontal, 8).frame(minHeight: 46).contentShape(Rectangle())
+                                }
+                                .buttonStyle(WorkspaceRowStyle()).id(row.id)
+                                .background(highlighted ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
+                                .accessibilityAddTraits(chosen ? .isSelected : [])
+                                .help(row.agent.rawValue + " · " + row.model.title)
                             }
                         }
-                    }.frame(height: min(CGFloat(rows.count) * 39 + 48, 270))
+                    }.frame(height: min(CGFloat(rows.count) * 47 + 48, 300))
                     .onChange(of: index) { _, i in if rows.indices.contains(i) { scroll.scrollTo(rows[i].id) } }
+                    .onChange(of: rows.first?.id) { _, first in
+                        index = 0
+                        if let first { scroll.scrollTo(first, anchor: .top) }
+                    }
                 }
             }
             Divider()
             HStack {
                 if selected.isEmpty { Text(String(localized: "This message only")) }
-                else { ForEach(selected) { AgentIdentityLabel($0, title: $0.mention, size: 12) } }
+                else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack { ForEach(selected) { AgentIdentityLabel($0, title: $0.mention, size: 12) } }
+                        Text(String(localized: "\(selected.count) recipients"))
+                    }
+                }
                 Spacer()
                 Text(String(localized: "esc  Close"))
-            }.font(.caption).foregroundStyle(ReviewColor.muted).padding(.horizontal, 5).padding(.vertical, 3)
+            }.font(.callout).foregroundStyle(ReviewColor.muted).padding(.horizontal, 5).padding(.vertical, 3)
         }.padding(10).frame(width: 390).background(ReviewColor.panel)
             .task(id: ModelChoices.shared.installed) { autoTitles = await ModelChoices.shared.automaticTitles(in: project.directory) }
             .onAppear { searching = true }.onChange(of: query) { index = 0 }
@@ -379,6 +405,7 @@ struct ComposerInput<Controls: View>: View {
     let location: Location
     let sending: Bool
     var focus: FocusState<Bool>.Binding
+    @Binding var shortcut: String?
     let onSend: () -> Void
     @ViewBuilder let controls: () -> Controls
     @State private var selection: TextSelection?
@@ -463,11 +490,11 @@ struct ComposerInput<Controls: View>: View {
                                                 Text(row.title).lineLimit(1)
                                                 Spacer()
                                                 if case .skill(let agent, _) = row {
-                                                    AgentIdentityLabel(agent, title: row.detail, size: 12).font(.caption).foregroundStyle(ReviewColor.muted).lineLimit(1)
+                                                    AgentIdentityLabel(agent, title: row.detail, size: 12).font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1)
                                                 } else {
-                                                    Text(row.detail).font(.caption).foregroundStyle(ReviewColor.muted).lineLimit(1)
+                                                    Text(row.detail).font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1)
                                                 }
-                                            }.padding(.horizontal, 6).frame(height: 29).contentShape(Rectangle())
+                                            }.padding(.horizontal, 8).frame(minHeight: 33).contentShape(Rectangle())
                                         }
                                         .buttonStyle(WorkspaceRowStyle())
                                         .background(selected ? ReviewColor.selected : .clear,
@@ -476,20 +503,20 @@ struct ComposerInput<Controls: View>: View {
                                     }
                                 }
                             }
-                            .frame(height: min(CGFloat(rows.count) * 30, 150))
+                            .frame(height: min(CGFloat(rows.count) * 34, 170))
                             .onChange(of: highlighted) { _, index in
                                 if rows.indices.contains(index) { scroll.scrollTo(rows[index].id) }
                             }
                         }
                     } else if current.trigger == "#" {
-                        Text(String(localized: "No matching conversations")).font(.caption).foregroundStyle(ReviewColor.muted)
+                        Text(String(localized: "No matching conversations")).font(.callout).foregroundStyle(ReviewColor.muted)
                     } else if current.trigger == "/" {
                         Text(catalogError ?? (catalogAgents.contains { catalogs[$0] == nil }
                             ? String(localized: "Loading skills…") : String(localized: "No matching skills")))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.callout).foregroundStyle(ReviewColor.muted)
                     }
                 }
-                .padding(6).frame(maxWidth: 300, alignment: .leading)
+                .padding(7).frame(maxWidth: 400, alignment: .leading)
                 .background(ReviewColor.panel, in: RoundedRectangle(cornerRadius: 10))
                 .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
@@ -514,8 +541,12 @@ struct ComposerInput<Controls: View>: View {
                     .focused(focus)
                     .overlay(alignment: .topLeading) {
                         if draft.text.isEmpty {
-                            Text(String(localized: "Write a message… Type @ to mention an agent")).foregroundStyle(ReviewColor.muted)
-                                .padding(.top, 2).allowsHitTesting(false).accessibilityHidden(true)
+                            ViewThatFits(in: .horizontal) {
+                                Text(String(localized: "Write a message… Type @ to mention an agent"))
+                                Text("Write a message…")
+                            }
+                            .font(Font(CueTypography.message)).foregroundStyle(ReviewColor.muted).lineLimit(1)
+                            .padding(.top, 2).allowsHitTesting(false).accessibilityHidden(true)
                         }
                     }
                     .padding(.horizontal, 3).padding(.top, 3)
@@ -528,13 +559,19 @@ struct ComposerInput<Controls: View>: View {
                         }
                     }
                 controls()
-            }.padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(ReviewColor.panel, in: RoundedRectangle(cornerRadius: 17))
-                .overlay { RoundedRectangle(cornerRadius: 17).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color("ComposerSurface"), in: RoundedRectangle(cornerRadius: 17))
+            .overlay {
+                RoundedRectangle(cornerRadius: 17)
+                    .strokeBorder(focus.wrappedValue ? Color(nsColor: .keyboardFocusIndicatorColor) : ReviewColor.composerEdge,
+                                  lineWidth: focus.wrappedValue ? 2 : 1)
+                    .allowsHitTesting(false)
+            }
         }
         .sheet(item: $preview) { match in
-            ReferencePreview(match: match, recipients: draft.recipients) { reference in
+            ReferencePreview(match: match, destination: location, recipients: draft.recipients) { reference in
                 guard draft.text == referenceInput, let token = referenceToken, let live = ComposerToken.reference(in: draft.text, at: token.range.upperBound),
                       token == live else { return }
                 var updated = draft
@@ -550,6 +587,18 @@ struct ComposerInput<Controls: View>: View {
                 selection = TextSelection(insertionPoint: updated.text.endIndex)
             }
         }
+        .onChange(of: shortcut) { _, key in
+            guard let key else { return }
+            shortcut = nil
+            guard !sending else { return }
+            var value = draft.text
+            if let last = value.last, !last.isWhitespace { value.append(" ") }
+            value += key
+            draft.editText(value)
+            selection = TextSelection(insertionPoint: value.endIndex)
+            dismissed = nil
+            focus.wrappedValue = true
+        }
         .onChange(of: activeToken) { _, token in
             highlighted = 0
             if let token, token.trigger == "@", lookup == nil, token != dismissed {
@@ -564,7 +613,7 @@ struct ComposerInput<Controls: View>: View {
             catalogError = nil
             for agent in catalogAgents where catalogs[agent] == nil {
                 do {
-                    let items = try await ExtensionCatalog.load(agent: agent.rawValue, project: project.directory)
+                    let items = try await ExtensionCatalog.load(agent: agent, project: project.directory)
                     guard !Task.isCancelled else { return }
                     catalogs[agent] = items
                 } catch {
@@ -603,6 +652,7 @@ struct ComposerInput<Controls: View>: View {
             referenceInput = draft.text
             referenceToken = token
             preview = inbox.referenceMatches(token.name, excluding: location).first { $0.id == id }
+                .map { $0.labeled(for: draft.references ?? []) }
             return
         }
         var updated = draft

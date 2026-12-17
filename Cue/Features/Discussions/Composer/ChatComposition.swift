@@ -3,6 +3,11 @@ import SwiftUI
 @MainActor @Observable final class ChatComposition {
     var drafts: [Location: AddressedDraft] = [:]
     var sending = Set<Location>()
+    struct SendFailure {
+        let submission: UUID
+        let detail: String
+    }
+    var failures: [Location: SendFailure] = [:]
     var pins = Set(UserDefaults.standard.stringArray(forKey: "mail.pins") ?? []) {
         didSet { UserDefaults.standard.set(Array(pins), forKey: "mail.pins") }
     }

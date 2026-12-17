@@ -24,6 +24,7 @@ SwiftUI views use the four named colors in the asset catalog and the adaptive ro
 | DiscussionSurface | #181818 | #F7F7F7 | Reading background |
 | SessionSurface | #1A1A1A | #F9F9F9 | Right panel, close to the reading background |
 | ComposerSurface | #2B2B2B | #FCFCFC | Message field |
+| composerEdge | #67665F | #A7A49B | Message field at rest |
 | panel / list | #232321 / #1E1E1C | #FAF9F6 / #F2F1ED | Card and inset list |
 | selected / border | #36342E / #45443E | #E5E1D6 / #D5D1C8 | Persistent selection and dividers |
 | text / body / muted | #F0EFE9 / #D1CEC6 / #B3B0A7 | #24231F / #45433D / #605D54 | Title, body text and metadata |
@@ -58,7 +59,11 @@ Pin the shared plan just above its thread’s composer. The collapsed summary sh
 
 **States.** In progress shows the observed action and active agent. Waiting identifies the question or dependency. Completed uses a checkmark and label. Interrupted or failed offers an explanation and a resume action when available. Show missing data as unavailable. Reserve zero for a measured value. Use the names “Claude Code” and “Codex” in interface text.
 
-**Composer.** Return sends the message. Shift-Return inserts a new line. With a suggestion highlighted, Return accepts the suggestion.
+Keep the [activity strip](Cue/Features/Discussions/Transcript/InlineActivity.swift) while a request is pending. Show queued and read-only states when the relay confirms them. Order recipients by delivery order, falling back to mention order. After the last reply, remove the strip. Offer the recorded steps beside each reply’s author only when there are steps to inspect.
+
+**Composer.** Every conversation is shared. Address requests and questions directly to agents with @. Keep the agent picker available when there is no explicit recipient. Return sends the message. Shift-Return inserts a new line. With a suggestion highlighted, Return accepts the suggestion.
+
+The [composer](Cue/Features/Discussions/Composer/ChatComposer.swift) grows from one to seven lines. In a new discussion, the @, / and # buttons append the shortcut to the draft and open the corresponding suggestions. Place context usage beside the model and keep Send alone on the right. Show the recipient count for a group. If sending is unconfirmed, preserve the draft and offer Retry beside the error. Reuse the submission identifier until the draft changes.
 
 **Controls.** Make hover, keyboard focus, selection and disabled states visually distinct. Row actions revealed on hover must also be reachable by keyboard and context menu. Respond immediately to a press and respect Reduce Motion. Preserve macOS menus, shortcuts, system settings and window behavior.
 
@@ -70,11 +75,13 @@ In the transcript, place a visual after its paragraph, aligned with the text. Ke
 
 ## Motion and density
 
+Leave 8 pt between message rows and add 14 pt before a new user turn. Preserve the visible passage when an earlier status strip disappears. At the end of the thread, fade in the newest message over 160 ms with 5 pt of upward travel for a sent message and 2 pt for a reply. Skip this transition for existing messages, while reading earlier replies and with Reduce Motion.
+
 Session opens from its button, fading in and scaling from 98.5% to 100% over 160 ms. It closes in 100 ms. Marking a finding as seen animates the counter over 160 ms. Reduce Motion makes these changes immediate. Typing, suggestions, periodic updates and the simulator surface respond directly.
 
 The first message each day shows the date. Later messages show the time. The full date remains available on hover and through VoiceOver. Session shows cited files and repository status when content or an error is available.
 
-Hovering over a command immediately gives its hit area a neutral background. A warm background and slightly heavier title identify the open discussion in the sidebar. In multiple selection, each chosen discussion has a small checkmark at the trailing edge. The skills catalog opens in one click and offers agent selection inside its window in Together mode. In the Session panel, the Discussion section includes a Caffeine Mode switch showing the saved preference for the open thread. Keeping the Mac awake follows actual work in that thread.
+Hovering over a command immediately gives its hit area a neutral background. A warm background and slightly heavier title identify the open discussion in the sidebar. In multiple selection, each chosen discussion has a small checkmark at the trailing edge. The extensions catalog opens in one click. Filter by source and use @ in the composer to choose recipients. In the Session panel, the Discussion section includes a Caffeine Mode switch showing the saved preference for the open thread. Keeping the Mac awake follows actual work in that thread.
 
 In Activity, each agent’s action label in a group request crossfades over 140 ms when its status changes. Reduce Motion disables this fade.
 
@@ -84,7 +91,7 @@ In Activity, each agent’s action label in a group request crossfades over 140 
 
 | Surface | Design decision |
 |---|---|
-| Transcript, composer and commands | Keep Walkthrough and In the thread, the / and @ suggestions, and the recipient and model controls in the composer. Show both models side by side in Together mode when space allows. The ring indicates discussion context usage. Its associated window explains account limits. |
+| Transcript, composer and commands | Keep Walkthrough and In the thread, the / and @ suggestions, and the recipient and model controls in the composer. Show the recipient count for group messages. The ring indicates discussion context usage when a measurement is available. Its associated window explains account limits. |
 | Sidebar and header | Keep the project and recent-discussion groups, open/closed folder icons and fixed commands. Align project and discussion rows to the same margin and give them the same hover and selection backgrounds. In a project row, the folder toggles its discussions and the title selects the project. Fade long titles at the edge when idle. On discussion hover or keyboard selection, show 14 pt Tabler Pin (or Unpin) and Archive buttons with 24 pt hit areas. Each acts on its own discussion. Project rows keep their ellipsis menu. Sidebar context menu icons are 14 pt. Keep actions available in the context menu. Use a continuous 5 pt radius for the selected background. Keep read, pinned and pending-task indicators visible. |
 | Session, tools and simulator | Keep the floating Session panel and tabbed tools. Center the six tools in their picker. Anchor the Session card below its button and scope its tasks to the discussion. Preserve the simulator image’s colors and frame rate. |
 | Activity | Use the In the thread surfaces for areas that currently mix system accent and quaternary fills. A request to @ensemble forms one group. Align the active agent, current action and expandable history. |
@@ -100,7 +107,7 @@ In Activity, each agent’s action label in a group request crossfades over 140 
 
 ## Cross-thread references
 
-Typing “#” or “the discussion” in the composer suggests matching titles and messages. Selecting a result opens a local preview. “Link only” sends its title. “Passage” sends editable text. “Entire discussion” sends the messages shown in the preview. The attached reference retains this snapshot. Its title remains clickable in the thread. “Request a reply” addresses a question to the selected thread, using that thread’s context and agent. Several threads can answer the same request. Each reply stays attached to its source. Before synthesizing, the agent can ask each consulted thread for clarification. The follow-up question and answer appear in both discussions.
+Typing “#” or “the discussion” in the composer suggests matching titles and messages. Selecting a result opens a local preview. “Link only” sends its title. “Passage” sends editable text. “Entire discussion” sends the messages shown in the preview. For a reference in the same project, select the entire conversation by default or an editable excerpt for long threads. Outside the project, start with the link only. The attached reference retains this snapshot. Its title remains clickable in the thread. “Request a reply” addresses a question to the selected thread, using that thread’s context and agent. Several threads can answer the same request. Each reply stays attached to its source. Before synthesizing, the agent can ask each consulted thread for clarification. The follow-up question and answer appear in both discussions.
 
 ## Agent picker
 

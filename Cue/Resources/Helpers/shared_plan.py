@@ -13,17 +13,15 @@ RELAY = Path.home() / "Library/Application Support/Cue/Relay"
 sys.path.insert(0, str(Path(__file__).resolve().parent / "Relay"))
 import runtime_events
 from localization import tr
+from planning import parallel_steps
+from planning.step_assignments import AGENTS, SCHEMA, title_key
 
-SCHEMA = """CREATE TABLE IF NOT EXISTS cue_plan_updates(
-    id TEXT PRIMARY KEY, project TEXT NOT NULL, thread TEXT NOT NULL, agent TEXT NOT NULL,
-    owner INTEGER NOT NULL, updated REAL NOT NULL, revision INTEGER, steps TEXT, error TEXT,
-    UNIQUE(project,thread,revision))"""
 FORMAT = tr("You are updating the shared plan for this discussion. Respond only with a JSON array of 1 to 30 "
     "steps: [{\"title\":\"Concrete action\",\"status\":\"todo\"}]. Allowed statuses are todo, doing and done. "
     "Return the complete plan. Preserve the steps and their progress unless a change was requested. A "
-    "step may also have an assignee field set to “Claude Code” or “Codex”. Preserve each assignee when "
+    "step may also have an assignee field set to one of these names: {0}. Preserve each assignee when "
     "rewording or moving a step. Mark work complete only when the instruction confirms completion. Plan "
-    "only; do not execute any steps. The plan and instruction appear in the following data.")
+    "only; do not execute any steps. The plan and instruction appear in the following data.").replace("{0}", ", ".join(AGENTS))
 
 
 def request_plan(turn, agent, model, prompt):
@@ -31,6 +29,10 @@ def request_plan(turn, agent, model, prompt):
                       " data. Say when information is missing.")
     option = ["--model", model] if model else []
     with tempfile.TemporaryDirectory(prefix="cue-plan-") as directory:
+        if agent in runtime_events.ACP_CLIENTS:
+            return runtime_events.invoke(RELAY, turn, instructions + "\n" + prompt, model, Path(directory),
+                                         False, None, None)
+        instructions += "\n" + runtime_events.PLAIN_LANGUAGE
         if agent == "Claude Code":
             args = ["claude", "-p", "--safe-mode", "--no-session-persistence", "--tools", "",
                     "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
@@ -55,18 +57,50 @@ def request_plan(turn, agent, model, prompt):
         return output.read_text().strip()
 
 
-def parse_steps(answer):
+def parse_steps(answer, previous=(), locked=()):
     try:
         steps = json.loads(answer.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip())
         if not isinstance(steps, list) or not 1 <= len(steps) <= 30:
             raise ValueError()
+        sources = {}
+        for i, old in enumerate(previous, 1):
+            sources.setdefault(title_key(old["title"]), []).append(i)
+        used = set()
+        added = set()
         for step in steps:
-            if (not isinstance(step, dict) or not {"title", "status"} <= set(step) <= {"title", "status", "assignee"}
-                    or ("assignee" in step and step["assignee"] not in ("Claude Code", "Codex"))
+            if (not isinstance(step, dict) or not {"title", "status"} <= set(step) <= {"title", "status", "assignee", "source"}
+                    or ("assignee" in step and step["assignee"] not in AGENTS)
                     or not isinstance(step["title"], str) or not 0 < len(step["title"].strip()) <= 240
                     or step["status"] not in ("todo", "doing", "done")):
                 raise ValueError()
             step["title"] = step["title"].strip()
+            # Source numbers are valid only for the base revision. Older replies may omit them.
+            key = title_key(step["title"])
+            matches = sources.get(key, [])
+            exact = [i for i in matches if previous[i-1]["title"] == step["title"]]
+            source = step.pop("source", None)
+            if source is None and matches:
+                if len(matches) > 1 and not exact:
+                    raise ValueError()
+                source = (exact or matches)[0]
+            if not matches:
+                if key in added:
+                    raise ValueError()
+                added.add(key)
+            if source is None:
+                continue
+            if (type(source) is not int or not 1 <= source <= len(previous) or source in used
+                    or (matches and source not in (exact or matches))):
+                raise ValueError()
+            used.add(source)
+            old = previous[source-1]
+            # Keep the exact key for job tracking and for distinct legacy steps that now compare equal.
+            editable_case = (len(matches) == 1 and old["status"] == "todo" and old["title"] not in locked
+                             and old["title"].casefold() == step["title"].casefold())
+            if matches and not editable_case:
+                step["title"] = old["title"]
+            if "assignee" in old:
+                step.setdefault("assignee", old["assignee"])
         return steps
     except (ValueError, AttributeError) as error:
         raise ValueError(tr("The agent did not return a valid plan. The previous version was kept.")) from error
@@ -75,7 +109,7 @@ def parse_steps(answer):
 def update(db, req):
     UUID(req["id"])
     agent, project, thread = (req[k] for k in ("agent", "project", "thread"))
-    if agent not in ("Claude Code", "Codex") or not all(isinstance(req[k], str)
+    if agent not in AGENTS or not all(isinstance(req[k], str)
             and 0 < len(req[k].strip()) <= limit for k, limit in
             (("project", 8192), ("thread", 4096), ("instruction", 4000))):
         raise ValueError(tr("Invalid instruction or discussion."))
@@ -111,25 +145,27 @@ def update(db, req):
 
     turn = None
     try:
-        prompt = FORMAT + "\n" + json.dumps({"plan": json.loads(last[1]) if last else [],
-                                           "consigne": req["instruction"]}, ensure_ascii=False)
+        previous = json.loads(last[1]) if last else []
+        numbered = [dict(step, source=i) for i, step in enumerate(previous, 1)]
+        prompt = FORMAT + tr(" Copy the source number for each existing step, even when renamed or moved. "
+                             "Omit source for new steps.") + "\n" + json.dumps(
+            {"plan": numbered, "consigne": req["instruction"]}, ensure_ascii=False)
         guidance = runtime_events.response_guidance(agent, project)
         if guidance:
             prompt = guidance + "\n\n" + prompt
         runtime_events.prepare(db)
         turn = runtime_events.Turn(db, agent)
         turn.start(project, None, model, False, prompt)
-        steps = parse_steps(request_plan(turn, agent, model, prompt))
-        if last:
-            owners = {step["title"]: step["assignee"] for step in json.loads(last[1]) if "assignee" in step}
-            for step in steps:
-                if step["title"] in owners:
-                    step.setdefault("assignee", owners[step["title"]])
-        encoded = json.dumps(steps, ensure_ascii=False)
+        answer = request_plan(turn, agent, model, prompt)
         db.execute("BEGIN IMMEDIATE")
         latest_revision = db.execute("SELECT MAX(revision) FROM cue_plan_updates WHERE project=? AND thread=?", scope).fetchone()[0]
         if (latest_revision or 0) != base:
             raise ValueError(tr("The plan changed during this update. Read the current version."))
+        locked = parallel_steps.locked_titles(db, *scope)
+        steps = parse_steps(answer, previous, locked)
+        if any(step["title"] in locked and step not in steps for step in previous):
+            raise ValueError(tr("This step has already started."))
+        encoded = json.dumps(steps, ensure_ascii=False)
         turn.update(status="completed", answer=encoded)
         db.execute("UPDATE cue_plan_updates SET revision=?,steps=?,updated=? WHERE id=?",
                    (base + 1, encoded, time.time(), req["id"]))

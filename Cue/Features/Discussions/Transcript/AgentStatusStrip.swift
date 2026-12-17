@@ -46,7 +46,7 @@ struct AgentStatusStrip: View {
         ForEach(agents) { item in
             HStack(spacing: 5) {
                 AgentIcon(item.agent, size: 15)
-                Text(item.agent.rawValue).font(.subheadline.weight(.medium))
+                Text(item.agent.rawValue).font(.callout.weight(.medium))
                     .foregroundStyle(item.state == .waiting || item.state == .published ? ReviewColor.muted : ReviewColor.text)
                 AgentStatusGlyph(state: item.state)
                     .anchorPreference(key: GlyphAnchors.self, value: .bounds) { [item.agent: $0] }
@@ -124,7 +124,9 @@ private struct AgentStatusGlyph: View {
                 glyph(age: 1)
             }
         }.frame(width: size, height: size)
-            .onChange(of: state) { _, value in changed = value == .running || reduceMotion ? nil : .now }
+            .onChange(of: state) { _, value in
+                changed = reduceMotion || value == .running || value == .waiting ? nil : .now
+            }
             .task(id: changed) {
                 guard changed != nil else { return }
                 do { try await Task.sleep(for: .milliseconds(340)); changed = nil } catch {}
