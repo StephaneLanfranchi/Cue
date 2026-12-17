@@ -18,7 +18,7 @@ struct MessageBody: View {
                     } else if fence == "svg" {
                         InlineDiagram(text: snippet, media: .diagram(snippet))
                     } else {
-                        TranscriptCodeBlock(text: snippet)
+                        TranscriptCodeBlock(text: snippet, language: fence)
                     }
                 case .prose(let text):
                     let parts = MarkdownParagraph.readingBlocks(text)
@@ -31,7 +31,7 @@ struct MessageBody: View {
                     }
                 }
             }
-        }.font(.system(.title3, design: .rounded))
+        }.font(Font(CueTypography.message))
     }
 }
 
@@ -62,14 +62,41 @@ private struct InlineDiagram: View {
 
 private struct TranscriptCodeBlock: View {
     let text: String
+    var language = ""
+    @State private var moreCodeAtEnd = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            TranscriptText(text, style: .code, accessibilityName: String(localized: "Code snippet"))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
-            TranscriptCopyButton(title: String(localized: "Copy Code"), text: text)
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView(.horizontal) {
+                TranscriptText(text, style: .code, accessibilityName: String(localized: "Code snippet"))
+                    .padding(14)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentSize.width - geometry.visibleRect.maxX > 1
+            } action: { _, more in moreCodeAtEnd = more }
+            .overlay(alignment: .trailing) {
+                if moreCodeAtEnd {
+                    LinearGradient(colors: [ReviewColor.code.opacity(0), ReviewColor.code],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 20).allowsHitTesting(false)
+                }
+            }
+            ReviewColor.rule
+            HStack(spacing: 8) {
+                if !language.isEmpty {
+                    Text(verbatim: language).font(.callout.monospaced()).lineLimit(1)
+                        .foregroundStyle(ReviewColor.muted)
+                }
+                Spacer(minLength: 0)
+                TranscriptCopyButton(title: String(localized: "Copy Code"), text: text).fixedSize()
+            }
+            .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 4)
+            .background(ReviewColor.list)
         }
+        .background(ReviewColor.code)
+        .clipShape(RoundedRectangle(cornerRadius: 9))
+        .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
     }
 }
 
@@ -141,7 +168,7 @@ struct MarkdownParagraph: View {
                                 .components(separatedBy: "|")
                             ForEach(cells.indices, id: \.self) { column in
                                 inline(cells[column].trimmingCharacters(in: .whitespaces), style: .cell(header: row == 0))
-                                    .font(row == 0 ? .subheadline.bold() : .subheadline)
+                                    .font(row == 0 ? .callout.bold() : .callout)
                                     .frame(maxWidth: 180, alignment: .leading)
                             }
                         }
@@ -150,7 +177,8 @@ struct MarkdownParagraph: View {
                 }
             }
         } else if let title = Self.heading(value) {
-            inline(title, style: .heading).font(.headline)
+            let level: TranscriptText.Style = value.hasPrefix("###") ? .subheading : .heading
+            inline(title, style: level).font(Font(level.font)).accessibilityAddTraits(.isHeader)
         } else {
             inline(value, style: style).lineSpacing(5)
         }

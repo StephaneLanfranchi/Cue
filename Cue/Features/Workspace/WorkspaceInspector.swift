@@ -28,6 +28,7 @@ enum WorkspaceTool: String, CaseIterable, Identifiable {
 }
 
 struct WorkspaceInspector: View {
+    let headerHeight: CGFloat
     let project: Project?
     let messages: [Message]
     let work: ProjectWork
@@ -44,6 +45,7 @@ struct WorkspaceInspector: View {
     @State private var hasLoadedBrowser = false
     @State private var fileRequest: (url: URL?, revision: Int) = (nil, 0)
     @Namespace private var chooserFocus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var tabs: [WorkspaceTool] {
         storedTabs.split(separator: ",").compactMap { WorkspaceTool(rawValue: String($0)) }
@@ -58,7 +60,9 @@ struct WorkspaceInspector: View {
             ZStack {
                 if selectedTool == .browser || (hasLoadedBrowser && tabs.contains(.browser)) {
                     WorkspaceBrowser(requestedURL: $browserURL)
-                        .opacity(selectedTool == .browser ? 1 : 0)
+                        .animation(reduceMotion ? nil : CueMotion.feedback) { content in
+                            content.opacity(selectedTool == .browser ? 1 : 0)
+                        }
                         .allowsHitTesting(selectedTool == .browser)
                         .disabled(selectedTool != .browser)
                         .accessibilityHidden(selectedTool != .browser)
@@ -66,8 +70,11 @@ struct WorkspaceInspector: View {
                 }
                 if let selectedTool {
                     toolContent(selectedTool)
+                        .modifier(CueEntrance(enabled: selectedTool != .simulator && selectedTool != .browser,
+                                              motion: CueMotion.feedback))
+                        .id(selectedTool)
                 } else {
-                    chooser
+                    chooser.modifier(CueEntrance(enabled: !tabs.isEmpty, motion: CueMotion.feedback))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -106,7 +113,7 @@ struct WorkspaceInspector: View {
                         .font(.callout).fixedSize().padding(.horizontal, 6)
                         .accessibilityLabel("Choose a tab")
                         .accessibilityValue(selectedTool?.title ?? String(localized: "No tab selected"))
-                        .help("Select an open tab")
+                        .cueTooltip(String(localized: "Select an open tab"))
                         if let selectedTool { closeButton(selectedTool) }
                     }
                     .frame(minHeight: 26)
@@ -123,10 +130,12 @@ struct WorkspaceInspector: View {
                               isExpanded ? String(localized: "Collapse tools panel") : String(localized: "Expand tools panel"),
                               action: toggleExpanded)
             }
-            WindowPanelButton(title: String(localized: "Tools"), icon: "layout-sidebar-right", isOpen: true, action: closePanel)
+            WindowPanelButton(title: String(localized: "Tools"), icon: "layout-sidebar-right", isOpen: true,
+                              help: String(localized: "Hide tools"), action: closePanel)
         }
-        .padding(.leading, isExpanded ? WindowHeader.windowControlsWidth : 5).padding(.trailing, 8)
-        .frame(height: WindowHeader.height)
+        .padding(.leading, isExpanded ? WindowHeader.windowControlsWidth : 5)
+        .padding(.trailing, WindowHeader.trailingInset)
+        .frame(height: headerHeight)
     }
 
     private var tabButtons: some View {
@@ -140,27 +149,33 @@ struct WorkspaceInspector: View {
                 }
                 .buttonStyle(WorkspaceRowStyle())
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .help(tab.title)
+                .cueTooltip(tab.title)
                 closeButton(tab)
             }
             .font(.callout)
             .foregroundStyle(selected ? ReviewColor.text : ReviewColor.muted)
             .background(selected ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .animation(reduceMotion ? nil : CueMotion.feedback, value: selected)
             .id(tab)
         }
     }
 
     private func closeButton(_ tab: WorkspaceTool) -> some View {
         Button { close(tab) } label: {
-            TablerIcon("x", size: 11).frame(width: 21, height: 24).contentShape(Rectangle())
+            TablerIcon("x", size: 12).frame(width: 24, height: 24).contentShape(Rectangle())
         }
         .buttonStyle(WorkspaceRowStyle())
         .accessibilityLabel(String(localized: "Close tab \(tab.title)"))
-        .help(String(localized: "Close tab \(tab.title)"))
+        .cueTooltip(String(localized: "Close tab \(tab.title)"))
     }
 
-    private var addButton: some View {
-        toolbarButton("plus", String(localized: "Choose a tool")) { selection = "" }
+    @ViewBuilder private var addButton: some View {
+        if selectedTool != nil {
+            toolbarButton("plus", String(localized: "Choose a tool")) { selection = "" }
+        } else if tabs.isEmpty {
+            Text("Tools").font(.headline).baselineOffset(WindowHeader.titleBaselineOffset)
+                .padding(.leading, 9).accessibilityAddTraits(.isHeader)
+        }
     }
 
     private func toolbarButton(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
@@ -170,7 +185,7 @@ struct WorkspaceInspector: View {
         .buttonStyle(WorkspaceRowStyle())
         .foregroundStyle(ReviewColor.muted)
         .accessibilityLabel(title)
-        .help(title)
+        .cueTooltip(title)
     }
 
     private var chooser: some View {
@@ -181,15 +196,20 @@ struct WorkspaceInspector: View {
                         Button { select(tool) } label: {
                             HStack(spacing: 9) {
                                 TablerIcon(tool.icon, size: 17).foregroundStyle(ReviewColor.body)
-                                Text(tool.title).foregroundStyle(ReviewColor.text)
+                                    .frame(width: 32, height: 32).background(ReviewColor.panel, in: RoundedRectangle(cornerRadius: 8))
+                                Text(tool.title).fontWeight(.medium).foregroundStyle(ReviewColor.text)
                                 Spacer(minLength: 0)
+                                if tabs.contains(tool) {
+                                    TablerIcon("layers-intersect", size: 14).foregroundStyle(ReviewColor.saffron)
+                                        .accessibilityLabel("Tab open").cueTooltip(String(localized: "Tab open"))
+                                }
                                 if tool == .changes, let changes, changes.changedFiles > 0 {
                                     Text("+\(changes.added) −\(changes.removed)")
-                                        .font(.caption.monospacedDigit()).foregroundStyle(ReviewColor.muted)
+                                        .font(.callout.monospacedDigit()).foregroundStyle(ReviewColor.muted)
                                         .accessibilityLabel(String(localized: "\(changes.added) lines added, \(changes.removed) deleted"))
                                 }
                             }
-                            .padding(.horizontal, 12).frame(minHeight: 36).contentShape(Rectangle())
+                            .padding(.horizontal, 10).frame(minHeight: 46).contentShape(Rectangle())
                         }
                         .buttonStyle(WorkspaceRowStyle())
                         .prefersDefaultFocus(tool == WorkspaceTool.allCases.first, in: chooserFocus)
@@ -248,7 +268,7 @@ struct WorkspaceInspector: View {
                 default: EmptyView()
                 }
             } else {
-                Text("Select a project.").foregroundStyle(.secondary).padding()
+                Label(String(localized: "Select a project."), tabler: "folder", size: 18).foregroundStyle(ReviewColor.muted).padding()
             }
         }
     }

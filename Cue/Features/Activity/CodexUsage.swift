@@ -32,26 +32,26 @@ struct QuotaRow: View {
     let source: String?
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(window.title).font(.caption.weight(.medium))
+            Text(window.title).font(.callout.weight(.medium))
             if let percent = window.percent {
                 Text(String(localized: "\((percent / 100).formatted(.percent.precision(.fractionLength(0...1)))) used"))
-                    .font(.caption.monospacedDigit())
+                    .font(.callout.monospacedDigit())
                 ProgressView(value: min(100, max(0, percent)), total: 100).accessibilityHidden(true)
             } else {
-                Text("Percentage unavailable").font(.caption)
+                Text("Percentage unavailable").font(.callout)
             }
             if let status = window.status {
                 let statuses = ["allowed": String(localized: "Available"), "allowed_warning": String(localized: "Near limit"), "rejected": String(localized: "Limit reached")]
-                Text(statuses[status] ?? status).font(.caption)
+                Text(statuses[status] ?? status).font(.callout)
             }
             if let reset = window.reset {
                 let date = Date(timeIntervalSince1970: reset).formatted(date: .abbreviated, time: .shortened)
                 Text(reset > Date.now.timeIntervalSince1970 ? String(localized: "Resets on \(date)") : String(localized: "Observed window ended on \(date)"))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(ReviewColor.muted)
             } else {
-                Text("Reset date unavailable").font(.caption).foregroundStyle(.secondary)
+                Text("Reset date unavailable").font(.callout).foregroundStyle(ReviewColor.muted)
             }
-            if let source { Text(source).font(.caption).foregroundStyle(.secondary) }
+            if let source { Text(source).font(.callout).foregroundStyle(ReviewColor.muted) }
         }.accessibilityElement(children: .combine)
     }
 }
@@ -61,11 +61,11 @@ struct CodexPlanLimits: View {
 
     var body: some View {
         if let account {
-            if let error = account.error { Text(error).font(.caption) }
-            else if account.windows.isEmpty { Text("No usage windows reported.").font(.caption) }
+            if let error = account.error { Text(error).font(.callout) }
+            else if account.windows.isEmpty { Text("No usage windows reported.").font(.callout) }
             ForEach(account.windows) { window in QuotaRow(window: window, source: nil) }
             Text(String(localized: "Codex server · \(Date(timeIntervalSince1970: account.checked).formatted(date: .abbreviated, time: .shortened))"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(ReviewColor.muted)
         } else {
             ProgressView("Loading account…").controlSize(.small)
         }
@@ -135,7 +135,7 @@ private struct CodexUsageDetails: View {
                     Text(String(localized: "\(context.percent) of the window used")).font(.caption)
                 }.accessibilityElement(children: .combine)
             } else {
-                Text(note).font(.caption).foregroundStyle(.secondary)
+                Text(note).font(.callout).foregroundStyle(ReviewColor.muted)
             }
             Divider()
             Text("Last Codex reply").font(.headline).accessibilityAddTraits(.isHeader)
@@ -146,9 +146,9 @@ private struct CodexUsageDetails: View {
                     if let cached = reply.cached { GridRow { Text("Cached input"); Text(cached.formatted()) } }
                     GridRow { Text("Output"); Text(reply.output.formatted()) }
                 }.font(.caption).monospacedDigit()
-                if let model = reply.model { Text(model).font(.caption).foregroundStyle(.secondary) }
+                if let model = reply.model { Text(model).font(.caption).foregroundStyle(ReviewColor.muted) }
             } else {
-                Text(replyNote).font(.caption).foregroundStyle(.secondary)
+                Text(replyNote).font(.caption).foregroundStyle(ReviewColor.muted)
             }
             Divider()
             Text("Subscription limits").font(.headline).accessibilityAddTraits(.isHeader)

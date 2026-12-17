@@ -2,6 +2,7 @@ import SwiftUI
 
 private struct SidebarRowAppearance: ViewModifier {
     let selected: Bool
+    let focused: Bool
     let location: Location
     @Binding var hovered: Location?
 
@@ -20,8 +21,12 @@ private struct SidebarRowAppearance: ViewModifier {
             .listRowBackground(
                 ZStack(alignment: .leading) {
                     Color("ProjectSurface")
-                    RoundedRectangle(cornerRadius: selected ? 5 : 7, style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: CueMetrics.rowRadius, style: .continuous)
+                    shape
                         .fill(selected ? ReviewColor.selected : (over ? ReviewColor.hover : .clear))
+                        .overlay {
+                            if selected && focused { shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor)) }
+                        }
                         .padding(.horizontal, 8).padding(.vertical, 2)
                 }.accessibilityHidden(true)
             )
@@ -31,21 +36,26 @@ private struct SidebarRowAppearance: ViewModifier {
 /// Keep the entire name for accessibility while fading clipped text at the row edge.
 private struct SidebarTitle: View {
     let title: String
+    var showsEnding = false
 
     var body: some View {
         let label = Text(verbatim: title).lineLimit(1).fixedSize()
         ViewThatFits(in: .horizontal) {
             label
-            Text(verbatim: title).lineLimit(1).hidden()
-                .overlay(alignment: .leading) { label }
-                .clipped()
-                .mask {
-                    HStack(spacing: 0) {
-                        Rectangle()
-                        LinearGradient(colors: [.white, .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: 14)
+            if showsEnding {
+                Text(verbatim: title).lineLimit(1).truncationMode(.middle)
+            } else {
+                Text(verbatim: title).lineLimit(1).hidden()
+                    .overlay(alignment: .leading) { label }
+                    .clipped()
+                    .mask {
+                        HStack(spacing: 0) {
+                            Rectangle()
+                            LinearGradient(colors: [.white, .clear], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: 14)
+                        }
                     }
-                }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -142,44 +152,64 @@ struct InboxView: View {
 
     var body: some View {
         GeometryReader { bounds in
+            let topInset = bounds.safeAreaInsets.top
+            let headerHeight = topInset > 0 ? topInset : WindowHeader.fallbackHeight
+            let contentHeight = bounds.size.height + topInset - headerHeight
             let width = toolsExpanded ? bounds.size.width : min(660, max(320, bounds.size.width * 0.39))
+            let panelMotion = reduceMotion ? nil : (showsTools ? CueMotion.panel : CueMotion.reveal)
+            let liveSurface = selectedTool == WorkspaceTool.simulator.rawValue || selectedTool == WorkspaceTool.browser.rawValue
+            let resizeMotion = reduceMotion || liveSurface ? nil : CueMotion.panel
             ZStack(alignment: .topTrailing) {
-                conversationWindow
+                conversationWindow(headerHeight: headerHeight)
                     .padding(.trailing, showsTools && !toolsExpanded ? width + 1 : 0)
                     .accessibilityHidden(showsTools && toolsExpanded)
-                if showsTools {
-                    WorkspaceInspector(project: project, messages: conversation?.messages ?? [], work: work,
-                                       selection: $selectedTool, fileURL: $fileURL, browserURL: $browserURL,
-                                       minimizeSimulator: {
-                                           smallSimulator = true
-                                           showsTools = false
-                                           showsSession = true
-                                       }, toggleExpanded: { toolsExpanded.toggle() }, isExpanded: toolsExpanded,
-                                       closePanel: toggleTools)
-                        .id(project?.id)
-                        .frame(width: width)
-                        .scrollContentBackground(.hidden)
-                        .background(Color("DiscussionSurface").ignoresSafeArea())
-                        .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
+                    .allowsHitTesting(!showsTools || !toolsExpanded)
+                ZStack(alignment: .leading) {
+                    if showsTools {
+                        WorkspaceInspector(headerHeight: headerHeight, project: project,
+                                           messages: conversation?.messages ?? [], work: work,
+                                           selection: $selectedTool, fileURL: $fileURL, browserURL: $browserURL,
+                                           minimizeSimulator: {
+                                               smallSimulator = true
+                                               showsTools = false
+                                               showsSession = true
+                                           }, toggleExpanded: { toolsExpanded.toggle() }, isExpanded: toolsExpanded,
+                                           closePanel: toggleTools)
+                            .id(project?.id)
+                            .frame(width: width)
+                            .scrollContentBackground(.hidden)
+                            .background(Color("DiscussionSurface").ignoresSafeArea())
+                            .overlay(alignment: .leading) { Rectangle().fill(.separator).frame(width: 1) }
+                            .transition(.opacity)
+                    }
                 }
+                .frame(width: showsTools ? width : 0, alignment: .leading)
+                .clipped()
+                .allowsHitTesting(showsTools)
                 ZStack(alignment: .topTrailing) {
                     if showsSession {
                         Color.clear.contentShape(Rectangle()).onTapGesture { showsSession = false }
+                            .padding(.top, headerHeight)
                             .accessibilityHidden(true)
                         sessionCard
-                            .frame(width: min(320, bounds.size.width - 24), height: min(sessionContentHeight + 41, bounds.size.height - WindowHeader.height - 16))
+                            .frame(width: min(320, bounds.size.width - 24), height: min(sessionContentHeight + 41, contentHeight - 16))
                             .transition(.asymmetric(insertion: .scale(scale: 0.985, anchor: .topTrailing).combined(with: .opacity),
                                                     removal: .opacity))
-                            .padding(.top, WindowHeader.height + 4)
+                            .padding(.top, headerHeight + 4)
                             .padding(.trailing, (showsTools && !toolsExpanded ? width : 0) + 9)
                     }
                 }
                 .allowsHitTesting(showsSession)
-                .animation(reduceMotion ? nil : .easeOut(duration: showsSession ? 0.16 : 0.10), value: showsSession)
+                .animation(reduceMotion ? nil : (showsSession ? CueMotion.reveal : CueMotion.dismiss), value: showsSession)
             }
+            .background(Color("DiscussionSurface"))
+            .cueTooltips()
+            .ignoresSafeArea(.container, edges: .top)
+            .animation(panelMotion, value: showsTools)
+            .animation(resizeMotion, value: toolsExpanded)
         }
-        .frame(minWidth: showsTools && !toolsExpanded ? 985 : 710, minHeight: 430)
-        .ignoresSafeArea(.container, edges: .top)
+        // The system adds the compact toolbar to the minimum content height.
+        .frame(minWidth: showsTools && !toolsExpanded ? 985 : 710, minHeight: 390)
         .environment(\.caffeineLocation, conversation?.id)
         .observingDiscussionPlan(project: project?.directory, thread: batch.isEmpty ? conversation?.messages.first?.thread : nil)
         .onChange(of: visibleDiscussion, initial: true) { _, value in inbox.visibleConversation = value }
@@ -222,8 +252,8 @@ struct InboxView: View {
             HStack {
                 Text(String(localized: "Session")).font(.headline)
                 Spacer()
-                Button { showsSession = false } label: { TablerIcon("x") }
-                    .buttonStyle(.borderless).help(String(localized: "Close Session"))
+                Button { showsSession = false } label: { TablerIcon("x", size: 15).frame(width: 26, height: 26) }
+                    .buttonStyle(WorkspaceRowStyle()).cueTooltip(String(localized: "Close Session"))
                     .accessibilityLabel(String(localized: "Close Session")).keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 16).frame(height: 40)
             Divider()
@@ -242,11 +272,11 @@ struct InboxView: View {
                         HStack {
                             Text(String(localized: "iOS Simulator")).font(.headline)
                             Spacer()
-                            Button { smallSimulator = false; openTool(.simulator) } label: { TablerIcon("arrows-maximize") }
-                                .accessibilityLabel(String(localized: "Enlarge Simulator"))
-                            Button { smallSimulator = false } label: { TablerIcon("x") }
-                                .accessibilityLabel(String(localized: "Close Preview"))
-                        }.buttonStyle(.borderless).padding(.top, 12)
+                            Button { smallSimulator = false; openTool(.simulator) } label: { TablerIcon("arrows-maximize", size: 15).frame(width: 26, height: 26) }
+                                .accessibilityLabel("Enlarge Simulator").cueTooltip(String(localized: "Enlarge Simulator"))
+                            Button { smallSimulator = false } label: { TablerIcon("x", size: 15).frame(width: 26, height: 26) }
+                                .accessibilityLabel("Close Preview").cueTooltip(String(localized: "Close Preview"))
+                        }.buttonStyle(WorkspaceRowStyle()).padding(.top, 12)
                         SimulatorPreview(compact: true).frame(height: 200)
                     }
                 }.padding(.horizontal, 15)
@@ -268,28 +298,33 @@ struct InboxView: View {
         conversation.map { inbox.title(for: $0) } ?? (project == nil ? "Cue" : String(localized: "New Conversation"))
     }
 
-    private var conversationWindow: some View {
+    private func conversationWindow(headerHeight: CGFloat) -> some View {
         HStack(spacing: 0) {
-            if showsProjects {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack {
-                        projectButton
+            ZStack(alignment: .leading) {
+                if showsProjects {
+                    VStack(alignment: .leading, spacing: 0) {
                         WindowHeader.dragArea
+                            .padding(.leading, WindowHeader.windowControlsWidth)
+                            .frame(height: headerHeight)
+                        Divider()
+                        searchField.padding(.top, 8)
+                        Button { choosingFolder = true } label: {
+                            sidebarLabel(String(localized: "Add Project…"), icon: "folder-plus")
+                        }.buttonStyle(WorkspaceRowStyle()).padding(.horizontal, 8).padding(.top, 4)
+                        Button { openRecentDiscussion() } label: {
+                            sidebarLabel(String(localized: "New Conversation"), icon: "edit")
+                        }.buttonStyle(WorkspaceRowStyle()).padding(.horizontal, 8).keyboardShortcut("n").padding(.bottom, 4)
+                        projectNavigation
                     }
-                    .padding(.leading, WindowHeader.windowControlsWidth)
-                    .frame(height: WindowHeader.height)
-                    Divider()
-                    searchField.padding(.top, 8)
-                    Button { choosingFolder = true } label: {
-                        sidebarLabel(String(localized: "Add Project…"), icon: "folder-plus")
-                    }.buttonStyle(WorkspaceRowStyle()).padding(.horizontal, 8).padding(.top, 4)
-                    Button { openRecentDiscussion() } label: {
-                        sidebarLabel(String(localized: "New Conversation"), icon: "edit")
-                    }.buttonStyle(WorkspaceRowStyle()).padding(.horizontal, 8).keyboardShortcut("n").padding(.bottom, 4)
-                    projectNavigation
+                    .frame(width: projectWidth)
+                    .background(Color("ProjectSurface").ignoresSafeArea())
+                    .transition(.offset(x: -12).combined(with: .opacity))
                 }
-                .frame(width: projectWidth)
-                .background(Color("ProjectSurface").ignoresSafeArea())
+            }
+            .frame(width: showsProjects ? projectWidth : 0, alignment: .leading)
+            .frame(maxHeight: .infinity)
+            .clipped()
+            if showsProjects {
                 Divider().overlay {
                     Color.clear.frame(width: 6).contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
@@ -309,17 +344,9 @@ struct InboxView: View {
                     @unknown default: break
                     }
                 }
-            } else {
-                VStack {
-                    projectButton.padding(.top, WindowHeader.height + 5)
-                    Spacer()
-                }
-                .frame(width: 48)
-                .background(Color("ProjectSurface").ignoresSafeArea())
-                Divider()
             }
             VStack(spacing: 0) {
-                discussionHeader
+                discussionHeader.frame(height: headerHeight)
                 Divider()
                 if batch.count > 1 {
                     ContentUnavailableView {
@@ -352,17 +379,25 @@ struct InboxView: View {
                 } else {
                     ContentUnavailableView {
                         Label(String(localized: "No Projects"), tabler: "folder", size: 40)
-                    } actions: { Button(String(localized: "Choose Folder…")) { choosingFolder = true } }
+                    } actions: {
+                        Button(String(localized: "Choose Folder…")) { choosingFolder = true }
+                            .buttonStyle(CuePrimaryAction())
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if let problem = inbox.problem {
-                    Text(problem).font(.callout).foregroundStyle(.secondary).padding(6)
+                    Label(problem, tabler: "alert-triangle", size: 15).font(.callout).foregroundStyle(ReviewColor.saffron).padding(8)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
             .background(Color("DiscussionSurface").ignoresSafeArea())
             .modifier(DiscussionFeedback(inbox: inbox, notices: $notices, deleting: $deleting,
-                                         headerHeight: WindowHeader.height + 1, didDelete: { batch.removeAll() }))
+                                         headerHeight: headerHeight + 1, didDelete: { batch.removeAll() }))
+        }
+        .overlay(alignment: .topLeading) {
+            projectButton
+                .frame(width: showsProjects ? projectWidth - WindowHeader.trailingInset : WindowHeader.windowControlsWidth + WindowPanelButton.width,
+                       height: headerHeight, alignment: .trailing)
         }
         .sheet(isPresented: $showingActivity) {
             ActivityPanel(project: project, work: work, close: { showingActivity = false },
@@ -470,24 +505,26 @@ struct InboxView: View {
     private var discussionHeader: some View {
         HStack(spacing: 6) {
             Text(batch.isEmpty ? discussionTitle : String(localized: "Conversations"))
-                .font(.headline).lineLimit(1).truncationMode(.tail)
-                .accessibilityAddTraits(.isHeader).help(batch.isEmpty ? discussionTitle : String(localized: "Selected conversations"))
+                .font(.headline).baselineOffset(WindowHeader.titleBaselineOffset)
+                .lineLimit(1).truncationMode(.tail)
+                .accessibilityAddTraits(.isHeader).cueTooltip(batch.isEmpty ? discussionTitle : String(localized: "Selected conversations"))
             if batch.isEmpty, let thread = conversation {
                 Menu { threadActions(thread) } label: { TablerIcon("chevron-down", size: 14) }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .help(String(localized: "Conversation options")).accessibilityLabel(String(localized: "Conversation options"))
+                    .cueTooltip(String(localized: "Conversation options")).accessibilityLabel(String(localized: "Conversation options"))
             }
             WindowHeader.dragArea
-            WindowPanelButton(title: String(localized: "Session"), icon: "list-details", isOpen: showsSession) {
+            WindowPanelButton(title: String(localized: "Session"), icon: "list-details", isOpen: showsSession,
+                              help: showsSession ? String(localized: "Hide session details") : String(localized: "Show session details")) {
                 showsSession.toggle()
             }
             if !showsTools {
-                WindowPanelButton(title: String(localized: "Tools"), icon: "layout-sidebar-right", isOpen: false, action: toggleTools)
+                WindowPanelButton(title: String(localized: "Tools"), icon: "layout-sidebar-right", isOpen: false,
+                                  help: String(localized: "Show tools"), action: toggleTools)
             }
         }
-        .padding(.leading, showsProjects ? 16 : WindowHeader.windowControlsWidth - 48)
-        .padding(.trailing, 8)
-        .frame(height: WindowHeader.height)
+        .padding(.leading, showsProjects ? 16 : WindowHeader.windowControlsWidth + WindowPanelButton.width + 6)
+        .padding(.trailing, WindowHeader.trailingInset)
     }
 
     private func toggleTools() {
@@ -497,27 +534,22 @@ struct InboxView: View {
     }
 
     private var projectButton: some View {
-        WindowPanelButton(title: String(localized: "Projects sidebar"), icon: showsProjects ? "layout-sidebar-left-collapse" : "layout-sidebar-left-expand",
-                          isOpen: showsProjects) { showsProjects.toggle() }
+        WindowPanelButton(title: String(localized: "Projects sidebar"),
+                          icon: showsProjects ? "layout-sidebar-left-collapse" : "layout-sidebar-left-expand",
+                          isOpen: showsProjects,
+                          help: showsProjects ? String(localized: "Hide projects sidebar") : String(localized: "Show projects sidebar")) {
+            withAnimation(reduceMotion ? nil : CueMotion.panel) { showsProjects.toggle() }
+        }
     }
 
     private var searchField: some View {
-        HStack(spacing: 6) {
-            TablerIcon("search", size: 14).foregroundStyle(.secondary)
-            TextField(String(localized: "Search"), text: $search).textFieldStyle(.plain).focused($searching)
-            if !search.isEmpty {
-                Button { search = "" } label: { TablerIcon("circle-x", size: 14) }
-                    .buttonStyle(.plain).accessibilityLabel(String(localized: "Clear search"))
-            }
-        }
-        .padding(.horizontal, 9).frame(height: 27)
-        .background(Color("DiscussionSurface"), in: RoundedRectangle(cornerRadius: 7))
-        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(searching ? Color.accentColor : ReviewColor.border).allowsHitTesting(false) }
-        .padding(.horizontal, 12).padding(.bottom, 5)
+        CueSearchField(prompt: String(localized: "Search"), text: $search, focus: $searching)
+            .padding(.horizontal, 12).padding(.bottom, 5)
     }
 
     private var projectNavigation: some View {
         let byProject = Dictionary(grouping: inbox.conversations.filter { !inbox.isArchived($0.id) }, by: \.id.projectID)
+        let decisions = (byProject[selection?.projectID] ?? []).reduce(0) { $0 + $1.pendingDecisions }
         let projects = orderedProjects.compactMap { project -> (project: Project, threads: [Conversation])? in
             let threads = orderedThreads(byProject[project.id] ?? [])
             if search.isEmpty || project.name.localizedCaseInsensitiveContains(search) { return (project, threads) }
@@ -533,7 +565,8 @@ struct InboxView: View {
                     Section(String(localized: "Projects")) {
                         ForEach(projects, id: \.project.id) { project, threads in
                             let expanded = !collapsed.contains(project.id) || !search.isEmpty
-                            projectRow(project, expanded: expanded, hasUnread: !expanded && threads.contains { inbox.isUnread($0.id) })
+                            projectRow(project, expanded: expanded, hasUnread: !expanded && threads.contains { inbox.isUnread($0.id) },
+                                       needsReply: !expanded && threads.contains { $0.pendingDecisions > 0 })
                             if expanded {
                                 ForEach(threads) { threadRow($0) }
                             }
@@ -546,9 +579,9 @@ struct InboxView: View {
                     }
                 }
                 if !search.isEmpty && projects.isEmpty && recent.isEmpty {
-                    Text(String(localized: "No Results"))
+                    Label(String(localized: "No projects or conversations match your search."), tabler: "search", size: 15)
                         .font(.callout).foregroundStyle(ReviewColor.muted)
-                        .padding(.vertical, 6)
+                        .fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
                         .selectionDisabled()
                         .accessibilityLabel(String(localized: "No projects or conversations match your search."))
                 }
@@ -558,7 +591,9 @@ struct InboxView: View {
             .onChange(of: collapsed) { batch.removeAll() }
             Divider()
             VStack(alignment: .leading, spacing: 0) {
-                Button { showingActivity = true } label: { sidebarLabel(String(localized: "Activity"), icon: "checklist") }
+                Button { showingActivity = true } label: {
+                    sidebarLabel(String(localized: "Activity"), icon: "checklist", decisions: project == nil ? 0 : decisions)
+                }
                 Button { openWindow(id: "consumption") } label: { sidebarLabel(String(localized: "Usage"), icon: "chart-bar") }
                 SettingsLink { sidebarLabel(String(localized: "Settings"), icon: "settings") }
             }.buttonStyle(WorkspaceRowStyle()).padding(.horizontal, 8).padding(.vertical, 6)
@@ -605,7 +640,7 @@ struct InboxView: View {
 
     private func sidebarTitle<Actions: View>(_ title: String, weight: Font.Weight, location: Location,
                                             menuLabel: String, @ViewBuilder actions: @escaping () -> Actions) -> some View {
-        let showMenu = hoveredLocation == location
+        let showMenu = hoveredLocation == location || (hoveredLocation == nil && sidebarFocused && selection == location && batch.isEmpty)
         return SidebarTitle(title: title)
             .fontWeight(weight)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -626,13 +661,18 @@ struct InboxView: View {
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     .accessibilityLabel(menuLabel)
-                    .help(menuLabel)
+                    .cueTooltip(menuLabel)
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: showMenu)
+            .animation(reduceMotion ? nil : CueMotion.feedback, value: showMenu)
     }
 
-    private func projectRow(_ project: Project, expanded: Bool, hasUnread: Bool) -> some View {
+    private var decisionIndicator: some View {
+        TablerIcon("hand-stop", size: 15).foregroundStyle(ReviewColor.saffron)
+            .accessibilityLabel("Awaiting a reply").cueTooltip(String(localized: "Awaiting a reply"))
+    }
+
+    private func projectRow(_ project: Project, expanded: Bool, hasUnread: Bool, needsReply: Bool) -> some View {
         let location = Location.project(project.id)
         let selected = batch.isEmpty && selection == location
         let disclosure = expanded ? String(localized: "Collapse \(project.name)") : String(localized: "Expand \(project.name)")
@@ -641,18 +681,19 @@ struct InboxView: View {
                 if !collapsed.insert(project.id).inserted { collapsed.remove(project.id) }
             } label: {
                 TablerIcon(expanded ? "folder-open" : "folder", size: 16)
-                    .frame(width: 20, height: 24).contentShape(Rectangle())
+                    .frame(width: 24, height: 24).contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(WorkspaceRowStyle())
             .disabled(!search.isEmpty)
-            .accessibilityLabel(disclosure).help(disclosure)
-            sidebarTitle(project.name, weight: selected ? .medium : .regular, location: location,
+            .accessibilityLabel(disclosure).cueTooltip(disclosure)
+            sidebarTitle(project.name, weight: .semibold, location: location,
                          menuLabel: String(localized: "Options for project \(project.name)")) { projectActions(project) }
             if hasUnread { unreadDot }
+            if needsReply { decisionIndicator }
             if pins.contains(location.pinKey) { TablerIcon("pinned", size: 13).accessibilityLabel(String(localized: "Pinned")) }
         }
-        .modifier(SidebarRowAppearance(selected: selected, location: location, hovered: $hoveredLocation))
-        .tag(location).help(project.directory)
+        .modifier(SidebarRowAppearance(selected: selected, focused: sidebarFocused, location: location, hovered: $hoveredLocation))
+        .tag(location).cueTooltip(project.directory)
         .contextMenu { projectActions(project).labelStyle(.titleAndIcon) }
         .accessibilityActions { projectActions(project) }
     }
@@ -665,14 +706,19 @@ struct InboxView: View {
         let pinned = pins.contains(thread.id.pinKey)
         let showsActions = hoveredLocation == thread.id || (hoveredLocation == nil && sidebarFocused && active)
         return HStack(spacing: 6) {
-            SidebarTitle(title: inbox.sidebarTitle(for: thread))
+            SidebarTitle(title: inbox.sidebarTitle(for: thread), showsEnding: !search.isEmpty || (active && sidebarFocused))
                 .fontWeight(unread ? .semibold : (active ? .medium : .regular))
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, thread.id.projectID == nil ? 0 : 14)
             if unread { unreadDot.accessibilityHidden(true) }
             if pinned && !showsActions {
                 TablerIcon("pinned", size: 13).accessibilityLabel(String(localized: "Pinned"))
             }
-            if thread.pending { TablerIcon("clock", size: 14).foregroundStyle(ReviewColor.muted).accessibilityLabel(String(localized: "Waiting")) }
+            if thread.pendingDecisions > 0 {
+                decisionIndicator
+            } else if thread.pending {
+                TablerIcon("clock", size: 14).foregroundStyle(ReviewColor.muted).accessibilityLabel(String(localized: "Waiting"))
+            }
             if selected && !batch.isEmpty {
                 TablerIcon("check", size: 12).foregroundStyle(ReviewColor.saffron).accessibilityHidden(true)
             }
@@ -686,8 +732,8 @@ struct InboxView: View {
                 }
             }
         }
-        .modifier(SidebarRowAppearance(selected: selected, location: thread.id, hovered: $hoveredLocation))
-            .tag(thread.id).help(title)
+        .modifier(SidebarRowAppearance(selected: selected, focused: sidebarFocused, location: thread.id, hovered: $hoveredLocation))
+            .tag(thread.id).cueTooltip(title)
             .accessibilityValue(unread ? String(localized: "Unread") : String(localized: "Read"))
             .contextMenu { rowActions(thread).labelStyle(.titleAndIcon) }
             .accessibilityActions { rowActions(thread) }
@@ -698,7 +744,7 @@ struct InboxView: View {
             TablerIcon(icon, size: 14).frame(width: 24, height: 24)
         }
         .buttonStyle(WorkspaceRowStyle())
-        .accessibilityLabel(title).help(title)
+        .accessibilityLabel(title).cueTooltip(title)
     }
 
     @ViewBuilder private func rowActions(_ thread: Conversation) -> some View {
@@ -730,10 +776,16 @@ struct InboxView: View {
         Button(role: .destructive) { deleting = [thread.id] } label: { Label(String(localized: "Delete…"), image: "tabler-trash") }
     }
 
-    private func sidebarLabel(_ title: String, icon: String) -> some View {
+    private func sidebarLabel(_ title: String, icon: String, decisions: Int = 0) -> some View {
         HStack(spacing: 9) {
-            TablerIcon(icon, size: 18).foregroundStyle(.secondary).frame(width: 18)
+            TablerIcon(icon, size: 18).foregroundStyle(ReviewColor.muted).frame(width: 18)
             Text(title)
+            if decisions > 0 {
+                Spacer()
+                Text(decisions.formatted()).font(.callout.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(ReviewColor.saffron)
+                    .accessibilityLabel(String(localized: "Awaiting a reply") + " · " + decisions.formatted())
+            }
         }
         .padding(.vertical, 6).padding(.horizontal, 9)
         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
@@ -845,7 +897,7 @@ struct NewConversationPrompt: View {
                     .foregroundStyle(ReviewColor.text).accessibilityAddTraits(.isHeader)
                 if !project.isRecentWorkspace {
                     Text(project.name).font(.body).foregroundStyle(ReviewColor.body)
-                        .lineLimit(1).truncationMode(.middle).help(project.directory)
+                        .lineLimit(1).truncationMode(.middle).cueTooltip(project.directory)
                 }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 18) { hints }
@@ -875,7 +927,7 @@ struct NewConversationPrompt: View {
                 Text(label).font(.callout).foregroundStyle(ReviewColor.body)
             }.fixedSize().padding(4)
         }
-        .buttonStyle(WorkspaceRowStyle()).help(help)
+        .buttonStyle(WorkspaceRowStyle()).cueTooltip(help)
         .accessibilityLabel(label).accessibilityHint(key)
     }
 }

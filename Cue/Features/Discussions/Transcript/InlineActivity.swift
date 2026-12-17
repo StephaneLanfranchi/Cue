@@ -351,7 +351,7 @@ struct InlineActivitySummary: View {
                 .buttonStyle(WorkspaceRowStyle())
                 .accessibilityLabel(accessibleStatus)
                 .accessibilityValue(([expanded ? String(localized: "Expanded") : String(localized: "Collapsed")] + progress.map { "\($0.agent.rawValue), \($0.state.label)" }).joined(separator: ". "))
-                .help(expanded ? String(localized: "Hide Steps") : String(localized: "Show All Steps"))
+                .cueTooltip(expanded ? String(localized: "Hide Steps") : String(localized: "Show All Steps"))
                 if expanded { ActivitySteps(rows: rows).padding(.bottom, 10) }
             }
             Divider()
@@ -383,7 +383,11 @@ struct InlineActivitySummary: View {
                 if let requestedAt, replies.count < mode.replies, !progress.contains(where: { $0.state == .question }) {
                     Text(requestedAt, style: .timer).foregroundStyle(ReviewColor.text)
                 }
-                if count > 0 { Text(Self.stepCount(count)).foregroundStyle(ReviewColor.muted) }
+                if count > 0 {
+                    Text(Self.stepCount(count)).foregroundStyle(ReviewColor.muted)
+                        .contentTransition(reduceMotion ? .identity : .opacity)
+                        .animation(reduceMotion ? nil : CueMotion.status, value: count)
+                }
             }.font(.callout.monospacedDigit()).fixedSize()
             if count > 0 {
                 TablerIcon("chevron-down", size: 13).rotationEffect(.degrees(expanded ? 180 : 0))
@@ -421,6 +425,7 @@ struct ActivitySteps: View {
 
 struct InlineActivityQuestions: View {
     let activity: InlineActivity
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var readOnly = false
     var visibilityChanged: (String, Bool) -> Void = { _, _ in }
     let send: (String, String, String) async throws -> Void
@@ -448,7 +453,9 @@ struct InlineActivityQuestions: View {
                             try await send(question.id, option, text)
                         }
                     }
-                }.id(question.id)
+                }
+                .animation(reduceMotion ? nil : CueMotion.status, value: question.answer != nil)
+                .id(question.id)
                 .onScrollVisibilityChange(threshold: 0.01) { visibilityChanged(question.id, $0) }
                 .onDisappear { visibilityChanged(question.id, false) }
             }

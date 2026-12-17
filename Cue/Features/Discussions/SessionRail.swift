@@ -15,6 +15,7 @@ struct SessionRail: View {
     @State private var files: [ArtifactReference] = []
     @State private var fileError: String?
     @State private var expandedFiles = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -22,20 +23,28 @@ struct SessionRail: View {
                 row("device-laptop", String(localized: "This Mac"))
                 if let project {
                     Button { openTool(.files) } label: {
-                        HStack(spacing: 7) {
-                            row("folder-open", project.name)
+                        HStack(spacing: 9) {
+                            TablerIcon("folder-open", size: 16).foregroundStyle(ReviewColor.muted)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(project.name).fontWeight(.medium).lineLimit(2).truncationMode(.middle)
+                                if !project.isRecentWorkspace {
+                                    Text((project.folderURL.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                                        .font(.callout).lineLimit(1).truncationMode(.middle).foregroundStyle(ReviewColor.muted)
+                                }
+                            }
                             Spacer(minLength: 0)
-                            Text((project.directory as NSString).abbreviatingWithTildeInPath)
-                                .font(.caption).lineLimit(1).truncationMode(.middle).foregroundStyle(ReviewColor.muted)
-                        }
-                    }.help(project.directory)
+                            TablerIcon("chevron-right", size: 14).foregroundStyle(ReviewColor.muted)
+                        }.padding(.vertical, 4)
+                    }.cueTooltip(project.directory)
                     if let git { row("git-branch", git.branch) }
                 }
             }
             if let discussionCaffeine {
                 section(String(localized: "Conversation")) {
-                    Toggle(String(localized: "Caffeine Mode"), isOn: discussionCaffeine)
-                        .toggleStyle(.switch).controlSize(.small)
+                    Toggle(isOn: discussionCaffeine) {
+                        Text("Caffeine Mode").frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                        .toggleStyle(.switch).controlSize(.small).tint(ReviewColor.saffron)
                         .accessibilityHint(String(localized: "Keeps the display awake during tasks in this conversation."))
                     if caffeine.isEnabled {
                         note(String(localized: "Global mode also keeps the display awake while idle."))
@@ -60,7 +69,7 @@ struct SessionRail: View {
                                 row(["png", "jpg", "jpeg", "heic", "webp", "gif"].contains(file.url.pathExtension.lowercased())
                                     ? "photo" : "file-text", file.url.lastPathComponent)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                            }.help(file.path)
+                            }.cueTooltip(file.path)
                         }
                         if let fileError { note(fileError) }
                         if files.count > 5 { more($expandedFiles, total: files.count) }
@@ -71,14 +80,14 @@ struct SessionRail: View {
                         if let git {
                             Button { openTool(.changes) } label: {
                                 HStack(spacing: 8) {
-                                    TablerIcon("file-diff").foregroundStyle(.secondary)
-                                    Text("+\(git.added)").foregroundStyle(.green)
+                                    TablerIcon("file-diff").foregroundStyle(ReviewColor.muted)
+                                    Text("+\(git.added)").foregroundStyle(ReviewColor.green)
                                     Text("−\(git.removed)").foregroundStyle(.red)
                                     Spacer()
                                     Text(git.changedFiles == 1 ? String(localized: "1 file") : String(localized: "\(git.changedFiles) files"))
-                                        .foregroundStyle(.secondary)
-                                }.monospacedDigit().contentShape(Rectangle())
-                            }.help(String(localized: "Open the project diff. Line counts cover tracked files."))
+                                        .foregroundStyle(ReviewColor.muted)
+                                }.monospacedDigit().frame(minHeight: 28).contentShape(Rectangle())
+                            }.cueTooltip(String(localized: "Open the project diff. Line counts cover tracked files."))
                         } else if let gitError { note(gitError) }
                     }
                 }
@@ -90,9 +99,9 @@ struct SessionRail: View {
                                     HStack {
                                         row("server", server.name)
                                         Spacer()
-                                        Text("localhost:\(port)").font(.caption).foregroundStyle(.secondary)
+                                        Text(verbatim: "localhost:\(port)").font(.callout.monospacedDigit()).foregroundStyle(ReviewColor.muted).fixedSize()
                                     }.contentShape(Rectangle())
-                                }.help(String(localized: "Open the configured address in your browser"))
+                                }.cueTooltip(String(localized: "Open the configured address in your browser"))
                             } else { row("server", server.name) }
                         }
                         if let message = integrations.serversNote { note(message) }
@@ -144,19 +153,19 @@ struct SessionRail: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(ReviewColor.muted).accessibilityAddTraits(.isHeader)
+            Text(title).font(.callout.weight(.semibold)).foregroundStyle(ReviewColor.muted).accessibilityAddTraits(.isHeader)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 9)
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(.vertical, 12)
+        .overlay(alignment: .bottom) { ReviewColor.rule }
     }
 
     private func row(_ icon: String, _ title: String) -> some View {
         HStack(spacing: 9) {
             TablerIcon(icon, size: 16).foregroundStyle(ReviewColor.muted)
             Text(title).lineLimit(1).truncationMode(.middle)
-        }.frame(minHeight: 25)
+        }.frame(minHeight: 28).contentShape(Rectangle())
     }
 
     private func note(_ text: String) -> some View {
@@ -165,7 +174,7 @@ struct SessionRail: View {
 
     private func more(_ expanded: Binding<Bool>, total: Int) -> some View {
         Button(expanded.wrappedValue ? String(localized: "Show Less") : String(localized: "Show All (\(total))")) {
-            expanded.wrappedValue.toggle()
-        }.font(.callout).foregroundStyle(.secondary)
+            withAnimation(reduceMotion ? nil : CueMotion.reveal) { expanded.wrappedValue.toggle() }
+        }.font(.callout).foregroundStyle(ReviewColor.saffron)
     }
 }

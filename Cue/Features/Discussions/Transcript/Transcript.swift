@@ -7,11 +7,22 @@ struct TranscriptDelivery {
     var summaries: [Int: Message] = [:]
     var pending: [Message] = []
     var delayedReplies: [Int: Message] = [:]
+    var continuations = Set<Int>()
 
     init(_ messages: [Message]) {
         var roots: [Int: Int] = [:]
         var origins: [Int: Int] = [:]
+        var previous: Message?
         for message in messages {
+            if let previous, !message.fromUser, message.author == previous.author,
+               let parent = message.parent, parent == previous.parent,
+               message.peerRecipient == nil, previous.peerRecipient == nil,
+               message.references.isEmpty, previous.references.isEmpty,
+               previous.peerFailure == nil, message.peerFailure == nil,
+               Calendar.current.isDate(message.date, equalTo: previous.date, toGranularity: .minute) {
+                continuations.insert(message.id)
+            }
+            previous = message
             if let origin = message.delegationOrigin {
                 origins[message.id] = origin
                 exchanges[origin, default: []].append(message)
@@ -190,7 +201,7 @@ struct Transcript: View {
                                 .font(.callout).padding(.horizontal, 6).frame(minHeight: 32)
                                 .foregroundStyle(question == nil ? ReviewColor.body : ReviewColor.saffron)
                             }
-                            .buttonStyle(WorkspaceRowStyle()).help(request.body)
+                            .buttonStyle(WorkspaceRowStyle()).cueTooltip(request.body)
                         }
                     }.padding(.horizontal, 16)
                 }.fixedSize(horizontal: false, vertical: true)
@@ -205,7 +216,7 @@ struct Transcript: View {
         let replies = delivery.replies
         let visibleSkills = skillAnchors(replies: replies)
         let history = Dictionary(uniqueKeysWithValues: activities.values.joined().map { ($0.id, $0) })
-        let messageSpacing: CGFloat = 8
+        let messageSpacing = CueMetrics.rowSpacing
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: messageSpacing) {
@@ -215,10 +226,12 @@ struct Transcript: View {
                                 Button { proxy.scrollTo(request.id, anchor: .top) } label: {
                                     Label(String(localized: "In reply to “\(request.subject)”"), tabler: "messages", size: 14)
                                         .font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1)
-                                }.buttonStyle(.plain).help(request.body)
+                                }.buttonStyle(.plain).cueTooltip(request.body)
                             }
                             TranscriptMessageRow(message: message, directory: project.directory, archived: archive != nil,
                                                  showsDate: datedMessages.contains(message.id),
+                                                 continuesReply: delivery.continuations.contains(message.id)
+                                                    && delivery.delayedReplies[message.id] == nil,
                                                  activity: message.parent.flatMap { history[.init(parent: $0, agent: message.author)] },
                                                  openReference: openReference)
                             .onScrollVisibilityChange(threshold: 0.01) { visibility(.init(message: message.id), $0) }
@@ -307,7 +320,7 @@ struct Transcript: View {
                             .overlay { Capsule().strokeBorder(hasNewMessages ? .clear : ReviewColor.buttonEdge) }
                         }
                         .buttonStyle(WorkspaceRowStyle()).clipShape(Capsule())
-                        .help(String(localized: "Jump to the latest message"))
+                        .cueTooltip(String(localized: "Jump to the latest message"))
                         .accessibilityLabel(hasNewMessages ? String(localized: "New messages") : String(localized: "Latest messages"))
                         .padding(.trailing, 20).padding(.bottom, 12)
                         .transition(.opacity)
@@ -393,6 +406,7 @@ private struct TranscriptMessageRow: View {
     let directory: String
     let archived: Bool
     let showsDate: Bool
+    let continuesReply: Bool
     let activity: InlineActivity?
     @State private var showsHistory = false
     let openReference: (Location) -> Void
@@ -412,7 +426,7 @@ private struct TranscriptMessageRow: View {
 
     var body: some View {
         if message.fromUser {
-            VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .trailing, spacing: 0) {
                 VStack(alignment: .leading, spacing: 7) {
                     if message.isTask, let owner = message.mode?.primary {
                         AgentIdentityLabel(owner, title: String(localized: "Task for \(owner.rawValue)"))
@@ -423,7 +437,7 @@ private struct TranscriptMessageRow: View {
                     }
                     content
                 }
-                .padding(.horizontal, 15).padding(.top, 12).padding(.bottom, 14)
+                .padding(.horizontal, 15).padding(.vertical, 12)
                 .background(ReviewColor.button, in: UnevenRoundedRectangle(
                     topLeadingRadius: 15, bottomLeadingRadius: 15, bottomTrailingRadius: 4, topTrailingRadius: 15))
 
@@ -454,37 +468,8 @@ private struct TranscriptMessageRow: View {
         } else {
             let steps = activity?.recordedSteps ?? []
             VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 9) {
-                    if let author = Agent(rawValue: message.author) {
-                        HStack(spacing: 7) {
-                            AgentMark(agent: author)
-                            Text(author.rawValue).font(.body.weight(.semibold)).foregroundStyle(ReviewColor.text)
-                            if let peer = message.peerRecipient {
-                                Text(String(localized: "to \(peer.rawValue)")).font(.subheadline).foregroundStyle(ReviewColor.muted)
-                            }
-                        }.accessibilityElement(children: .combine)
-                    } else {
-                        Text(referenceOrigin ?? message.displayAuthor).font(.subheadline.bold())
-                    }
-                    timestamp
-                        .font(.subheadline.monospacedDigit()).foregroundStyle(ReviewColor.muted)
-                        .help(message.date.formatted(date: .complete, time: .shortened))
-                        .accessibilityLabel(message.date.formatted(date: .complete, time: .shortened))
-                    if !steps.isEmpty {
-                        Spacer(minLength: 0)
-                        Button {
-                            withAnimation(reduceMotion ? nil : CueMotion.reveal) { showsHistory.toggle() }
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(InlineActivitySummary.stepCount(steps.count)).font(.callout)
-                                TablerIcon("chevron-down", size: 13).rotationEffect(.degrees(showsHistory ? 180 : 0))
-                            }
-                            .padding(.horizontal, 4).frame(minHeight: 26).foregroundStyle(ReviewColor.muted)
-                        }
-                        .buttonStyle(WorkspaceRowStyle())
-                        .accessibilityValue(showsHistory ? String(localized: "Expanded") : String(localized: "Collapsed"))
-                        .help(showsHistory ? String(localized: "Hide Steps") : String(localized: "Show All Steps"))
-                    }
+                if !continuesReply || !steps.isEmpty {
+                    replyHeader(steps: steps.count)
                 }
                 if showsHistory && !steps.isEmpty {
                     ActivitySteps(rows: steps.map { .init(agent: message.author, step: $0) })
@@ -494,6 +479,41 @@ private struct TranscriptMessageRow: View {
             }
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func replyHeader(steps: Int) -> some View {
+        HStack(spacing: 9) {
+            if let author = Agent(rawValue: message.author) {
+                HStack(spacing: 7) {
+                    AgentMark(agent: author)
+                    Text(author.rawValue).font(.body.weight(.semibold)).foregroundStyle(ReviewColor.text)
+                    if let peer = message.peerRecipient {
+                        Text(String(localized: "to \(peer.rawValue)")).font(.subheadline).foregroundStyle(ReviewColor.muted)
+                    }
+                }.accessibilityElement(children: .combine)
+            } else {
+                Text(referenceOrigin ?? message.displayAuthor).font(.subheadline.bold())
+            }
+            timestamp
+                .font(.subheadline.monospacedDigit()).foregroundStyle(ReviewColor.muted)
+                .cueTooltip(message.date.formatted(date: .complete, time: .shortened))
+                .accessibilityLabel(message.date.formatted(date: .complete, time: .shortened))
+            if steps > 0 {
+                Spacer(minLength: 0)
+                Button {
+                    withAnimation(reduceMotion ? nil : CueMotion.reveal) { showsHistory.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(InlineActivitySummary.stepCount(steps)).font(.callout)
+                        TablerIcon("chevron-down", size: 13).rotationEffect(.degrees(showsHistory ? 180 : 0))
+                    }
+                    .padding(.horizontal, 4).frame(minHeight: 26).foregroundStyle(ReviewColor.muted)
+                }
+                .buttonStyle(WorkspaceRowStyle())
+                .accessibilityValue(showsHistory ? String(localized: "Expanded") : String(localized: "Collapsed"))
+                .cueTooltip(showsHistory ? String(localized: "Hide Steps") : String(localized: "Show All Steps"))
+            }
         }
     }
 
@@ -508,7 +528,7 @@ private struct TranscriptMessageRow: View {
             ForEach(message.references) { ref in
                 Button { openReference(ref.id) } label: {
                     Label(ref.title, tabler: "external-link", size: 14).lineLimit(2)
-                }.buttonStyle(.link).help(String(localized: "Open referenced conversation"))
+                }.buttonStyle(.link).cueTooltip(String(localized: "Open referenced conversation"))
                 if let agent = ref.replyAgent {
                     if let response = ref.response {
                         DisclosureGroup {

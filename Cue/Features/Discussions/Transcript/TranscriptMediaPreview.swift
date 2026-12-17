@@ -39,9 +39,9 @@ struct TranscriptMediaPreview: View {
                 .buttonStyle(.plain)
                 .focused($focused)
                 .onHover { hovering = $0 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+                .animation(reduceMotion ? nil : CueMotion.feedback, value: hovering)
                 .accessibilityLabel(String(localized: "Enlarge \(media.label)"))
-                .help(String(localized: "Enlarge"))
+                .cueTooltip(String(localized: "Enlarge"))
                 .contextMenu {
                     Button(String(localized: "Enlarge")) { expanded = true }
                     if let showSource { Button(sourceLabel, action: showSource) }
@@ -108,13 +108,13 @@ private struct EnlargedMedia: View {
                         Label(sourceLabel, tabler: "code", size: 15)
                             .font(.callout).padding(.horizontal, 6).frame(minHeight: 30)
                     }
-                    .buttonStyle(WorkspaceRowStyle()).help(sourceLabel)
+                    .buttonStyle(WorkspaceRowStyle()).cueTooltip(sourceLabel)
                 }
                 Button { dismiss() } label: {
                     TablerIcon("x", size: 16).frame(width: 30, height: 30)
                 }
                 .buttonStyle(WorkspaceRowStyle()).keyboardShortcut(.cancelAction)
-                .accessibilityLabel(String(localized: "Close Preview")).help(String(localized: "Close (Esc)"))
+                .accessibilityLabel(String(localized: "Close Preview")).cueTooltip(String(localized: "Close (Esc)"))
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             ReviewColor.rule
@@ -125,6 +125,7 @@ private struct EnlargedMedia: View {
                 .accessibilityAddTraits(.isImage)
         }
         .foregroundStyle(ReviewColor.text).background(ReviewColor.panel)
+        .cueTooltips()
         .presentationSizing(.page)
         .task(id: media) {
             guard media.language == nil else { return } // The inline bitmap already holds the full rendering.

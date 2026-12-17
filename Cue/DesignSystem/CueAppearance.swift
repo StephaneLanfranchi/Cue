@@ -34,6 +34,13 @@ struct CueEntrance: ViewModifier {
     }
 }
 
+enum CueMetrics {
+    static let rowRadius: CGFloat = 5
+    static let panelRadius: CGFloat = 12
+    static let rowSpacing: CGFloat = 8
+    static let panelInset: CGFloat = 16
+}
+
 enum CueTypography {
     static var heading: NSFont {
         NSFontManager.shared.convert(.preferredFont(forTextStyle: .title2), toHaveTrait: .boldFontMask)
@@ -58,8 +65,8 @@ enum ReviewColor {
     static let muted = adaptive(0xB3B0A7, 0x605D54)
     static let onSaffron = adaptive(0x24231F, 0xFAF9F6)
     static let saffron = adaptive(0xF5CF76, 0x795607)
-    static let claudeSeries = adaptive(0xD39C80, 0x995B41)
-    static let codexSeries = adaptive(0x86ABA8, 0x457976)
+    static let claudeSeries = adaptive(0xD39C80, 0x8A5035)
+    static let codexSeries = adaptive(0x86ABA8, 0x366C68)
     static let gemini = adaptive(0xACBCE2, 0x4B5D87)
     static let green = adaptive(0x9CB7A5, 0x38694A)
     static let button = adaptive(0x302F2A, 0xF0EEE8)
@@ -84,11 +91,12 @@ struct CuePageHeading: View {
     let title: String
     let context: String
     let icon: String
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 28
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Label(context, tabler: icon, size: 14).font(.callout).foregroundStyle(ReviewColor.muted)
-            Text(title).font(.system(size: 32, weight: .semibold)).tracking(-1)
+            Text(title).font(.system(size: titleSize, weight: .semibold)).tracking(-0.7)
                 .foregroundStyle(ReviewColor.text).accessibilityAddTraits(.isHeader)
         }
     }
@@ -97,8 +105,8 @@ struct CuePageHeading: View {
 extension View {
     func cuePanel() -> some View {
         self.background(ReviewColor.panel)
-            .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
+            .clipShape(RoundedRectangle(cornerRadius: CueMetrics.panelRadius))
+            .overlay { RoundedRectangle(cornerRadius: CueMetrics.panelRadius).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
     }
 }
 
@@ -111,11 +119,13 @@ struct WorkspaceRowStyle: ButtonStyle {
         let pressed: Bool
         @State private var hovering = false
         @Environment(\.isEnabled) private var enabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         func body(content: Content) -> some View {
             content.contentShape(Rectangle())
-                .background(hovering && enabled ? ReviewColor.hover : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .background(hovering && enabled ? ReviewColor.hover : .clear, in: RoundedRectangle(cornerRadius: CueMetrics.rowRadius))
                 .opacity(!enabled ? 0.45 : (pressed ? 0.72 : 1))
+                .animation(pressed || reduceMotion ? nil : CueMotion.dismiss, value: pressed)
                 .onHover { hovering = $0 }
         }
     }
@@ -135,7 +145,7 @@ struct CueSearchField: View {
                     text = ""
                     focus.wrappedValue = true
                 } label: { TablerIcon("circle-x", size: 15).frame(width: 24, height: 24) }
-                    .buttonStyle(WorkspaceRowStyle()).accessibilityLabel("Clear search").help(String(localized: "Clear search"))
+                    .buttonStyle(WorkspaceRowStyle()).accessibilityLabel("Clear search").cueTooltip(String(localized: "Clear search"))
             }
         }
         .padding(.leading, 9).padding(.trailing, 4).frame(minHeight: 31)

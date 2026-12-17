@@ -46,24 +46,24 @@ struct ClaudePlanLimits: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let error = usage.error {
-                Text(error).font(.caption)
+                Text(error).font(.callout)
             } else if !usage.available {
-                Text("Subscription limits don’t apply to this account.").font(.caption)
+                Text("Subscription limits don’t apply to this account.").font(.callout)
             } else if usage.windows.isEmpty {
-                Text("No usage windows reported.").font(.caption)
+                Text("No usage windows reported.").font(.callout)
             }
             ForEach(usage.windows) { window in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(window.bucket).font(.caption.weight(.medium))
+                    Text(window.bucket).font(.callout.weight(.medium))
                     if let percent = window.percent {
                         Text(String(localized: "\((percent / 100).formatted(.percent.precision(.fractionLength(0...1)))) used"))
-                            .font(.caption.monospacedDigit())
+                            .font(.callout.monospacedDigit())
                         ProgressView(value: min(100, max(0, percent)), total: 100).accessibilityHidden(true)
                     } else {
-                        Text("Percentage unavailable").font(.caption)
+                        Text("Percentage unavailable").font(.callout)
                     }
                     if let reset = window.reset {
-                        Text(String(localized: "Resets on \(shortDate(reset))")).font(.caption).foregroundStyle(.secondary)
+                        Text(String(localized: "Resets on \(shortDate(reset))")).font(.callout).foregroundStyle(ReviewColor.muted)
                     }
                 }.accessibilityElement(children: .combine)
             }
@@ -71,10 +71,10 @@ struct ClaudePlanLimits: View {
                 let used = extra.used.formatted(.currency(code: extra.currency))
                 let limit = extra.limit.formatted(.currency(code: extra.currency))
                 Text(extra.enabled ? String(localized: "Extra credits · \(used) of \(limit)") : String(localized: "Extra credits · \(used) of \(limit) · disabled"))
-                    .font(.caption)
+                    .font(.callout)
             }
             Text(usage.plan.map { String(localized: "\($0.capitalized) plan · Checked on \(shortDate(usage.checked))") } ?? String(localized: "Checked on \(shortDate(usage.checked))"))
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(ReviewColor.muted)
         }
     }
 }
@@ -146,7 +146,7 @@ private struct ClaudeUsageDetails: View {
                     } else {
                         Text("Automatic summarization off").font(.caption)
                     }
-                    if let model = context.model { Text(model).font(.caption).foregroundStyle(.secondary) }
+                    if let model = context.model { Text(model).font(.caption).foregroundStyle(ReviewColor.muted) }
                 }.accessibilityElement(children: .combine)
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
                     ForEach(context.categories) { category in
@@ -157,7 +157,7 @@ private struct ClaudeUsageDetails: View {
                     }
                 }.font(.caption)
             } else if let note {
-                Text(note).font(.caption).foregroundStyle(.secondary)
+                Text(note).font(.caption).foregroundStyle(ReviewColor.muted)
             }
             Divider()
             Text("Subscription limits").font(.headline).accessibilityAddTraits(.isHeader)
@@ -185,31 +185,39 @@ struct UsageRing<Details: View>: View {
             HStack(spacing: 6) {
                 // The system circular indicator draws a dark disk at this size; a thin ring stays legible.
                 ZStack {
-                    Circle().stroke(ReviewColor.border, lineWidth: 2)
-                    Circle().trim(from: 0, to: min(1, max(0, fraction ?? 0)))
-                        .stroke(ReviewColor.saffron, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
+                    if let fraction {
+                        Circle().stroke(ReviewColor.composerEdge, lineWidth: 2)
+                        Circle().trim(from: 0, to: min(1, max(0, fraction)))
+                            .stroke(ReviewColor.saffron, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                    } else {
+                        TablerIcon("chart-bar", size: 16).foregroundStyle(ReviewColor.muted)
+                    }
                 }
                 .frame(width: 16, height: 16)
-                .frame(width: 24, height: 24).contentShape(Rectangle())
+                .frame(width: 28, height: 28).contentShape(Rectangle())
                 .accessibilityHidden(true)
                 if let inlineTitle {
                     Text(inlineTitle)
                     Spacer()
                     Text(fraction?.formatted(.percent.precision(.fractionLength(0...1))) ?? "—")
-                        .monospacedDigit().foregroundStyle(.secondary)
+                        .monospacedDigit().foregroundStyle(ReviewColor.muted)
                 }
             }
         }
         .buttonStyle(WorkspaceRowStyle())
-        .help(summary)
+        .cueTooltip(summary)
         .accessibilityLabel(label)
         .accessibilityValue(summary)
         .popover(isPresented: $showingDetails, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
+                if fraction == nil {
+                    Text("Context unavailable").font(.callout).foregroundStyle(ReviewColor.muted)
+                }
                 details()
                 Button("Show all usage…") { openWindow(id: "consumption") }
-            }.padding(16).frame(width: 300)
+            }.padding(16).frame(width: 300).foregroundStyle(ReviewColor.text).background(ReviewColor.panel)
+            .cueTooltips()
         }
     }
 }

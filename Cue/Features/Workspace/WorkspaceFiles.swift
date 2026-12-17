@@ -101,7 +101,7 @@ private struct WorkspaceLoad<Key: Equatable, Value, Content: View>: View {
 private struct WorkspaceNotice: View {
     let text: String
     var body: some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        Label(text, tabler: "info-circle", size: 16).font(.callout).foregroundStyle(ReviewColor.muted).multilineTextAlignment(.center)
             .textSelection(.enabled).padding().frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -114,15 +114,15 @@ private struct WorkspaceBar: View {
     var body: some View {
         HStack(spacing: 8) {
             if let back {
-                Button(action: back) { TablerIcon("arrow-left", size: 16) }
-                    .accessibilityLabel("Back").help("Back")
+                Button(action: back) { TablerIcon("arrow-left", size: 16).frame(width: 28, height: 28) }
+                    .accessibilityLabel("Back").cueTooltip(String(localized: "Back"))
             }
-            Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle).help(title)
+            Text(title).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle).cueTooltip(title)
             Spacer(minLength: 4)
-            Button(action: refresh) { TablerIcon("refresh", size: 16) }
-                .accessibilityLabel("Refresh").help("Refresh")
+            Button(action: refresh) { TablerIcon("refresh", size: 16).frame(width: 28, height: 28) }
+                .accessibilityLabel("Refresh").cueTooltip(String(localized: "Refresh"))
         }
-        .buttonStyle(.borderless).padding(.horizontal, 12).frame(height: 36)
+        .buttonStyle(WorkspaceRowStyle()).padding(.horizontal, 8).frame(minHeight: 38)
         Divider()
     }
 }
@@ -136,15 +136,15 @@ private struct WorkspaceRow: View {
     var body: some View {
         Button(action: select) {
             HStack(spacing: 8) {
-                TablerIcon(icon, size: 16).foregroundStyle(.secondary).accessibilityHidden(true)
+                TablerIcon(icon, size: 16).foregroundStyle(ReviewColor.muted).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).lineLimit(1).truncationMode(.middle)
-                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+                    Text(name).foregroundStyle(ReviewColor.text).lineLimit(1).truncationMode(.middle)
+                    if let detail { Text(detail).font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1).truncationMode(.middle) }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 5).padding(.vertical, 4).contentShape(Rectangle())
-        }.buttonStyle(WorkspaceRowStyle()).help([name, detail].compactMap { $0 }.joined(separator: "\n"))
+            .padding(.horizontal, 8).padding(.vertical, 6).frame(minHeight: 32).contentShape(Rectangle())
+        }.buttonStyle(WorkspaceRowStyle()).cueTooltip([name, detail].compactMap { $0 }.joined(separator: "\n"))
     }
 }
 
@@ -162,12 +162,12 @@ private struct WorkspaceText: View {
     let truncated: Bool
     var body: some View {
         ScrollView {
-            Text(verbatim: text).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+            Text(verbatim: text).font(.system(.callout, design: .monospaced)).lineSpacing(3).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .topLeading).padding(12)
         }
         if truncated {
             Divider()
-            Text("Preview limited to the first 64 KiB.").font(.caption).foregroundStyle(.secondary).padding(6)
+            Text("Preview limited to the first 64 KiB.").font(.callout).foregroundStyle(ReviewColor.muted).padding(6)
         }
     }
 }

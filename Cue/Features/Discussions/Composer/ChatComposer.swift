@@ -113,7 +113,7 @@ struct ModelSelector: View {
             }
         }
         .accessibilityLabel(String(localized: "Model for \(agent.rawValue)"))
-        .help(currentTitle)
+        .cueTooltip(currentTitle)
     }
 }
 
@@ -125,7 +125,10 @@ struct AddressedDraft: Codable {
 
     /// Choices made with @ apply only to this message. Older saved drafts have no choices.
     var mentionModels: [Agent: String]?
-    var recipients: [Agent] { route.recipients }
+    var recipients: [Agent] {
+        let addressed = explicitRecipients
+        return addressed.isEmpty ? [agent] : addressed
+    }
 
     func models(over defaults: [String: String]) -> [String: String] {
         guard let mentionModels, !mentionModels.isEmpty else { return defaults }
@@ -176,15 +179,46 @@ struct AddressedDraft: Codable {
 
     var commandText: String {
         (references ?? []).reduce(text) { text, reference in
-            text.replacingOccurrences(of: "«" + reference.title + "»", with: "")
-                .replacingOccurrences(of: "“" + reference.title + "”", with: "")
+            // Preserve UTF-16 offsets when mapping addressed mentions back to the editor.
+            let mask = String(repeating: " ", count: reference.title.utf16.count + 2)
+            return text.replacingOccurrences(of: "«" + reference.title + "»", with: mask)
+                .replacingOccurrences(of: "“" + reference.title + "”", with: mask)
         }
+    }
+
+    mutating func replaceRecipient(_ missing: Agent, with replacement: Agent?) {
+        let commands = commandText
+        let mentions = ComposerToken.addressedMentions(in: commands)
+        guard !mentions.isEmpty else {
+            if let replacement, agent == missing { agent = replacement }
+            return
+        }
+        guard replacement != nil || route.isGroup else { return }
+        var value = text
+        for token in mentions.reversed() where token.mentionedAgent == missing {
+            guard let range = Range(NSRange(token.range, in: commands), in: value) else { continue }
+            if let replacement,
+               let name = value.range(of: missing.mention, options: .caseInsensitive, range: range) {
+                value.replaceSubrange(name, with: replacement.mention)
+            } else if replacement == nil {
+                let end = value[range.upperBound...].first == " " ? value.index(after: range.upperBound) : range.upperBound
+                value.removeSubrange(range.lowerBound..<end)
+            }
+        }
+        editText(value)
     }
 
     var explicitRecipients: [Agent] {
         guard text.contains("@") else { return [] }
         let mentioned = ComposerToken.addressees(in: commandText)
         return Agent.allCases.filter(mentioned.contains)
+    }
+
+    // TextKit uses UTF-16 offsets. A name in a quoted title or a handoff is not an address.
+    var addressOffsets: Set<Int> {
+        guard text.contains("@") else { return [] }
+        let commands = commandText
+        return Set(ComposerToken.addressedMentions(in: commands).map { NSRange($0.range, in: commands).location })
     }
 
     var obsoleteEnsemble: Bool {
@@ -234,7 +268,7 @@ struct ChatComposer: View {
                     removeButton(String(localized: "Remove reference to \(reference.title)")) {
                         draft.references?.removeAll { $0.id == reference.id }
                     }
-                }.font(.callout).foregroundStyle(ReviewColor.body).help(reference.title)
+                }.font(.callout).foregroundStyle(ReviewColor.body).cueTooltip(reference.title)
             }
             ForEach(Agent.allCases) { agent in
                 if let item = draft.extensions[agent], draft.recipients.contains(agent),
@@ -246,8 +280,16 @@ struct ChatComposer: View {
                 }
             }
             if draft.route.isGroup {
-                Text(String(localized: "\(draft.recipients.count) recipients · Sent in sequence"))
-                    .font(.callout).foregroundStyle(ReviewColor.muted)
+                ViewThatFits(in: .horizontal) {
+                    Text(String(localized: "\(draft.recipients.count) sequential sends · \(recipientNames)"))
+                        .fixedSize()
+                    Text(String(localized: "\(draft.recipients.count) recipients · Sent in sequence"))
+                }
+                .font(.callout).foregroundStyle(ReviewColor.muted)
+                .cueTooltip(recipientNames).accessibilityHint(recipientNames)
+            } else if recipient != draft.agent, choices.installed.contains(recipient) {
+                Text(String(localized: "\(recipient.rawValue) will stay selected after sending."))
+                    .font(.callout).foregroundStyle(ReviewColor.muted).fixedSize(horizontal: false, vertical: true)
             }
             ViewThatFits(in: .horizontal) {
                 toolbar(compact: false)
@@ -280,8 +322,7 @@ struct ChatComposer: View {
                     SettingsLink { Label(String(localized: "Agents and models"), tabler: "settings", size: 14) }
                 }.font(.callout)
             } else if !choices.scanning, let missing = draft.recipients.first(where: { !choices.installed.contains($0) }) {
-                Label(String(localized: "\(missing.rawValue) is unavailable. Type @ to choose an installed agent."),
-                      tabler: "alert-circle", size: 15).font(.callout).foregroundStyle(ReviewColor.saffron)
+                unavailableAgent(missing)
             }
             if draft.recipients.contains(.claude), draft.models(over: inbox.models(for: location))[Agent.claude.rawValue]?.contains("fable") == true {
                 Text(String(localized: "Fable may use credits depending on your subscription."))
@@ -297,12 +338,50 @@ struct ChatComposer: View {
         }
         .sheet(isPresented: $showsExtensions) {
             ExtensionPicker(project: project, recipients: draft.recipients, initialAgent: recipient) { agent, item in
-                if !draft.route.isGroup { draft.agent = agent }
                 draft.attach(item, to: agent)
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 15).padding(.top, 6)
         .frame(maxWidth: 712)
+    }
+
+    private var recipientNames: String {
+        draft.recipients.map(\.rawValue).formatted(.list(type: .and))
+    }
+
+    private func unavailableAgent(_ missing: Agent) -> some View {
+        let warning = Label(String(localized: "\(missing.rawValue) is unavailable."),
+                            tabler: "alert-circle", size: 15).foregroundStyle(ReviewColor.saffron)
+        let recipients = draft.recipients
+        let alternatives = choices.installed.filter { !recipients.contains($0) }
+        let change = Menu {
+            ForEach(alternatives) { agent in
+                Button {
+                    draft.replaceRecipient(missing, with: agent)
+                    focus.wrappedValue = true
+                } label: { AgentIdentityLabel(agent) }
+            }
+            if recipients.count > 1 {
+                if !alternatives.isEmpty { Divider() }
+                Button(String(localized: "Remove \(missing.rawValue)")) {
+                    draft.replaceRecipient(missing, with: nil)
+                    focus.wrappedValue = true
+                }
+            }
+        } label: { Text("Change agent") }
+            .fixedSize().disabled(sending)
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                warning.fixedSize()
+                Spacer()
+                change
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                warning
+                change
+            }
+        }
+        .font(.callout)
     }
 
     @ViewBuilder private func referenceDetails(_ reference: DiscussionReference) -> some View {
@@ -316,7 +395,7 @@ struct ChatComposer: View {
 
     private func removeButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { TablerIcon("circle-x", size: 15).frame(width: 24, height: 24) }
-            .buttonStyle(WorkspaceRowStyle()).accessibilityLabel(title).help(title).disabled(sending)
+            .buttonStyle(WorkspaceRowStyle()).accessibilityLabel(title).cueTooltip(title).disabled(sending)
     }
 
     private func toolbar(compact: Bool) -> some View {
@@ -328,25 +407,25 @@ struct ChatComposer: View {
     }
 
     private func routingControls(compact: Bool) -> some View {
-        HStack(spacing: compact ? 4 : 10) {
+        let explicit = draft.explicitRecipients
+        let recipients = explicit.isEmpty ? [draft.agent] : explicit
+        return HStack(spacing: compact ? 4 : 10) {
             extensionsButton
-            if draft.route.isGroup {
-                groupModels
-            } else {
-                if draft.explicitRecipients.isEmpty {
+            if recipients.count > 1 {
+                groupModels(compact: compact)
+            } else if let agent = recipients.first, choices.options[agent] != nil {
+                if explicit.isEmpty {
                     HStack(spacing: 4) {
-                        AgentIcon(recipient, size: 16)
+                        AgentIcon(agent, size: 16)
                         agentMenu(compact: compact)
                     }
                 }
-                if choices.options[recipient] != nil {
-                    modelMenu(for: recipient, compact: compact)
-                }
+                modelMenu(for: agent, mentioned: !explicit.isEmpty, compact: compact)
             }
-            if draft.recipients.contains(.claude) && choices.installed.contains(.claude) {
+            if recipients.contains(.claude) && choices.installed.contains(.claude) {
                 ClaudeContextButton(project: project, messageIDs: messageIDs)
             }
-            if draft.recipients.contains(.codex) && choices.installed.contains(.codex) {
+            if recipients.contains(.codex) && choices.installed.contains(.codex) {
                 CodexUsageButton(project: project, messageIDs: messageIDs)
             }
         }
@@ -357,42 +436,45 @@ struct ChatComposer: View {
     private func agentMenu(compact: Bool) -> some View {
         Menu {
             Picker("Agent", selection: $draft.agent) {
-                if !choices.installed.contains(draft.agent) {
-                    AgentIdentityLabel(draft.agent).tag(draft.agent).disabled(true)
-                }
                 ForEach(choices.installed) { AgentIdentityLabel($0).tag($0) }
             }.pickerStyle(.inline)
         } label: {
-            Text(compact ? recipient.mention : recipient.rawValue).fontWeight(.medium)
+            Text(compact ? draft.agent.mention : draft.agent.rawValue).fontWeight(.medium)
         }
         .disabled(choices.installed.isEmpty)
-        .accessibilityLabel("Agent").accessibilityValue(recipient.rawValue)
-        .help(String(localized: "Agent for this conversation"))
+        .accessibilityLabel("Agent").accessibilityValue(draft.agent.rawValue)
+        .cueTooltip(String(localized: "Agent for this conversation"))
     }
 
-    private var groupModels: some View {
+    private func groupModels(compact: Bool) -> some View {
         Menu {
             ForEach(draft.recipients) { agent in
                 Menu { modelOptions(for: agent) } label: { AgentIdentityLabel(agent) }
             }
-        } label: { Label(String(localized: "Models"), tabler: "list-details", size: 15) }
-        .help(String(localized: "This message only"))
+        } label: {
+            Label(compact ? String(localized: "Models") : String(localized: "Message models"), tabler: "list-details", size: 15)
+        }
+        .cueTooltip(String(localized: "This message only"))
     }
 
-    private func modelMenu(for agent: Agent, compact: Bool) -> some View {
+    private func modelMenu(for agent: Agent, mentioned: Bool, compact: Bool) -> some View {
         let id = draft.models(over: inbox.models(for: location))[agent.rawValue] ?? ""
         let title = id.isEmpty ? String(localized: "Automatic model") : choices.options[agent]?.first { $0.id == id }?.title ?? id
         let label = String(localized: "Model for \(agent.rawValue)")
+        let scope = mentioned ? String(localized: "This message only") : String(localized: "Conversation")
         return Menu {
             modelOptions(for: agent)
         } label: {
             if compact {
                 TablerIcon("list-details", size: 15)
+            } else if mentioned {
+                AgentIdentityLabel(agent, title: title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 172)
             } else {
                 Text(verbatim: title).lineLimit(1).truncationMode(.middle).frame(maxWidth: 172)
             }
         }
-        .accessibilityLabel(label).accessibilityValue(title).help(label + " · " + title)
+        .accessibilityLabel(label).accessibilityValue(title + " · " + scope)
+        .cueTooltip(label + " · " + title + " · " + scope)
     }
 
     private func modelOptions(for agent: Agent) -> some View {
@@ -426,11 +508,12 @@ struct ChatComposer: View {
             TablerIcon("puzzle", size: 17).frame(width: 26, height: 26)
         }
         .buttonStyle(WorkspaceRowStyle())
-        .accessibilityLabel(String(localized: "Installed extensions")).help(String(localized: "Installed extensions · Type / to choose a skill"))
+        .accessibilityLabel(String(localized: "Installed extensions")).cueTooltip(String(localized: "Installed extensions · Type / to choose a skill"))
     }
 
     private var sendButton: some View {
         let ready = canSend
+        let action = sending ? String(localized: "Sending…") : String(localized: "Send to \(recipientNames)")
         return Button(action: send) {
             ZStack {
                 if sending && showsProgress {
@@ -454,8 +537,8 @@ struct ChatComposer: View {
         .buttonStyle(SendButtonStyle())
         .keyboardShortcut(.return, modifiers: .command)
         .disabled(!ready)
-        .accessibilityLabel(sending ? String(localized: "Sending…") : String(localized: "Send"))
-        .help(sending ? String(localized: "Sending…") : String(localized: "Return to send, Shift-Return for a new line"))
+        .accessibilityLabel(action)
+        .cueTooltip(sending ? action : action + "\n" + String(localized: "Return to send, Shift-Return for a new line"))
     }
 }
 

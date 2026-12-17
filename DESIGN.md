@@ -30,6 +30,7 @@ SwiftUI views use the four named colors in the asset catalog and the adaptive ro
 | text / body / muted | #F0EFE9 / #D1CEC6 / #B3B0A7 | #24231F / #45433D / #605D54 | Title, body text and metadata |
 | saffron | #F5CF76 | #795607 | Pending question, active indicator and primary action |
 | green | #9CB7A5 | #38694A | Successful step or completed result |
+| claudeSeries / codexSeries | #D39C80 / #86ABA8 | #8A5035 / #366C68 | Agent labels, chart series and quota bars |
 | button / buttonEdge | #302F2A / #555248 | #F0EEE8 / #ADA89A | Secondary actions and their outlines |
 | code / codeInk / codeEdge | #191918 / #E5D8B8 / #8E7947 | #EEECE5 / #55452A / #947B40 | Monospaced excerpt and side rule |
 
@@ -41,6 +42,7 @@ Text and icons on solid saffron use `onSaffron` (#24231F in dark appearance, #FA
 
 - Use the macOS system font. Messages use its rounded design and generous reading line spacing. Tools, menus and forms use its standard design. Reserve monospace for code, short paths and timestamps. Use tabular figures in numeric columns.
 - At standard size, a card title or question uses 21 pt semibold, a finding title 24 pt semibold, an explanation 14–15 pt, a control 13–14 pt and metadata 12 pt. Prefer semantic SwiftUI text styles and proportional metrics so controls remain usable with larger text.
+- In replies, use 15 pt rounded text, 17 pt primary headings and 15 pt bold subheadings. Use 13 pt monospace for code, 12 pt for table cells and copy actions, and 11 pt for timestamps.
 - Use the [bundled Tabler icons](Cue/Resources/Assets.xcassets) through [TablerIcon](Cue/DesignSystem/TablerIcon.swift). Aim for 14–16 pt in status indicators and rows and 17–18 pt in navigation. Each agent has its own icon: `messages` for Claude Code, `terminal-2` for Codex, `layers-intersect` for Gemini and `code` for Cursor Agent. Use `AgentIcon` or `AgentIdentityLabel` in SwiftUI and `menuIcon` in AppKit menus. Preserve status symbols and chart markers. Give every icon-only button an accessible name and a tooltip.
 - Reading and decision cards use a 12 pt corner radius, a thin border, 20–23 pt horizontal padding and hairline dividers. Option groups and buttons use 6–7 pt corners. The composer uses 17 pt corners. Allow 16–24 pt between groups and 4–8 pt between a label and its explanation.
 - Body text has a reading width of about 680 pt. In the thread can extend to 808 pt, and Walkthrough to 836 pt. Keep the title in the center column. In narrow windows, stack controls and preserve the wording of questions and actions.
@@ -63,9 +65,15 @@ Keep the [activity strip](Cue/Features/Discussions/Transcript/InlineActivity.swi
 
 **Composer.** Every conversation is shared. Address requests and questions directly to agents with @. Keep the agent picker available when there is no explicit recipient. Return sends the message. Shift-Return inserts a new line. With a suggestion highlighted, Return accepts the suggestion.
 
+Highlight direct addresses in the editor. Keep agent names inside code, linked discussion titles and handoff instructions as text. A single recipient becomes the next draft’s default after a successful send. A group keeps the previous default. Model choices made via @ apply to the current message only. Name the recipients in the Send tooltip and its accessible label. Offer replacement beside an unavailable agent and allow removal from a group.
+
 The [composer](Cue/Features/Discussions/Composer/ChatComposer.swift) grows from one to seven lines. In a new discussion, the @, / and # buttons append the shortcut to the draft and open the corresponding suggestions. Place context usage beside the model and keep Send alone on the right. Show the recipient count for a group. If sending is unconfirmed, preserve the draft and offer Retry beside the error. Reuse the submission identifier until the draft changes.
 
 **Controls.** Make hover, keyboard focus, selection and disabled states visually distinct. Row actions revealed on hover must also be reachable by keyboard and context menu. Respond immediately to a press and respect Reduce Motion. Preserve macOS menus, shortcuts, system settings and window behavior.
+
+**Tooltips.** Use [CueTooltip](Cue/DesignSystem/CueTooltip.swift) for hover help. Attach `cueTooltip` to the control with a localized description of its current action. Install `cueTooltips()` once at the root of each window, sheet or popover with hover help, outside clipped content. The first tooltip waits 180 ms. Moving to a neighboring control within 300 ms displays its help immediately. Keep keyboard and VoiceOver labels independent of hover.
+
+Leave 4 pt between the control and its tooltip. Bridge gaps of up to 50 ms between controls. Resize and reposition a visible tooltip over 140 ms between neighbors, crossfading text over 80 ms. Reduce Motion makes the change immediate.
 
 Archived discussions are in Settings → Discussions → Archived discussions. After archiving, restoring or confirming deletion, show a notification centered below the middle column’s header or the archive window’s header. Include the number of affected discussions and an Undo action. Slide it down over 200 ms and back up over 160 ms on expiry or undo. Hover and focus pause the timeout. Reduce Motion uses a 100 ms fade.
 
@@ -74,6 +82,10 @@ In the **By agent** summary, names and icons stay in place. A saffron arc rotate
 In the transcript, place a visual after its paragraph, aligned with the text. Keep its original proportions and background. Limit preview height to 148 pt for images and 184 pt for diagrams with labels. Reveal the enlarge action on hover or focus. Clicking opens a sheet. Escape returns to the message. SVG source is available from the sheet or context menu. Cue draws supported flowcharts, directed and undirected graphs, sequences and simple class diagrams locally from Mermaid, PlantUML and DOT blocks. The Source command names the format and expands the original text below the diagram, with a Copy code action. Advanced syntax and diagrams that are illegible at the available size appear directly as source code.
 
 ## Motion and density
+
+Use the shared row and panel dimensions in `CueMetrics`. Consecutive replies from one agent to the same request within the same clock minute can share a header. Keep headers for recorded steps, delayed replies, references and peer exchanges. Preserve the author in the accessibility label for each reply.
+
+Indent discussions under their projects. Show both ends of a long title when searching or navigating with the keyboard. Use the hand icon for unanswered questions and the clock for pending work. The Activity count covers unanswered questions in visible, unarchived discussions of the selected project, independent of the search filter.
 
 Leave 8 pt between message rows and add 14 pt before a new user turn. Preserve the visible passage when an earlier status strip disappears. At the end of the thread, fade in the newest message over 160 ms with 5 pt of upward travel for a sent message and 2 pt for a reply. Skip this transition for existing messages, while reading earlier replies and with Reduce Motion.
 

@@ -76,7 +76,8 @@ final class AgentCartoucheLayout: NSLayoutManager {
         container.replaceLayoutManager(AgentCartoucheLayout())
     }
 
-    static func style(_ text: NSMutableAttributedString, allowed: [Agent], skills: [Agent: String] = [:], font: NSFont) {
+    static func style(_ text: NSMutableAttributedString, allowed: [Agent], skills: [Agent: String] = [:],
+                      addressOffsets: Set<Int>? = nil, font: NSFont) {
         let label = NSFont.systemFont(ofSize: font.pointSize * 0.86, weight: .semibold)
         for token in ComposerToken.tokens(in: text.string) {
             if token.trigger == "/", !skills.isEmpty {
@@ -90,6 +91,7 @@ final class AgentCartoucheLayout: NSLayoutManager {
             }
             guard let agent = token.mentionedAgent, allowed.contains(agent) else { continue }
             let start = NSRange(token.range, in: text.string).location
+            if let addressOffsets, !addressOffsets.contains(start) { continue }
             let length = agent.mention.utf16.count + 1
             text.addAttributes([agentKey: agent.rawValue, .font: label, .foregroundColor: NSColor(agent.chatColor)],
                                range: NSRange(location: start, length: length))
@@ -134,12 +136,12 @@ final class AgentCartoucheLayout: NSLayoutManager {
                 let pane = CGRect(x: box.minX, y: box.minY, width: font.pointSize * 1.55, height: box.height)
                 NSGraphicsContext.saveGraphicsState()
                 outline.addClip()
-                color.withAlphaComponent(0.17).setFill()
+                color.withAlphaComponent(0.12).setFill()
                 pane.fill()
-                color.withAlphaComponent(0.28).setFill()
+                color.withAlphaComponent(0.18).setFill()
                 CGRect(x: pane.maxX - 1, y: pane.minY, width: 1, height: height).fill()
                 NSGraphicsContext.restoreGraphicsState()
-                color.withAlphaComponent(0.42).setStroke()
+                color.withAlphaComponent(0.28).setStroke()
                 outline.stroke()
                 if let image = agent.chatImage, let context = NSGraphicsContext.current?.cgContext {
                     let side = font.pointSize
