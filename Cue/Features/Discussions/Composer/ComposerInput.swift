@@ -581,7 +581,8 @@ struct ComposerInput<Controls: View>: View {
             }
         }
         .sheet(item: $preview) { match in
-            ReferencePreview(match: match, destination: location, recipients: draft.recipients) { reference in
+            ReferencePreview(match: match, destination: location, recipients: draft.recipients,
+                             references: draft.references ?? []) { reference in
                 guard draft.text == referenceInput, let token = referenceToken, let live = ComposerToken.reference(in: draft.text, at: token.range.upperBound),
                       token == live else { return }
                 var updated = draft

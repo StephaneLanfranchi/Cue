@@ -1,3 +1,4 @@
+import io
 import json
 from pathlib import Path
 import sqlite3
@@ -36,6 +37,168 @@ class LiveDiscussionCase(unittest.TestCase):
 
 
 class LiveDiscussionTests(LiveDiscussionCase):
+    def reference(self, thread):
+        key = self.send("Prior context", thread=thread)
+        return dict(title="Review", text="Snapshot", scope="live", sourceMessageID=key,
+                    location=relay.discussion_location(*relay.discussion_address(self.db, key)))
+
+    def submit(self, refs, mode="address-claude", body="Follow Review", thread="A"):
+        payload = dict(project=str(self.root), thread=thread, mode=mode, body=body, references=json.dumps(refs))
+        with patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), patch.object(relay, "models", dict):
+            relay.app_command(self.db, "--send-chat")
+        return self.db.execute("SELECT max(id) FROM messages").fetchone()[0]
+
+    def test_follow_only_the_addressed_reference_without_relaunching_a_turn(self):
+        ref = self.reference("B")
+        request = self.submit([ref], "group-claude+codex", "@Claude Check “Review” @Codex Check formatting")
+        self.send("Queued decision", thread="B")
+
+        def answer(agent, prompt, *args, live, **kwargs):
+            allowed = agent == relay.CLAUDE
+            self.assertEqual("Snapshot" in prompt, allowed)
+            turn = runtime.Turn(self.activity, relay.NAMES[agent])
+            turn.start(self.root, request, "", False, prompt)
+            with live.channel(turn):
+                self.assertEqual(live.unread, allowed)
+                if allowed:
+                    self.assertIn("Queued decision", live.message())
+                    self.assertNotIn("Prior context", live.message())
+                    self.assertFalse(live.needs_review)
+            return "OK"
+
+        with patch.object(relay, "ask", side_effect=answer) as provider:
+            relay.handle_chat(self.db, {"cursor": request - 1}, self.root / "state.json", self.root, {})
+        self.assertEqual(provider.call_count, 2)
+        history = str(relay.shared_messages(self.db, self.root, "A", 999, agent=relay.CLAUDE))
+        self.assertNotIn("Snapshot", history)
+        self.assertNotIn("Queued decision", history)
+
+    def test_multiple_sources_share_one_budget_and_never_expand_nested_references(self):
+        refs = [dict(self.reference(name), title="🔥" * 100) for name in "BCD"]
+        sources = relay.live_sources(self.db, self.root, "A", refs)
+        for name in "BCD":
+            self.send(name + "🧭" * 3000, thread=name)
+            self.send(name + '\n"\\' * 3000, thread=name)
+            relay.publish_mail(self.db, self.root, relay.USER, [relay.CLAUDE], "Private instructions",
+                               thread=name, topic="mac-chat-group-claude+codex", intent="group")
+        updates = relay.reference_updates(self.db, sources)
+        self.assertEqual([u["source"] for u in updates], [r["sourceMessageID"] for r in refs])
+        self.assertLessEqual(len(json.dumps(updates, ensure_ascii=False).encode()), 1600)
+        self.assertEqual([m["text"][0] for u in updates for m in u["messages"]], list("BBCCDD"))
+        self.assertEqual(relay.reference_updates(self.db, sources), [])
+        source = self.reference("E")
+        nested = dict(title="Nested", scope="passage", text="Never forward this")
+        self.submit([nested], body="Public text", thread="E")
+        updates = relay.reference_updates(self.db, relay.live_sources(self.db, self.root, "A", [source]))
+        self.assertIn("Public text", str(updates))
+        self.assertNotIn("Never forward this", str(updates))
+
+    def test_live_source_uses_the_active_claude_and_codex_channels(self):
+        for agent in ("Claude Code", "Codex"):
+            sources = relay.live_sources(self.db, self.root, "A", [self.reference("B")])
+            turn = runtime.Turn(self.activity, agent)
+            turn.start(self.root, self.request, "", False, agent)
+            live = turn.live = self.live()
+            live.read_references = lambda: relay.reference_updates(self.db, sources)
+            with self.subTest(agent=agent), live.channel(turn):
+                if agent == "Claude Code":
+                    channel = runtime.ClaudeInput(turn)
+                else:
+                    channel = runtime.CodexInput(turn, self.root, "", None, True, {}, None, None)
+                    channel.active, channel.thread = "turn", "thread"
+                self.send("Release moved to Friday", thread="B")
+                live.next_reference_check = 0
+                live.refresh(force=True)
+                channel.push()
+                packet = json.loads(channel.outgoing)
+                self.assertIn("Release moved to Friday", str(packet))
+                channel.outgoing.clear()
+                if agent == "Claude Code":
+                    channel.receive(packet)
+                else:
+                    self.assertEqual(packet["method"], "turn/steer")
+                    channel.receive({"id": packet["id"], "result": {"turnId": "turn"}})
+                self.assertFalse(live.unread)
+                self.send("Local request")
+                live.refresh(force=True)
+                channel.push()
+                self.assertNotIn(b"Friday", channel.outgoing)
+                self.assertIn(b"Local request", channel.outgoing)
+
+    def test_acp_late_receipt_for_local_update_does_not_restart_for_a_reference(self):
+        channel = self.open_acp("Gemini", steer=True)
+        self.send("Local decision")
+        channel.live.refresh(force=True)
+        channel.push()
+        steer = json.loads(channel.outgoing)
+        channel.outgoing.clear()
+        channel.live.read_references = lambda: [dict(kind="reference", title="Review", text="Decision")]
+        channel.live.refresh(force=True)
+        channel.receive({"id": channel.sequence, "result": {"stopReason": "end_turn"}})
+        channel.receive({"id": steer["id"], "result": {"outcome": "injected"}})
+        self.assertTrue(channel.done)
+        self.assertFalse(channel.outgoing)
+        self.assertTrue(channel.live.unread)
+        self.assertFalse(channel.live.needs_review)
+
+    def test_reject_invalid_live_sources(self):
+        ref = self.reference("B")
+        other = self.root / "other"
+        other.mkdir()
+        relay.prepare_project(self.db, other, [relay.CLAUDE])
+        key = relay.publish_mail(self.db, other, relay.USER, [relay.CLAUDE], "secret", thread="B",
+                                 topic="mac-chat-address-claude", intent="reply")
+        foreign = dict(ref, sourceMessageID=key, location=relay.discussion_location(*relay.discussion_address(self.db, key)))
+        for invalid in ([self.reference("A")], [foreign], [dict(ref, location=foreign["location"])],
+                        [dict(ref, replyAgent="Codex")], [dict(ref, text="😀" * 300)], [ref] * 4):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.submit(invalid)
+
+    def test_live_bursts_are_bounded_and_do_not_displace_local_corrections(self):
+        sources = relay.live_sources(self.db, self.root, "A", [self.reference("B")])
+        live = self.live()
+        live.read_references = lambda: relay.reference_updates(self.db, sources)
+        turn = runtime.Turn(self.activity, "Codex")
+        turn.start(self.root, self.request, "", False, "Work")
+        with live.channel(turn):
+            self.send("Elsewhere", thread="C")
+            for n in range(50):
+                key = self.send(f"Decision {n}: " + "😀" * 5000, thread="B")
+            relay.publish_mail(self.db, self.root, relay.CLAUDE, [relay.USER], "Approved", parent=key)
+            relay.publish_mail(self.db, self.root, relay.CLAUDE, [relay.CODEX], "Internal", thread="B",
+                               topic="cue-peer-internal", intent="peer")
+            live.next_reference_check = 0
+            live.refresh(force=True)
+            message = live.message()
+            self.assertIn("Decision 49", message)
+            self.assertIn("Approved", message)
+            for excluded in ("Decision 20", "Elsewhere", "Internal"):
+                self.assertNotIn(excluded, message)
+            self.assertFalse(live.unconfirmed_messages)
+            live.acknowledge(live.revision)
+            for n in range(4):
+                self.send(f"Correction {n}", thread="B")
+                live.refresh(force=True)
+                self.assertFalse(live.unread)
+                live.next_reference_check = 0
+                live.refresh(force=True)
+                self.assertEqual(live.unread, n < 2)
+                live.acknowledge(live.revision)
+            self.assertLessEqual(len(json.dumps(live.updates, ensure_ascii=False).encode()), 5000)
+            self.send("Local decision")
+            live.refresh(force=True)
+            self.assertTrue(live.needs_review)
+            self.assertEqual([row["text"] for row in live.unconfirmed_messages], ["Local decision"])
+
+    def test_acp_reference_alone_never_adds_a_prompt(self):
+        channel = self.open_acp("Gemini", steer=False)
+        channel.live.read_references = lambda: [dict(kind="reference", title="Review", text="Decision")]
+        channel.live.refresh(force=True)
+        channel.push()
+        channel.receive({"id": channel.sequence, "result": {"stopReason": "end_turn"}})
+        self.assertTrue(channel.done)
+        self.assertFalse(channel.outgoing)
+
     def test_in_app_peer_can_follow_the_thread_but_an_external_ticket_cannot(self):
         self.send("Shared context")
         for origin in (self.request, None):

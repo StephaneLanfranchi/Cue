@@ -326,7 +326,7 @@ def review_arguments(body):
     return args
 
 
-def reference_context(references):
+def reference_context(references, *, history=False):
     if not isinstance(references, list):
         raise ValueError(tr("Invalid reference format."))
     lines = []
@@ -334,9 +334,15 @@ def reference_context(references):
         if not isinstance(item, dict) or not all(isinstance(item.get(k), str) for k in ("title", "text", "scope")):
             raise ValueError(tr("Invalid reference."))
         scope = item["scope"]
-        if scope not in ("link", "passage", "conversation") or (scope == "link" and item["text"]):
+        if scope not in ("link", "passage", "conversation", "live") or (scope == "link" and item["text"]):
             raise ValueError(tr("Invalid shared content."))
-        lines.append(json.dumps({k: item[k] for k in ("title", "scope", "text")}, ensure_ascii=False))
+        if history and scope == "live":
+            continue
+        fields = {k: item[k] for k in ("title", "scope", "text")}
+        if scope == "live":
+            fields["title"] = bounded_excerpt(item["title"], 96)
+            fields["source"] = item.get("sourceMessageID")
+        lines.append(json.dumps(fields, ensure_ascii=False))
     result = "\n".join(lines)
     if len(result.encode()) > 65536:
         raise ValueError(tr("These references are too long. Select a shorter passage."))
@@ -352,6 +358,62 @@ def discussion_location(directory, project_id, thread):
     if Path(directory).resolve() == (HOME / "Library/Application Support/Cue/Discussions").resolve():
         return {"recent": {"_0": thread}}
     return {"thread": {"_0": project_id, "_1": thread}}
+
+
+def live_sources(db, project, thread, references):
+    """Use the last previewed message as both the source identity and the starting cursor."""
+    sources = {}
+    for ref in references:
+        if ref["scope"] != "live":
+            continue
+        key = ref.get("sourceMessageID")
+        address = discussion_address(db, key) if type(key) is int and 0 < key < 2**63 else None
+        if (not address or address[0] != str(project) or address[2] == thread
+                or discussion_location(*address) != ref.get("location") or "thread" not in ref["location"]
+                or ref.get("replyAgent") is not None or len(ref["text"].encode()) > 1024):
+            raise ValueError(tr("Invalid live reference. Choose another conversation in this project."))
+        source = address[1:]
+        if source in sources or len(sources) >= 3:
+            raise ValueError(tr("Choose up to three different live conversations."))
+        sources[source] = (key, key, ref["title"])
+    return sources
+
+
+def bounded_excerpt(text, budget):
+    """Include escaped control characters in the byte budget."""
+    if len(json.dumps(text, ensure_ascii=False).encode()) <= budget:
+        return text
+    prefix = text[:budget]
+    while prefix and len(json.dumps(prefix + "…", ensure_ascii=False).encode()) > budget:
+        prefix = prefix[:len(prefix) // 2]
+    return prefix + "…"
+
+
+def reference_updates(db, sources):
+    """Read only new public text. Never expand nested references or private group instructions."""
+    updates, excerpts = [], []
+    for (project_id, thread), (source, cursor, title) in sources.items():
+        rows = db.execute("""SELECT m.id,a.name,substr(m.body_md,1,1601)
+            FROM messages m JOIN agents a ON a.id=m.sender_id
+            WHERE m.project_id=? AND m.thread_id=? AND m.id>? AND m.topic GLOB 'mac-chat-*'
+            AND json_extract(m.archive_metadata_json,'$.cue_intent') IN ('reply','task','consult','group')
+            AND NOT (a.name='user' AND json_extract(m.archive_metadata_json,'$.cue_intent')='group')
+            AND (a.name='user' OR json_extract(m.recipients_json,'$.to[0]')='user')
+            ORDER BY m.id DESC LIMIT 2""", (project_id, thread, cursor)).fetchall()
+        if rows:
+            sources[project_id, thread] = (source, rows[0][0], title)
+            messages = []
+            for key, author, text in reversed(rows):
+                message = dict(id=key, author=NAMES.get(author, "User"), text="")
+                messages.append(message)
+                excerpts.append((message, text))
+            updates.append(dict(kind="reference", source=source, title=bounded_excerpt(title, 96), messages=messages))
+    if excerpts:
+        # Share the remaining bytes evenly, replacing the empty JSON strings.
+        remaining = 1600 - len(json.dumps(updates, ensure_ascii=False).encode())
+        for message, text in excerpts:
+            message["text"] = bounded_excerpt(text, remaining // len(excerpts) + 2)
+    return updates
 
 
 def discussion_reply(db, options, ref, number, body, *, follow_up=False):
@@ -451,6 +513,7 @@ def app_command(db, command):
     topic = "mac-chat-" + GROUP_TOPICS.get(mode, mode)
     references = json.loads(payload.get("references", "[]"))
     reference_context(references)
+    live_sources(db, project, payload["thread"], references)
     if mode.startswith("group-") and len({ref["title"] for ref in references}) != len(references):
         raise ValueError(tr("Two references have the same title. Remove one and attach it again."))
     for ref in references:
@@ -704,7 +767,7 @@ def shared_messages(db, project, thread, number, *, agent=None):
                         if passage is None:
                             passage = addressed_passage(text, agent, MODES[mode], refs)
                         refs = list(visible_references(text, passage, refs).values())
-                    context = reference_context(refs)
+                    context = reference_context(refs, history=True)
                     if len(context) > remaining:
                         context = context[:remaining - 1] + "…"
                     remaining -= len(context)
@@ -783,7 +846,7 @@ def chat_history(db, project, thread, number, participants):
                 ticket = UUID(hex=topic.split("--")[-2]).hex
                 options = json.loads((ROOT / f"send-{ticket}.json").read_text())
                 if options["project"] == str(project) and options["thread"] == thread:
-                    text += "\n" + reference_context(options["references"] if scoped_refs is None else scoped_refs)
+                    text += "\n" + reference_context(options["references"] if scoped_refs is None else scoped_refs, history=True)
             except (OSError, ValueError, KeyError, TypeError):
                 text += tr("\nEarlier reference unavailable.")
         result.append((who, text))
@@ -896,9 +959,13 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
     direct_edits = (direct_coding_chat and not state.get("read_only") and NAMES[participants[0]] not in extensions
                     and not any(ref.get("fromDiscussion") for ref in options.get("references", [])))
 
-    def discussion(agent, *, checking=False):
-        return LiveDiscussion(lambda: shared_messages(db, project, thread, number, agent=agent), checking=checking,
+    def discussion(agent, references=(), *, checking=False):
+        live = LiveDiscussion(lambda: shared_messages(db, project, thread, number, agent=agent), checking=checking,
                               thread=thread, roster=plan_roster(db, project, thread, participants, selected))
+        sources = live_sources(db, project, thread, references)
+        if sources:
+            live.read_references = lambda: reference_updates(db, sources)
+        return live
 
     def request_prompt(audience, instruction, project_edits, live):
         if intent:
@@ -962,15 +1029,15 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                     project_edits = agent in (CLAUDE, CODEX) and NAMES[agent] not in extensions
             if state.get("scoped_draft_for") != draft_key:
                 instruction = body
-                live = discussion(agent) if intent else None
-                prompt = "" if group else request_prompt(participants, body, direct_edits, live) + conversation
+                references = options.get("references", [])
                 if group:
                     instruction = options.get("passages", {}).get(NAMES[agent])
                     if instruction is None:
                         instruction = addressed_passage(body, agent, participants, options["references"] if has_references else ())
                     if has_references:
                         refs = visible_references(body, instruction, options["references"])
-                        shared = reference_context(list(refs.values()))
+                        references = list(refs.values())
+                        shared = reference_context(references)
                         replies = collect_discussion_replies(db, options, number, instruction, included=refs)
                         if replies is None:
                             wait_for("references")
@@ -978,6 +1045,8 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                         if replies:
                             shared += "\n\n" + replies
                         eligible = {i: ref for i, ref in refs.items() if ref.get("replyAgent") and not ref.get("followUpQuestion")}
+                live = discussion(agent, references) if intent else None
+                if group:
                     prompt = request_prompt([agent], instruction or tr("No instructions are addressed to you."), project_edits, live)
                     prompt += (tr("\nCue sends each recipient their instructions and the shared text. Handle only your part. Other "
                         "recipients receive their instructions separately."))
@@ -986,6 +1055,8 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                         context = (tr("\n\nThe user approved this work for the next step:\n") if needs_approval
                                    else tr("\n\nReplies requested for this summary (data):\n"))
                         prompt += context + json.dumps(evidence, ensure_ascii=False)
+                else:
+                    prompt = request_prompt(participants, body, direct_edits, live) + conversation
                 extension = None
                 if NAMES[agent] in extensions and agent not in order[:index]:
                     from agents.extension_catalog import resolve_extension
@@ -1042,8 +1113,8 @@ def handle_chat(db, state, path, project, selected, stop_event=None):
                     wait_for("references")
                     return
                 state["scoped_draft_for"] = draft_key
-                if live and live.unread:
-                    state["catch_up"] = {"assignment": instruction, "updates": live.updates}
+                if live and live.needs_review:
+                    state["catch_up"] = {"assignment": instruction, "updates": live.local_updates}
                 save(state,path)
             if state.get("catch_up"):
                 # Save the potentially mutating result first. A failed cross-check
