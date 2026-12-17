@@ -71,6 +71,7 @@ MESSAGES = {
     "New reply from {0}": "Nouvelle réponse de {0}",
     "New question or decision in the discussion": "Nouvelle question ou décision dans la discussion",
     "Discussion update received": "Mise à jour de la discussion reçue",
+    "Sending the update before Claude finishes drafting": "Envoi de la mise à jour pendant la rédaction de Claude",
     "Live reference update {0} of 3": "Références en direct · mise à jour {0} sur 3",
     "Live reference delivery unconfirmed at the end of the run": "Fin de l’exécution sans confirmation de réception d’une référence en direct",
     "Invalid live reference. Choose another conversation in this project.": "Référence en direct invalide. Choisissez une autre discussion de ce projet.",

@@ -91,6 +91,61 @@ class ContextTests(unittest.TestCase):
             account_status.context_breakdown({"totalTokens": 10, "maxTokens": 0})
 
 
+class ClaudeUsageTests(unittest.TestCase):
+    def setUp(self):
+        self.db = self.enterContext(closing(sqlite3.connect(":memory:")))
+        runtime_events.prepare(self.db)
+        self.turn = runtime_events.Turn(self.db, "Claude Code")
+        self.turn.start(Path("/project"), 1, "", False, "verify")
+
+    def counts(self):
+        return self.db.execute("""SELECT input_tokens,output_tokens,cached_tokens,cache_write_tokens
+                                FROM turns WHERE id=?""", (self.turn.id,)).fetchone()
+
+    def test_two_results_from_one_live_session(self):
+        # Per-result usage from the release verification, before and after the live correction.
+        for inputs, reads, writes, outputs in [(8, 58941, 19891, 636), (6, 40380, 802, 291)]:
+            usage = dict(input_tokens=inputs, cache_read_input_tokens=reads,
+                         cache_creation_input_tokens=writes, output_tokens=outputs)
+            self.turn.consume(json.dumps(dict(type="result", subtype="success", session_id=SESSION, usage=usage)))
+        self.assertEqual(self.counts(), (120028, 927, 99321, 20693))
+
+    def test_previews_replace_only_the_pending_portion_of_the_total(self):
+        self.turn.observe_event(dict(type="result", subtype="success", usage=dict(input_tokens=11, output_tokens=8)))
+        block = dict(type="assistant", message=dict(id="read", usage=dict(input_tokens=5, output_tokens=1)))
+        self.turn.observe_event(block)
+        self.turn.observe_event(block)
+        self.assertEqual(self.counts(), (16, 8, None, None))
+        self.turn.observe_event(dict(type="result", subtype="success", usage=dict(input_tokens=7, output_tokens=3)))
+        self.assertEqual(self.counts(), (18, 11, None, None))
+
+    def test_replayed_result_is_ignored_even_after_another_reply(self):
+        first = dict(type="result", subtype="success", uuid="first", result="draft",
+                     usage=dict(input_tokens=12, output_tokens=4))
+        second = dict(first, uuid="second", result="corrected")
+        for event in (first, second, first):
+            self.turn.observe_event(event)
+        self.assertEqual(self.counts(), (24, 8, None, None))
+        self.assertEqual(self.turn.result["result"], "corrected")
+
+    def test_crash_preserves_prior_results_and_observed_inputs(self):
+        self.turn.observe_event(dict(type="result", subtype="success", usage=dict(input_tokens=2, output_tokens=3)))
+        self.turn.observe_event(dict(type="assistant", message=dict(id="read",
+                                     usage=dict(input_tokens=5, cache_read_input_tokens=20))))
+        self.turn.observe_event(dict(type="result", subtype="error_during_execution",
+                                     usage=dict(input_tokens=0, output_tokens=0, cache_read_input_tokens=0)))
+        self.assertEqual(self.counts(), (27, 3, 20, None))
+        self.assertTrue(self.turn.error)
+
+    def test_partial_result_keeps_observed_counts_without_carrying_them_into_next_result(self):
+        usage = dict(input_tokens=5, cache_creation_input_tokens=20, output_tokens=1)
+        self.turn.observe_event(dict(type="assistant", message=dict(id="read", usage=usage)))
+        self.turn.observe_event(dict(type="result", subtype="success",
+                                     usage=dict(input_tokens=-1, output_tokens=7, cache_creation_input_tokens=None)))
+        self.turn.observe_event(dict(type="result", subtype="success", usage=dict(input_tokens=6, output_tokens=4)))
+        self.assertEqual(self.counts(), (31, 11, None, 20))
+
+
 class JournalTests(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

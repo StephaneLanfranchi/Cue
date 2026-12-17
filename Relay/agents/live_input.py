@@ -1,6 +1,7 @@
 """Line-delimited input protocols for active Claude Code and Codex sessions."""
 import json
 import re
+import time
 
 from localization import tr
 
@@ -28,16 +29,47 @@ class ClaudeInput(LiveInput):
     def __init__(self, turn):
         super().__init__(turn)
         self.pending = {}
+        self.started = False
+        self.priority_revision = None
+        self.drain_by = None
 
     def start(self, prompt):
         self.send_update(prompt)
 
+    def push(self):
+        if self.drain_by is not None:
+            # A client that cannot replay the update must still get EOF to drain its queue.
+            if time.monotonic() >= self.drain_by:
+                self.done = True
+            return
+        super().push()
+
+    def can_preempt(self, rows):
+        # At most one interruption per assignment. Keep tool calls and writes intact.
+        if not self.started or self.pending or self.priority_revision or self.turn.structured_output is not None:
+            return False
+        if any(task["kind"] in ("tool", "background") and task["status"] == "running"
+               for task in self.turn.tasks.values()):
+            return False
+        return any(row["kind"] == "reference" or
+                   (row.get("author") == "User" and self.turn.agent in row.get("assigned_to", ()))
+                   for row in rows)
+
     def send_update(self, text):
+        packet = {"type": "user", "message": {"role": "user", "content": text}}
         if self.sent:
-            self.pending[self.sent] = [row for row in self.live.updates if row not in self.previous]
-        self.queue({"type": "user", "message": {"role": "user", "content": text}})
+            rows = [row for row in self.live.updates if row not in self.previous]
+            packet["client_composed"] = True
+            if self.can_preempt(rows):
+                packet["priority"] = "now"
+                self.priority_revision = self.sent
+                self.live.step(tr("Sending the update before Claude finishes drafting"), "running")
+            self.pending[self.sent] = rows
+        self.queue(packet)
 
     def receive(self, event):
+        if event.get("type") in ("user", "assistant"):
+            self.started = True
         if event.get("type") == "user" and self.pending:
             content = (event.get("message") or {}).get("content")
             if isinstance(content, list):
@@ -46,10 +78,17 @@ class ClaudeInput(LiveInput):
                 for revision in tuple(self.pending):
                     if revision in content:
                         self.live.acknowledge(revision, self.pending.pop(revision))
-        if event.get("type") == "result":
-            # Closing stdin drains any messages Claude queued during its first answer.
-            self.done = True
+                        if revision == self.priority_revision:
+                            self.drain_by = None
+                            self.turn.result = None
+                            self.turn.structured_output = None
         self.turn.observe_event(event)
+        if event.get("type") == "result" and self.turn.result is event:
+            # Claude reports usage for the interrupted draft before echoing the update.
+            if not self.turn.error and self.priority_revision in self.pending and self.drain_by is None:
+                self.drain_by = time.monotonic() + 5
+            else:
+                self.done = True
 
 
 def text_input(text):

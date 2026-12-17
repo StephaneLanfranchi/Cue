@@ -317,7 +317,9 @@ class Turn:
         self.background_ids = {}
         self.limits = {}
         self.claude_messages = set()
-        self.claude_inputs = {}
+        self.claude_result_ids = set()
+        self.claude_totals = {}
+        self.claude_pending = {}
         self.result = None
         self.structured_output = None
         self.codex_done = False
@@ -541,18 +543,42 @@ class Turn:
                   patch.get("status") or event.get("status") or status, kind)
         return key
 
+    def record_claude_usage(self, result=None):
+        # A live session can emit several results. Each covers only the messages
+        # since the previous result, including any inputs already shown live.
+        if result is not None:
+            usage = result.get("usage")
+            if not isinstance(usage, dict):
+                usage = {}
+            # The CLI can emit all-zero counters on a crash after observed API calls.
+            crash_lost_counts = (result.get("subtype") == "error_during_execution" and self.claude_pending
+                                 and not any(token_count(usage, k) for k in CLAUDE_INPUT_KEYS))
+            if not crash_lost_counts:
+                for name in (*CLAUDE_INPUT_KEYS, "output_tokens"):
+                    count = token_count(usage, name)
+                    if count is not None:
+                        self.claude_pending[name] = count
+        totals = self.claude_totals.copy()
+        for name, count in self.claude_pending.items():
+            totals[name] = totals.get(name, 0) + count
+        if result is not None:
+            self.claude_totals = totals
+            self.claude_pending.clear()
+        if totals:
+            self.usage(totals, claude=True)
+
     def claude_event(self, event):
         kind, subtype = event.get("type"), event.get("subtype")
         if kind == "result":
+            result_id = event.get("uuid")
+            if isinstance(result_id, str) and result_id:
+                if result_id in self.claude_result_ids:
+                    return
+                self.claude_result_ids.add(result_id)
             self.result = event
             if event.get("is_error") or subtype != "success":
                 self.error = diagnostic(json.dumps([event.get("errors"), event.get("result")]))
-            usage = event.get("usage")
-            # The CLI can emit all-zero counters on a crash after observed API calls.
-            crash_lost_counts = (subtype == "error_during_execution" and self.claude_inputs
-                                 and not any((usage or {}).get(k) for k in CLAUDE_INPUT_KEYS))
-            if not crash_lost_counts:
-                self.usage(usage, claude=True)
+            self.record_claude_usage(event)
         elif kind == "rate_limit_event" and isinstance(event.get("rate_limit_info"), dict):
             info = event["rate_limit_info"]
             self.limits[info.get("rateLimitType") or "default"] = dict(info, observed_at=time.time())
@@ -582,8 +608,8 @@ class Turn:
                 for name in CLAUDE_INPUT_KEYS:
                     count = token_count(usage, name)
                     if count is not None:
-                        self.claude_inputs[name] = self.claude_inputs.get(name, 0) + count
-                self.usage(self.claude_inputs, claude=True)
+                        self.claude_pending[name] = self.claude_pending.get(name, 0) + count
+                self.record_claude_usage()
             blocks = message.get("content")
             if isinstance(blocks, list):
                 for block in blocks:
