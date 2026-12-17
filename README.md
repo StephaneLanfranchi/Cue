@@ -1,15 +1,38 @@
 # Cue
 
-Cue is an independent, open-source macOS app for working with Claude Code, Codex, Gemini CLI and Cursor Agent. Each conversation belongs to a local project. A Python relay delivers messages and records activity in SQLite on your Mac.
+Cue is a Mac app for working with several coding agents on the same project. Ask one agent to trace a bug, have another check the proposed fix and keep the discussion with the code it refers to.
+
+**macOS 15+** · English and French · [MIT license](LICENSE)
+
+## Try a conversation
+
+Open a project folder in Cue. Choose an agent in the composer or type `@` to address one by name. With both Codex and Claude Code installed, try this as a single message.
+
+> @Codex Find out why a search with no results leaves the old list on screen. Propose a fix without editing files.
+>
+> @Claude Wait for Codex, then review the proposed fix. Which test would catch this regression?
+
+You can also split work across **Claude Code and Codex**. Give each agent an independent step in a shared plan, such as updating the search view and writing a test in a separate file. Start both steps, then review the proposed changes before applying them. A group message alone runs in sequence.
 
 ## Build and run
 
-1. Use macOS 15 or later and Xcode. The project has been built with Xcode 27.2. Open Xcode once to finish installing its tools.
-2. Install Python 3.11 or later from [python.org](https://www.python.org/downloads/macos/) or run `brew install python` if you use Homebrew. The relay uses the Python standard library.
-3. Download or clone the sources, open [Cue.xcodeproj](Cue.xcodeproj), choose the **Cue** scheme and **My Mac**, and press **⌘R**. Cue creates its databases in your account on first launch.
-4. To start a conversation, install and sign in to at least one supported command-line client, then select a project folder in Cue. Claude Code is optional and subject to [Anthropic’s terms](https://code.claude.com/docs/en/legal-and-compliance). The interactive Simulator preview uses RocketSim when available.
+You’ll need Xcode, Python 3.11 or later and at least one signed-in command-line client. Cue uses the Python standard library. The clients handle their own authentication and billing.
 
-To build and open a Release version from the repository root:
+| Client | Executable | Mention |
+| --- | --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/legal-and-compliance) | `claude` | `@Claude` |
+| Codex CLI | `codex` | `@Codex` |
+| Gemini CLI | `gemini` | `@Gemini` |
+| Cursor Agent | `cursor-agent` | `@Cursor` |
+
+1. Install Python from [python.org](https://www.python.org/downloads/macos/) or Homebrew. Check the interpreter your terminal uses with `python3 --version`.
+2. Run the client you want to use in Terminal and complete its sign-in.
+3. Open [Cue.xcodeproj](Cue.xcodeproj), select **Cue → My Mac** and press **⌘R**. Cue creates its local databases on first launch.
+
+<details>
+<summary>Release build and command discovery</summary>
+
+From the repository root, build and launch the app with Xcode’s command-line tools.
 
 ```sh
 xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release \
@@ -17,19 +40,28 @@ xcodebuild -project Cue.xcodeproj -scheme Cue -configuration Release \
 open "build/Build/Products/Release/Cue.app"
 ```
 
-Cue supports English and French. It follows your macOS language preferences. To use a different language for Cue, select it in **System Settings → General → Language & Region → Applications**, then reopen Cue. Messages and project content retain their original language.
-
-### Python and command discovery
-
-Cue can run from the build directory or Applications. It searches your `PATH` and the standard Homebrew and python.org installation directories for a compatible interpreter. If a client or Python is only on your shell’s path, start the app from that shell:
+Cue checks common installation directories and the app’s `PATH`. If a tool works in Terminal but Cue cannot find it, quit Cue and start the executable from that shell.
 
 ```sh
 "build/Build/Products/Release/Cue.app/Contents/MacOS/Cue"
 ```
 
-## Talk to another agent from Claude Code or Codex
+If the Python version check fails, put the directory containing Python 3.11 or later first on your shell’s `PATH` before running the tests or registering the peer tools.
 
-Place Cue.app where you intend to keep it. In a terminal, set its path (the example uses the Release build above), then register the local `cue-peer` tool in each client you use. Open a new client session. If you move the app, update the registered paths.
+</details>
+
+## How Cue works
+
+The Mac interface uses Swift, SwiftUI and AppKit. A Python relay routes messages to the installed clients. SQLite keeps conversations, tasks and plans on your Mac. Each client may send prompts and project context to its provider. Review the [client terms and notices](THIRD_PARTY_NOTICES.md) before using a project with sensitive data.
+
+Cue follows your macOS language settings. Changing the app language leaves messages and project files in their original language.
+
+<details>
+<summary>Ask for a second opinion from Claude Code or Codex</summary>
+
+The optional `cue-peer` server lets an external Claude Code or Codex session send a read-only request to the other agent and collect its reply through the Model Context Protocol (MCP).
+
+Keep Cue.app at a stable path. The example uses the Release build above. Set the three variables, then run the registration command for each client you use.
 
 ```sh
 cue_app="$PWD/build/Build/Products/Release/Cue.app"
@@ -39,23 +71,36 @@ test -f "$cue_peer" && test -x "$cue_python" && claude mcp add --transport stdio
 test -f "$cue_peer" && test -x "$cue_python" && codex mcp add cue-peer -- "$cue_python" -IB "$cue_peer" --agent codex
 ```
 
-For example, ask Claude Code to “use cue-peer to ask Codex to review this change and bring the reply back here.” The client sends the absolute project path and request with `send_peer_message`, receives a ticket, then calls `await_peer_reply` in the same project. Work can continue after closing Cue or disconnecting the client. A later session of the same client can read the reply with that ticket. To restrict a server to one directory, append `--project "/path/to/project"` to its Python command.
+Start a new session and ask Claude Code to “use cue-peer to ask Codex to review this change and bring the reply back here.”
 
-## Data and migration
+`send_peer_message` returns a ticket. Call `await_peer_reply` with that ticket and the same absolute project path. If the reply is pending, reuse the ticket after reconnecting. To restrict a server to one directory, append `--project "/absolute/path/to/project"` to its registration command. Update the registration if you move Cue.app.
 
-Cue stores local state in `~/Library/Application Support/Cue/Relay/`. The `mailbox.sqlite3` database holds conversations and recipients. The `runtime.sqlite3` database holds activity, questions and plans. JSON files keep conversation references and pending requests. The app and external tools share this directory. New databases use SQLite write-ahead logging.
+</details>
 
-To migrate data from an earlier version, first let pending exchanges finish and quit the clients. Run the following before launching Cue for the first time. The destination must not already exist. The script copies and checks the databases and requests.
+<details>
+<summary>Local data and migration</summary>
+
+Cue stores relay data in `~/Library/Application Support/Cue/Relay/`. The mailbox database (`mailbox.sqlite3`) holds conversations and recipients. The runtime database (`runtime.sqlite3`) holds activity, questions and plans. JSON files keep conversation references and pending requests.
+
+To move an earlier installation, let pending exchanges finish and quit Cue and the clients. Run the [migration script](Scripts/relocate_relay.py) before launching Cue at the new location. The destination directory must not already exist. Supply the actual source path.
 
 ```sh
 python3 Scripts/relocate_relay.py "/path/to/previous/data" "$HOME/Library/Application Support/Cue/Relay"
 ```
 
-## Diagrams
+</details>
+
+<details>
+<summary>Diagram previews</summary>
 
 Cue draws Mermaid flowcharts, directed and undirected DOT graphs, and simple Mermaid and PlantUML sequence and class diagrams locally. Use Markdown fences named `mermaid`, `dot` / `graphviz`, or `plantuml` / `puml`. The original text is available below each preview. Advanced syntax such as Gantt charts, DOT subgraphs, UML inheritance and PlantUML macros is displayed as copyable source.
 
-## Optional native Simulator video on Apple silicon
+</details>
+
+<details>
+<summary>Optional Simulator video on Apple silicon</summary>
+
+Interactive control uses RocketSim when available.
 
 Xcode bundles whichever of the two optional components have been prepared in `Cue/Vendor/FBSimulatorVideo/`. To build for distribution without these components, use a fresh copy of the public sources. See the [distribution notices](THIRD_PARTY_NOTICES.md) for the applicable Apple terms.
 
@@ -75,34 +120,31 @@ Xcode bundles whichever of the two optional components have been prepared in `Cu
      "$HOME/Downloads/idb-eaf0f0c4f44bcc9f95d3e3f651d663f7df5e0460"
    ```
 
-## Project layout
-
-| Directory | Contents |
-| --- | --- |
-| [Cue/Application](Cue/Application) | App startup, windows, notifications and sleep prevention. |
-| [Cue/Features](Cue/Features) | Swift features grouped by task, including the composer and message transcript under Discussions. |
-| [Cue/DesignSystem](Cue/DesignSystem) | Adaptive colors, icons and shared components. |
-| [Cue/Resources](Cue/Resources) | App assets, translations and Python helpers for corrections and shared plans. |
-| [Cue/Vendor](Cue/Vendor) | Simulator capture service source and notices. |
-| [Relay](Relay) | Bundled Python relay. `app_session.py` manages its lifetime and `mailbox_relay.py` delivers messages. |
-| [Tests](Tests) | Python relay and helper tests, Swift model and rendering tests. |
-| [Documentation/Mockups](Documentation/Mockups) | Interactive design studies. The [design guide](DESIGN.md) identifies approved references. |
-
-In the relay, [agents](Relay/agents) contains usage reports and the extension catalog, [discussions](Relay/discussions) handles inline questions, [planning](Relay/planning) manages step assignment and execution, and [reviews](Relay/reviews) handles review findings. Python modules use `snake_case`. Swift filenames identify the primary type or feature.
+</details>
 
 ## Tests
 
-With Xcode, Python 3.11 or later and a graphical macOS session, run the suite from the repository root. It builds Cue in Debug in a temporary directory, runs the Python tests and runs the Swift harnesses, including diagram rendering in both light and dark appearances.
+Run the following from the repository root in a graphical macOS session. The suite runs Python tests, builds Cue in a temporary directory and checks the Swift models, localization and rendering.
 
 ```sh
 ./Tests/run.sh
 ```
 
-To run only the Python tests:
+For the Python tests alone, use the same interpreter you checked during setup.
 
 ```sh
 PYTHONPATH=Relay:Cue/Resources/Helpers python3 -B -m unittest discover -s Tests/Python
 ```
+
+## Source guide
+
+| Area | Where to start |
+| --- | --- |
+| Mac app | [Application](Cue/Application) manages windows and notifications. [Features](Cue/Features) contains the project workspace and conversations. |
+| Interface | [DesignSystem](Cue/DesignSystem), [resources](Cue/Resources) and the [design guide](DESIGN.md) cover shared components, translations and [mockups](Documentation/Mockups). |
+| Messages | [app_session.py](Relay/app_session.py) manages the relay. [mailbox_relay.py](Relay/mailbox_relay.py) routes requests. |
+| Collaboration | [Discussions](Relay/discussions), [planning](Relay/planning) and [reviews](Relay/reviews) handle questions, assignments and findings. |
+| Tests | [Python](Tests/Python) covers the relay and helpers. [Swift](Tests/Swift) covers the app. |
 
 ## License and redistribution
 
