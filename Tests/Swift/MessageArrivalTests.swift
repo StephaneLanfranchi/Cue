@@ -1,4 +1,5 @@
 import SwiftUI
+import SQLite3
 @testable import Cue
 
 @main
@@ -24,6 +25,58 @@ struct MessageArrivalTests {
                          "Returning to the latest reply hid it or replayed its entrance.")
         }
         print("Verified message visibility after returning to the end of a conversation.")
+        try await verifyQuestionNavigation(in: window)
+    }
+
+    @MainActor private static func verifyQuestionNavigation(in window: NSWindow) async throws {
+        // Never seed the user's relay. Tests/run.sh launches us with a disposable home.
+        let home = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath()
+        precondition(LocalMail.relay.resolvingSymlinksInPath().path.hasPrefix(home.path + "/"))
+        try FileManager.default.createDirectory(at: LocalMail.relay, withIntermediateDirectories: true)
+        let file = LocalMail.relay.appending(path: "runtime.sqlite3")
+        var db: OpaquePointer?
+        precondition(sqlite3_open(file.path, &db) == SQLITE_OK)
+        defer { sqlite3_close(db) }
+        let sql = """
+            CREATE TABLE turns(id,project,request_id,agent,started,status,tasks,owner_pid,updated,detail,receipt);
+            CREATE TABLE chat_turns(turn_id,parent);
+            CREATE TABLE chat_questions(turn_id,payload,response,created,answered);
+            INSERT INTO turns VALUES('q','/demo',3,'Codex',1,'completed','[]',NULL,2,NULL,0);
+            INSERT INTO chat_turns VALUES('q',3);
+            INSERT INTO chat_questions VALUES('q','{"title":"Which route?","context":"Map","choices":[]}', 'North',1,2);
+            """
+        precondition(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
+
+        let inbox = Inbox()
+        let messages = (1...100).map { id in
+            let request = !id.isMultiple(of: 2)
+            return Message(id: id, projectID: 1, thread: "A", subject: "Map",
+                           body: id == 3 ? String(repeating: "Which route?\n", count: 32) : "Map \(id)",
+                           author: request ? "You" : "Codex", date: .now, parent: request ? nil : id - 1,
+                           readerConfirmed: false, mode: ChatMode(addressing: .codex))
+        }
+        let chat = Conversation(id: .thread(1, "A"), messages: messages, lastActivity: .now)
+        let transcript = Transcript(conversation: chat, project: Project(id: 1, directory: "/demo"),
+                                    mailbox: inbox.mailbox, inbox: inbox, openReference: { _ in })
+        window.contentView = NSHostingView(rootView: transcript.frame(width: 520, height: 360))
+        window.setContentSize(NSSize(width: 520, height: 360))
+        window.setFrameOrigin(NSPoint(x: -30000, y: -30000))
+        window.orderBack(nil)
+        window.display()
+
+        func waitFor(_ passage: NotificationPassage) async throws {
+            for _ in 0..<100 {
+                if inbox.visiblePassages.contains(passage) { return }
+                try await Task.sleep(for: .milliseconds(30))
+            }
+            preconditionFailure("Passage did not become visible: \(passage)")
+        }
+        try await waitFor(.init(message: 100))
+        let question = NotificationPassage(message: 3, turn: "q")
+        precondition(!inbox.visiblePassages.contains(question))
+        inbox.notificationDestination = NotificationDestination(location: chat.id, passage: question)
+        try await waitFor(question)
+        print("Verified navigation to an offscreen question below a long message.")
     }
 
     @MainActor @Observable fileprivate final class Reader {

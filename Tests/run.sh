@@ -37,7 +37,8 @@ xcrun swiftc -target "$target" -parse-as-library -I "$products" \
 xcrun swiftc -target "$target" -parse-as-library -I "$products" \
     "$app/Contents/MacOS/Cue.debug.dylib" -Xlinker -rpath -Xlinker "$app/Contents/MacOS" \
     Tests/Swift/MessageArrivalTests.swift -o "$work/arrival"
-"$work/arrival"
+mkdir -p "$work/arrival-home"
+HOME="$work/arrival-home" CFFIXED_USER_HOME="$work/arrival-home" "$work/arrival" "$work/arrival-home"
 
 xcrun swiftc -target "$target" "$@" "$transcript/TranscriptMedia.swift" \
     Tests/Swift/TranscriptMediaTests.swift -o "$work/media"

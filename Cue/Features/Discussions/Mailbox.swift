@@ -143,17 +143,21 @@ struct Conversation: Identifiable {
     var pending: Bool { pendingRequest { _ in true } != nil }
 
     func pendingRequest(where include: (Message) -> Bool) -> Int? {
-        let children = Dictionary(grouping: messages.compactMap { message in message.parent.map { ($0, message.id) } }, by: { $0.0 })
+        var children: [Int: [(id: Int, author: String)]] = [:]
+        for message in messages {
+            guard let parent = message.parent else { continue }
+            children[parent, default: []].append((message.id, message.author))
+        }
         for question in messages.reversed() where question.parent == nil && question.delegationOrigin == nil
             && question.peerFailure == nil && include(question) {
             if let mode = question.mode, mode.isGroup {
-                let authors = Set(messages.lazy.filter { $0.parent == question.id }.map(\.author))
+                let authors = Set(children[question.id, default: []].map(\.author))
                 if !mode.recipients.allSatisfy({ authors.contains($0.rawValue) }) { return question.id }
                 continue
             }
             var parent = question.id
             for _ in 0..<(question.mode?.replies ?? 1) {
-                guard let next = children[parent]?.first?.1 else { return question.id }
+                guard let next = children[parent]?.first?.id else { return question.id }
                 parent = next
             }
         }

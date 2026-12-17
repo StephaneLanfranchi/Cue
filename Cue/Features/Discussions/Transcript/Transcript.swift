@@ -92,6 +92,11 @@ struct Transcript: View {
     }
     @State private var loadedDestinationID: UUID?
     @State private var openedNotification: UUID?
+    private struct QuestionTarget: Equatable {
+        let turn: String
+        let anchor: UnitPoint
+    }
+    @State private var questionToReveal: QuestionTarget?
     private var destination: NotificationDestination? {
         guard let target = archive ?? inbox?.notificationDestination, target.location == conversation.id else { return nil }
         return target
@@ -103,12 +108,19 @@ struct Transcript: View {
         else { inbox.visiblePassages.remove(passage) }
     }
 
+    // A lazy stack knows the message ID before it creates the question nested inside it.
+    @discardableResult
+    private func revealQuestion(_ turn: String, anchor: UnitPoint, with proxy: ScrollViewProxy) -> Bool {
+        guard let row = activitiesByAnchor.first(where: { $0.value.contains { $0.containsQuestion(turn) } }) else { return false }
+        questionToReveal = QuestionTarget(turn: turn, anchor: anchor)
+        proxy.scrollTo(row.key, anchor: anchor)
+        return true
+    }
+
     private func reveal(_ proxy: ScrollViewProxy) {
         guard let target = destination, loadedDestinationID == target.id, target.id != openedNotification else { return }
         if let turn = target.passage.turn {
-            if activities.values.joined().contains(where: { $0.containsQuestion(turn) }) {
-                proxy.scrollTo(turn, anchor: .top)
-            } else {
+            if !revealQuestion(turn, anchor: .top, with: proxy) {
                 proxy.scrollTo(target.passage.message, anchor: .top)
                 inbox?.notificationError = String(localized: "The question is unavailable. Showing its original request.")
             }
@@ -183,7 +195,7 @@ struct Transcript: View {
                             let agent = question?.agent ?? active?.agent ?? retry?.agent.rawValue ?? request.mode?.primary.rawValue ?? ""
                             let status = question != nil ? "blocked" : retry != nil ? "retry" : active?.status ?? "pending"
                             Button {
-                                if let id = question?.pendingQuestionID { proxy.scrollTo(id, anchor: .center) }
+                                if let id = question?.pendingQuestionID { revealQuestion(id, anchor: .center, with: proxy) }
                                 else { proxy.scrollTo(request.id, anchor: .top) }
                             } label: {
                                 HStack(spacing: 6) {
@@ -219,7 +231,7 @@ struct Transcript: View {
         let messageSpacing = CueMetrics.rowSpacing
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: messageSpacing) {
+                LazyVStack(alignment: .leading, spacing: messageSpacing) {
                     ForEach(conversation.messages) { message in
                         VStack(alignment: .leading, spacing: 12) {
                             if let request = delivery.delayedReplies[message.id] {
@@ -261,6 +273,11 @@ struct Transcript: View {
                                         "project": project.directory, "request": String(activity.requestID), "thread": message.thread,
                                         "turn": turn, "option": option, "text": answer
                                     ])
+                                }
+                                .onChange(of: questionToReveal, initial: true) { _, target in
+                                    guard let target, activity.containsQuestion(target.turn) else { return }
+                                    proxy.scrollTo(target.turn, anchor: target.anchor)
+                                    questionToReveal = nil
                                 }
                             }
                             ForEach(archive == nil ? visibleSkills[message.id] ?? [] : []) { run in
@@ -394,7 +411,7 @@ struct Transcript: View {
             }
             .onChange(of: latestQuestion) { [nearEnd] _, id in
                 guard let id, destination == nil else { return }
-                if nearEnd { proxy.scrollTo(id, anchor: .center) }
+                if nearEnd { revealQuestion(id, anchor: .center, with: proxy) }
                 else { hasNewMessages = true }
             }
         }

@@ -286,14 +286,25 @@ struct DiscussionModelTests {
         let reading = PendingDelivery(job: ["read_only": true], request: request, replies: [])
         precondition(reading.readOnly && !reading.queued)
 
-        let replies = request.deliveryOrder.enumerated().map { index, agent in
-            Message(id: 21 + index, projectID: 1, thread: "fil", subject: "", body: "OK", author: agent.rawValue,
-                    date: .now, parent: request.id, readerConfirmed: false, mode: mode)
+        func responses(to parent: Message) -> [Message] {
+            request.deliveryOrder.enumerated().map { index, agent in
+                Message(id: parent.id + 1 + index, projectID: 1, thread: "fil", subject: "", body: "OK",
+                        author: agent.rawValue, date: .now, parent: parent.id, readerConfirmed: false, mode: mode)
+            }
         }
+        let replies = responses(to: request)
         let partial = TranscriptDelivery([request] + replies.dropLast())
         precondition(partial.summaries[22] == request)
         let complete = TranscriptDelivery([request] + replies)
         precondition(complete.summaries.isEmpty && complete.pending.isEmpty)
+
+        let newer = Message(id: 24, projectID: 1, thread: "fil", subject: "", body: "Next", author: "You",
+                            date: .now, parent: nil, readerConfirmed: false, mode: mode)
+        let interleaved = [request] + replies.dropLast() + [newer] + responses(to: newer)
+        let conversation = Conversation(id: request.location, messages: interleaved, lastActivity: .now)
+        precondition(conversation.pendingRequest { _ in true } == request.id)
+        precondition(conversation.pendingRequest { $0.id == newer.id } == nil)
+        precondition(!Conversation(id: request.location, messages: [request] + replies, lastActivity: .now).pending)
     }
 
     @MainActor private static func verifyDiscussions(in inbox: Inbox) {
