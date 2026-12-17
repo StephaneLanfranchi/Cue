@@ -139,6 +139,7 @@ struct Conversation: Identifiable {
     let id: Location
     let messages: [Message]
     let lastActivity: Date
+    var pendingDecisions = 0
     var pending: Bool { pendingRequest { _ in true } != nil }
 
     func pendingRequest(where include: (Message) -> Bool) -> Int? {
@@ -252,6 +253,7 @@ enum LocalMail {
 struct Snapshot: Equatable {
     var projects: [Project] = []
     var messages: [Message] = []
+    var decisionsByRequest: [Int: Int] = [:]
 }
 
 struct StoredRequests {
@@ -360,7 +362,25 @@ actor Mailbox {
                 }
             }
         }
+        // The activity journal is optional. Its absence must not prevent reading the mailbox.
+        snapshot.decisionsByRequest = (try? pendingDecisions()) ?? [:]
         return snapshot
+    }
+
+    private func pendingDecisions() throws -> [Int: Int] {
+        let file = LocalMail.relay.appending(path: "runtime.sqlite3")
+        guard FileManager.default.fileExists(atPath: file.path) else { return [:] }
+        let journal = try ActivityDatabase(file: file)
+        var counts: [Int: Int] = [:]
+        try journal.read("""
+            SELECT t.request_id, count(*) FROM chat_questions q
+            JOIN turns t ON t.id = q.turn_id
+            WHERE q.response IS NULL AND t.status = 'blocked' AND t.receipt = 0
+            GROUP BY t.request_id
+            """) { row in
+            if let id = row.number(0) { counts[id] = row.number(1) }
+        }
+        return counts
     }
 
     func command(_ command: String, values: [String: String]) throws {

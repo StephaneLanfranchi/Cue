@@ -110,6 +110,15 @@ struct NotificationDestination: Identifiable, Equatable {
         preferences[location.pinKey]?.title ?? fallback
     }
 
+    func archivedConversations(matching search: String) -> [Conversation] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return conversations.filter { chat in
+            guard isArchived(chat.id) else { return false }
+            return query.isEmpty || title(for: chat).localizedStandardContains(query)
+                || project(for: chat.id)?.name.localizedStandardContains(query) == true
+        }
+    }
+
     func sidebarTitle(for conversation: Conversation) -> String {
         if let renamed = preferences[conversation.id.pinKey]?.title { return renamed }
         guard let message = conversation.messages.first else { return String(localized: "New Conversation") }
@@ -313,7 +322,10 @@ struct NotificationDestination: Identifiable, Equatable {
             latestIncoming = grouped.mapValues { $0.last(where: { !$0.fromUser })?.id ?? 0 }
             conversations = grouped.compactMap {
                 guard !isRemoved($0.key), let last = $0.value.last else { return nil }
-                return Conversation(id: $0.key, messages: $0.value, lastActivity: last.date)
+                let count = current.decisionsByRequest.isEmpty ? 0 : $0.value.reduce(0) {
+                    $0 + (current.decisionsByRequest[$1.id] ?? 0)
+                }
+                return Conversation(id: $0.key, messages: $0.value, lastActivity: last.date, pendingDecisions: count)
             }
             let saved = unfinishedRecent
             for (key, date) in saved {

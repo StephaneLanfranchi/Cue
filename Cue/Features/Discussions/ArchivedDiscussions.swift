@@ -87,11 +87,11 @@ private struct DiscussionToast: View {
         HStack(spacing: 10) {
             TablerIcon("circle-check", size: 16).foregroundStyle(ReviewColor.green)
             Text(message).foregroundStyle(ReviewColor.text)
-            Button(String(localized: "Cancel")) { finish(true) }
+            Button(String(localized: "Undo")) { finish(true) }
                 .buttonStyle(.link).foregroundStyle(ReviewColor.saffron).focused($focused, equals: .undo)
-            Button { finish(false) } label: { TablerIcon("x", size: 13).padding(4) }
+            Button { finish(false) } label: { TablerIcon("x", size: 14).frame(width: 24, height: 24) }
                 .buttonStyle(.borderless).focused($focused, equals: .close)
-                .accessibilityLabel(String(localized: "Dismiss notification")).help(String(localized: "Dismiss notification"))
+                .accessibilityLabel(String(localized: "Dismiss notification")).cueTooltip(String(localized: "Dismiss notification"))
         }
         .font(.callout).padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
         .cuePanel().shadow(color: .black.opacity(0.13), radius: 5, y: 2)
@@ -111,24 +111,37 @@ struct ArchivedDiscussions: View {
     @Environment(\.dismiss) private var dismiss
     @State private var notices: [DiscussionChange] = []
     @State private var deleting: Set<Location>?
+    @State private var search = ""
+    @FocusState private var searching: Bool
 
     var body: some View {
-        let archived = inbox.conversations.filter { inbox.isArchived($0.id) }
+        let archived = inbox.archivedConversations(matching: search)
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(String(localized: "Archived Conversations")).font(.title2.bold())
+                Label(String(localized: "Archived Conversations"), tabler: "archive", size: 19)
+                    .font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(String(localized: "Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            if !archived.isEmpty || !search.isEmpty {
+                CueSearchField(prompt: String(localized: "Search by title or project"), text: $search, focus: $searching)
             }
             archiveList(archived)
                 .modifier(DiscussionFeedback(inbox: inbox, notices: $notices, deleting: $deleting))
         }
-        .padding(20).frame(minWidth: 450, minHeight: 330)
+        .padding(20).frame(minWidth: 450, idealWidth: 560, minHeight: 330, idealHeight: 430)
         .foregroundStyle(ReviewColor.text).background(Color("DiscussionSurface"))
+        .cueTooltips()
     }
 
     @ViewBuilder private func archiveList(_ archived: [Conversation]) -> some View {
-        if archived.isEmpty {
+        if archived.isEmpty && !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            ContentUnavailableView {
+                Label(String(localized: "No Results"), tabler: "search", size: 24)
+            } actions: {
+                Button("Clear search") { search = ""; searching = true }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if archived.isEmpty {
             ContentUnavailableView { Label(String(localized: "No Archived Conversations"), tabler: "archive", size: 24) }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -138,20 +151,26 @@ struct ArchivedDiscussions: View {
                         let title = inbox.title(for: chat)
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(title).lineLimit(2)
-                                Text(inbox.project(for: chat.id)?.name ?? String(localized: "No project"))
-                                    .font(.caption).foregroundStyle(ReviewColor.muted)
+                                Text(title).fontWeight(.medium).lineLimit(2).cueTooltip(title)
+                                HStack(spacing: 5) {
+                                    Text(inbox.project(for: chat.id)?.name ?? String(localized: "No project"))
+                                        .lineLimit(1).truncationMode(.middle)
+                                    Text("·").accessibilityHidden(true)
+                                    Text(chat.lastActivity, format: .dateTime.day().month(.abbreviated).year())
+                                        .monospacedDigit().fixedSize()
+                                        .cueTooltip(chat.lastActivity.formatted(date: .complete, time: .shortened))
+                                }.font(.callout).foregroundStyle(ReviewColor.muted)
                             }
-                            Spacer()
+                            Spacer(minLength: 4)
                             Button(String(localized: "Restore")) {
                                 if let change = inbox.changeVisibility(of: [chat.id], to: .active) { notices.append(change) }
-                            }.accessibilityLabel(String(localized: "Restore \(title)"))
-                            Button { deleting = [chat.id] } label: { TablerIcon("trash", size: 15).padding(4) }
-                                .buttonStyle(.borderless).accessibilityLabel(String(localized: "Delete \(title)")).help(String(localized: "Delete"))
-                        }.padding(10)
-                        ReviewColor.rule
+                            }.fixedSize().accessibilityLabel(String(localized: "Restore \(title)"))
+                            Button { deleting = [chat.id] } label: { TablerIcon("trash", size: 15).frame(width: 28, height: 28) }
+                                .buttonStyle(WorkspaceRowStyle()).foregroundStyle(.red).accessibilityLabel(String(localized: "Delete \(title)")).cueTooltip(String(localized: "Delete"))
+                        }.padding(.horizontal, 12).padding(.vertical, 11)
+                        if chat.id != archived.last?.id { ReviewColor.rule }
                     }
-                }
+                }.cuePanel()
             }
         }
     }
@@ -179,5 +198,6 @@ struct ArchivedNotificationView: View {
                 Text(String(localized: "This conversation is unavailable in Cue.")).padding()
             }
         }.frame(minWidth: 480, idealWidth: 680, minHeight: 360, idealHeight: 520)
+        .cueTooltips()
     }
 }

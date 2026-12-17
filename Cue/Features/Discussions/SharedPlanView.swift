@@ -173,7 +173,7 @@ struct DiscussionPlanFooter: View {
                 }
                 .buttonStyle(WorkspaceRowStyle())
                 .accessibilityValue(String(localized: "\(finished) of \(steps.count) steps complete"))
-                .help(expanded ? String(localized: "Collapse Plan") : String(localized: "Show All Steps"))
+                .cueTooltip(expanded ? String(localized: "Collapse Plan") : String(localized: "Show All Steps"))
                 if expanded {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
@@ -267,7 +267,7 @@ struct DiscussionPlanFooter: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .help(step.description)
+        .cueTooltip(step.description)
         .accessibilityElement(children: .ignore).accessibilityLabel(label + " · " + step.description)
     }
 }
@@ -287,14 +287,14 @@ struct SharedPlanView: View {
         VStack(alignment: .leading, spacing: 8) {
             if state.revision > 0 {
                 AgentIdentityLabel(source: state.author, title: String(localized: "Version \(state.revision) · \(state.author)")).font(.caption).foregroundStyle(ReviewColor.muted)
-                    .help(state.date?.formatted() ?? "")
+                    .cueTooltip(state.date?.formatted() ?? "")
                 ForEach(state.steps.indices, id: \.self) { i in
                     let step = state.steps[i]
                     HStack(alignment: .top, spacing: 7) {
                         TablerIcon(step.status.icon, size: 15)
                             .foregroundStyle(step.status == .doing ? ReviewColor.saffron : ReviewColor.muted)
                         Text(verbatim: step.description).font(.callout).fixedSize(horizontal: false, vertical: true)
-                    }.help(step.status.label).accessibilityElement(children: .ignore)
+                    }.cueTooltip(step.status.label).accessibilityElement(children: .ignore)
                         .accessibilityLabel(step.status.label + " · " + step.description)
                 }
             }

@@ -96,9 +96,11 @@ struct ExtensionPicker: View {
     let onSelect: (Agent, MailExtension) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var entries: [MailExtension] = []
     @State private var unavailable: [String] = []
     @State private var search = ""
+    @FocusState private var searching: Bool
     @State private var source = ""
     @State private var kind = ""
     @State private var selectedID: String?
@@ -109,6 +111,7 @@ struct ExtensionPicker: View {
     @State private var failure: String?
     @State private var removal: MailExtension?
     @State private var installingPlugin = false
+    @State private var showsDiscoveryHelp = false
 
     private var sources: [String] { skillSources + ["Visual Studio Code", "Xcode"] }
     private let editorSources = ["Cursor", "Visual Studio Code"]
@@ -138,8 +141,7 @@ struct ExtensionPicker: View {
                     .frame(maxWidth: .infinity)
                 installMenu
             }
-            TextField("Search by name, source, or description", text: $search)
-                .textFieldStyle(.roundedBorder)
+            CueSearchField(prompt: String(localized: "Search by name, source, or description"), text: $search, focus: $searching)
             HStack {
                 Picker("Source", selection: $source) {
                     Text("All sources").tag("")
@@ -152,47 +154,75 @@ struct ExtensionPicker: View {
                     Text("Commands").tag("command")
                     Text("IDE extensions").tag("extension")
                 }
-                Button { revision += 1 } label: { TablerIcon("refresh", size: 15) }
-                    .help("Refresh catalog").accessibilityLabel("Refresh catalog").disabled(loading || busy)
+                Button { revision += 1 } label: { TablerIcon("refresh", size: 15).frame(width: 26, height: 26) }
+                    .buttonStyle(WorkspaceRowStyle())
+                    .cueTooltip(String(localized: "Refresh catalog")).accessibilityLabel("Refresh catalog").disabled(loading || busy)
+            }
+            if !unreadSources.isEmpty && !results.isEmpty {
+                Label(readFailure, tabler: "alert-triangle", size: 14)
+                    .font(.callout).foregroundStyle(ReviewColor.muted)
             }
             GeometryReader { area in
-                VStack(alignment: .leading, spacing: 10) {
-                    if !unreadSources.isEmpty && !results.isEmpty {
-                        Label(readFailure, tabler: "alert-triangle", size: 14)
-                            .font(.caption).foregroundStyle(ReviewColor.muted)
-                    }
-                    catalog(results).frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if let selected {
-                        Divider()
-                        VStack(alignment: .leading, spacing: 7) {
-                            ViewThatFits(in: .vertical) {
-                                details(selected).fixedSize(horizontal: false, vertical: true)
-                                ScrollView { details(selected) }
+                let split = !results.isEmpty && (area.size.width >= 580 || area.size.height < 270)
+                let layout = split ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(spacing: 10))
+                layout {
+                    catalog(results)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    if split || selected != nil {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let selected {
+                                ViewThatFits(in: .vertical) {
+                                    details(selected).fixedSize(horizontal: false, vertical: true)
+                                    ScrollView { details(selected).padding(.trailing, 6) }
+                                }
+                                .id(selected.catalogID)
+                                .transition(.opacity)
+                                detailActions(selected)
+                            } else {
+                                Label(String(localized: "Select an extension to see its details."), tabler: "puzzle", size: 16)
+                                    .font(.callout).foregroundStyle(ReviewColor.muted)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            detailActions(selected)
                         }
-                        .frame(maxHeight: area.size.height * 0.62, alignment: .topLeading)
-                        .layoutPriority(1)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .animation(reduceMotion ? nil : CueMotion.feedback, value: selected?.catalogID)
+                        .frame(width: split ? area.size.width * 0.48 : nil,
+                               height: split ? nil : area.size.height * 0.45)
                     }
                 }
             }
             if let status { Text(status).font(.callout).foregroundStyle(ReviewColor.body) }
-            if recipients.contains(where: { $0 == .claude || $0 == .codex }) {
-                Text("Agents can discover skills in their environment even when you haven’t attached a skill. Cue shows the reads and invocations they report.")
-                    .font(.caption).foregroundStyle(ReviewColor.muted).fixedSize(horizontal: false, vertical: true)
-            }
             HStack {
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
-                if loading || busy { ProgressView().controlSize(.small).accessibilityLabel("Operation in progress") }
+                if recipients.contains(where: { $0 == .claude || $0 == .codex }) {
+                    Button { showsDiscoveryHelp.toggle() } label: {
+                        TablerIcon("info-circle", size: 16).frame(width: 26, height: 26)
+                    }
+                    .buttonStyle(WorkspaceRowStyle()).foregroundStyle(ReviewColor.muted)
+                    .cueTooltip(String(localized: "How agents use skills")).accessibilityLabel("How agents use skills")
+                    .popover(isPresented: $showsDiscoveryHelp) {
+                        Text("Agents can discover skills in their environment even when you haven’t attached a skill. Cue shows the reads and invocations they report.")
+                            .font(.callout).frame(width: 270).padding()
+                    }
+                }
+                if loading ? !results.isEmpty : busy {
+                    if reduceMotion {
+                        Label(String(localized: "Operation in progress"), tabler: "clock", size: 14)
+                            .font(.callout).foregroundStyle(ReviewColor.muted)
+                    } else {
+                        ProgressView().controlSize(.small).accessibilityLabel("Operation in progress")
+                    }
+                }
                 Spacer()
                 Button("Add to message") {
                     if let selected, let target = recipient(for: selected) { onSelect(target, selected); dismiss() }
-                }.keyboardShortcut(.defaultAction).disabled(selected.flatMap { recipient(for: $0) } == nil || busy)
+                }.buttonStyle(CuePrimaryAction()).keyboardShortcut(.defaultAction).disabled(selected.flatMap { recipient(for: $0) } == nil || busy)
             }
         }
-        .padding(20).frame(minWidth: 510, idealWidth: 600, maxWidth: 760,
+        .padding(20).frame(minWidth: 510, idealWidth: 730, maxWidth: 840,
                            minHeight: 420, idealHeight: 530, maxHeight: 700)
         .foregroundStyle(ReviewColor.text).background(ReviewColor.panel)
+        .cueTooltips()
         .task(id: revision) { await reload() }
         .sheet(isPresented: $installingPlugin) {
             MarketplacePluginForm(initialAgent: source == "Codex" || (source.isEmpty && initialAgent == .codex) ? .codex : .claude) { target, selector in
@@ -256,7 +286,11 @@ struct ExtensionPicker: View {
     @ViewBuilder private func catalog(_ results: [MailExtension]) -> some View {
         if results.isEmpty {
             if loading {
-                ProgressView("Loading extensions…")
+                if reduceMotion {
+                    Label(String(localized: "Loading extensions…"), tabler: "clock")
+                } else {
+                    ProgressView("Loading extensions…")
+                }
             } else if !unreadSources.isEmpty {
                 ContentUnavailableView {
                     Label(String(localized: "Catalog unavailable"), tabler: "alert-triangle", size: 30)
@@ -288,75 +322,86 @@ struct ExtensionPicker: View {
             List(results, id: \.catalogID, selection: $selectedID) { item in
                 HStack(spacing: 9) {
                     if let source = item.source.flatMap(Agent.init(displayName:)) {
-                        AgentIcon(source, size: 17)
+                        AgentMark(agent: source)
                     } else {
                         TablerIcon(item.symbol).foregroundStyle(ReviewColor.muted).accessibilityHidden(true)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).lineLimit(1).help(item.name)
-                        Text(item.subtitle).font(.caption).foregroundStyle(ReviewColor.muted).lineLimit(1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.name).fontWeight(.medium).lineLimit(2).cueTooltip(item.name)
+                        Text([item.source, item.typeName].compactMap { $0 }.joined(separator: " · "))
+                            .font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(1).cueTooltip(item.subtitle)
                     }
-                    Spacer()
-                    if !item.enabled { Text("Unavailable").font(.caption) }
-                }.tag(item.catalogID)
+                    Spacer(minLength: 0)
+                    if !item.enabled { Text("Unavailable").font(.callout) }
+                }.padding(.vertical, 3).tag(item.catalogID)
             }.listStyle(.inset)
+            .scrollContentBackground(.hidden)
+            .background(ReviewColor.list, in: RoundedRectangle(cornerRadius: CueMetrics.panelRadius))
         }
     }
 
     private func details(_ item: MailExtension) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 if let agent = item.source.flatMap(Agent.init(displayName:)) { AgentIcon(agent, size: 17) }
                 Text(verbatim: item.name)
-                    .font(.headline).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    .font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(item.subtitle).font(.caption).foregroundStyle(ReviewColor.muted)
-                if recipient(for: item) != nil {
-                    Text(item.invocation).font(.caption.monospaced()).textSelection(.enabled)
-                }
-            }
-            if item.isUserAgentPlugin {
-                Text(item.pluginID).font(.caption.monospaced()).textSelection(.enabled)
-            }
-            if recipient(for: item) == nil && !item.isUserAgentPlugin {
+            Text(item.subtitle).font(.callout).foregroundStyle(ReviewColor.muted)
+            if item.canSelect, let name = item.source, let agent = Agent(displayName: name), !recipients.contains(agent) {
+                Label(String(localized: "Mention @\(agent.mention) to use this extension."), tabler: "info-circle", size: 14)
+                    .font(.callout).foregroundStyle(ReviewColor.saffron)
+            } else if recipient(for: item) == nil && !item.isUserAgentPlugin {
                 Text(item.kind == "extension" ? String(localized: "Managed by the editor’s default profile.") :
                      item.personalSkill == true ? String(localized: "Personal skill.") :
                      String(localized: "Managed in \(item.source ?? String(localized: "the original app"))."))
-                    .font(.caption).foregroundStyle(ReviewColor.muted)
+                    .font(.callout).foregroundStyle(ReviewColor.muted)
             }
             if !item.description.isEmpty {
-                Text(item.description).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(item.description).font(.body).lineSpacing(3).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            }
+            if recipient(for: item) != nil {
+                Text(verbatim: item.invocation).font(.callout.monospaced())
+                    .foregroundStyle(ReviewColor.muted).textSelection(.enabled)
+            }
+            if item.isUserAgentPlugin {
+                Text(verbatim: item.pluginID).font(.callout.monospaced())
+                    .foregroundStyle(ReviewColor.muted).textSelection(.enabled)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func detailActions(_ item: MailExtension) -> some View {
-        HStack {
-            if let path = item.path, path.hasPrefix("/") {
-                Button("Show in Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
-                }
-            }
-            if item.personalSkill == true {
-                Button("Edit in TextEdit") { operate { try await edit(item) } }
-            }
-            if item.personalSkill == true || item.kind == "extension" || item.isUserAgentPlugin {
-                Button(item.personalSkill == true ? String(localized: "Move to Trash…") : String(localized: "Uninstall…"),
-                       role: .destructive) { removal = item }
-            }
-            if item.kind == "plugin" && entries.contains(where: {
-                $0.source == item.source && $0.pluginID == item.pluginID && $0.kind != "plugin"
-            }) {
-                Button("View contents") {
-                    source = item.source ?? ""
-                    kind = ""
-                    search = item.pluginID
-                    selectedID = nil
-                }
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack { actions(item) }
+            Menu("Actions") { actions(item) }.fixedSize()
         }.controlSize(.small).disabled(busy)
+    }
+
+    @ViewBuilder private func actions(_ item: MailExtension) -> some View {
+        if let path = item.path, path.hasPrefix("/") {
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+            }
+        }
+        if item.personalSkill == true {
+            Button("Edit in TextEdit") { operate { try await edit(item) } }
+        }
+        if item.personalSkill == true || item.kind == "extension" || item.isUserAgentPlugin {
+            Button(item.personalSkill == true ? String(localized: "Move to Trash…") : String(localized: "Uninstall…"),
+                   role: .destructive) { removal = item }
+        }
+        if item.kind == "plugin" && entries.contains(where: {
+            $0.source == item.source && $0.pluginID == item.pluginID && $0.kind != "plugin"
+        }) {
+            Button("View contents") {
+                source = item.source ?? ""
+                kind = ""
+                search = item.pluginID
+                selectedID = nil
+            }
+        }
     }
 
     private func reload() async {
@@ -479,10 +524,10 @@ private struct MarketplacePluginForm: View {
                 TextField("plugin@marketplace", text: $selector).textFieldStyle(.roundedBorder)
                     .accessibilityLabel("Plugin identifier in the format plugin at marketplace")
                     .accessibilityHint(formatHint)
-                Text(formatHint).font(.caption).foregroundStyle(ReviewColor.body)
+                Text(formatHint).font(.callout).foregroundStyle(ReviewColor.body)
                     .fixedSize(horizontal: false, vertical: true)
                 Text("Available to all projects for this user.")
-                    .font(.caption).foregroundStyle(ReviewColor.muted)
+                    .font(.callout).foregroundStyle(ReviewColor.muted)
             }
             HStack {
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

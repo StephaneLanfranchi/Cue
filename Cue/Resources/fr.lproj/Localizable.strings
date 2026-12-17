@@ -6,7 +6,6 @@
 "%@ didn’t respond within %lld seconds." = "%@ n’a pas répondu dans le délai de %lld secondes.";
 "%@ exited with code %d." = "%@ a quitté avec le code %d.";
 "%@ is preparing the summary" = "%@ prépare la synthèse";
-"%@ is unavailable. Type @ to choose an installed agent." = "%@ est indisponible. Tape @ pour choisir un agent installé.";
 "%@ is updating the plan…" = "%@ met le plan à jour…";
 "%@ is waiting for %@" = "%@ attend %@";
 "%@ is waiting for your choice" = "%@ attend votre choix";
@@ -276,6 +275,9 @@
 "Global mode also keeps the display awake while idle." = "Le mode global maintient aussi l’écran allumé au repos.";
 "Group request" = "Demande groupée";
 "Hide Steps" = "Masquer les étapes";
+"Hide projects sidebar" = "Masquer la barre des projets";
+"Hide session details" = "Masquer les détails de la session";
+"Hide tools" = "Masquer les outils";
 "Home Screen" = "Écran d’accueil";
 "IDE extension" = "Extension IDE";
 "IDE extensions" = "Extensions IDE";
@@ -525,6 +527,9 @@
 "Show all usage…" = "Afficher toute la consommation…";
 "Show in Finder" = "Afficher dans le Finder";
 "Show onscreen keyboard" = "Afficher le clavier à l’écran";
+"Show projects sidebar" = "Afficher la barre des projets";
+"Show session details" = "Afficher les détails de la session";
+"Show tools" = "Afficher les outils";
 "Signal %lld" = "Signal %lld";
 "Simulator image unavailable." = "Image du simulateur indisponible.";
 "Skill" = "Compétence";
@@ -689,7 +694,7 @@
 "Instructions read" = "Instructions lues";
 "Usage unconfirmed" = "Usage non confirmé";
 "Cue has no recorded read or invocation for this skill." = "Cue n’a enregistré aucune lecture ni invocation pour cette compétence.";
-"Type @ in a message to choose an agent or change its model for that message." = "Tape @ pour choisir un agent ou changer de modèle pour un seul message.";
+"Use @ to choose recipients. Model changes made with @ apply to that message only." = "Choisis les destinataires avec @. Le modèle choisi avec @ s’applique uniquement à ce message.";
 "Install one of these command-line tools, sign in, then click Refresh." = "Installe l’un de ces outils en ligne de commande, connecte-toi puis clique sur Actualiser.";
 "Searching…" = "Recherche en cours…";
 "Not detected" = "Non détecté";
@@ -719,5 +724,19 @@
 "No token measurements for this day." = "Aucune mesure de jetons pour cette journée.";
 "%@, input %@, output %@, total %@, share %@" = "%@, entrée %@, sortie %@, total %@, part %@";
 "Other agents (%lld)" = "Autres agents (%lld)";
+"Undo" = "Annuler";
+"Search by title or project" = "Rechercher un titre ou un projet";
+"Select an extension to see its details." = "Sélectionne une extension pour afficher ses détails.";
+"How agents use skills" = "Utilisation des compétences par les agents";
+"Mention @%@ to use this extension." = "Mentionne @%@ pour utiliser cette extension.";
+"Tab open" = "Onglet ouvert";
+"Actions" = "Actions";
 "No activity yet" = "Aucune activité pour l’instant";
 "Requests and agent sessions for this project will appear here." = "Les demandes et les sessions des agents de ce projet apparaîtront ici.";
+"%@ is unavailable." = "%@ est indisponible.";
+"Change agent" = "Changer d’agent";
+"Model for this message" = "Modèle pour ce message";
+"Message models" = "Modèles du message";
+"Send to %@" = "Envoyer à %@";
+"%lld sequential sends · %@" = "%lld envois successifs · %@";
+"%@ will stay selected after sending." = "%@ restera sélectionné après l’envoi.";

@@ -82,6 +82,14 @@ struct DiscussionModelTests {
                 db.execute("INSERT INTO projects(human_key) VALUES('test-wal')")
                 db.commit()
                 db.close()
+                with sqlite3.connect(path.parent / "runtime.sqlite3") as runtime:
+                    runtime.executescript('''
+                        CREATE TABLE turns(id TEXT, request_id INTEGER, status TEXT, receipt INTEGER);
+                        CREATE TABLE chat_questions(turn_id TEXT, response TEXT);
+                        INSERT INTO turns VALUES ('a',1,'blocked',0),('b',1,'blocked',0),
+                            ('c',2,'blocked',0),('d',3,'completed',0),('e',4,'blocked',1);
+                        INSERT INTO chat_questions VALUES ('a',NULL),('b',NULL),('c','OK'),('d',NULL),('e',NULL);
+                    ''')
                 """, LocalMail.scripts.path, LocalMail.mailbox.path]
             try setup.run()
             setup.waitUntilExit()
@@ -90,6 +98,7 @@ struct DiscussionModelTests {
         }
         let snapshot = try await Mailbox().snapshot()
         precondition(snapshot.projects.contains { $0.directory == "test-wal" })
+        precondition(snapshot.decisionsByRequest == [1: 2])
         verifyNotifications()
         var day = UsageDay(date: .now)
         precondition(!day.hasMeasurements)
@@ -118,7 +127,10 @@ struct DiscussionModelTests {
                     author: "Codex", date: Date(), parent: nil, readerConfirmed: false, mode: nil)
         }
         let snapshot = Snapshot(projects: [project], messages: messages)
+        inbox.apply(Snapshot(projects: [project], messages: messages, decisionsByRequest: [1: 2, 2: 1]))
+        precondition(inbox.conversations.first?.pendingDecisions == 3)
         inbox.apply(snapshot)
+        precondition(inbox.conversations.first?.pendingDecisions == 0)
         inbox.rename(first, to: "Résultats")
         let match = inbox.referenceMatches("Résultats", excluding: second).first!
         precondition(match.suggestedScope(for: second) == .conversation)
@@ -155,9 +167,13 @@ struct DiscussionModelTests {
         _ = inbox.changeVisibility(of: [first], to: .archived)
         open()
         precondition(inbox.isArchived(first) && inbox.selected != first && inbox.archivedNotification?.passage == passage)
+        precondition(inbox.archivedConversations(matching: " resultats ").first?.id == first)
+        precondition(inbox.archivedConversations(matching: "Parcours").first?.id == first)
+        precondition(inbox.archivedConversations(matching: "Autre").isEmpty)
         _ = inbox.changeVisibility(of: [first], to: .removed)
         open()
         precondition(inbox.archivedNotification == nil && inbox.notificationDestination == nil && inbox.notificationError != nil)
+        precondition(inbox.archivedConversations(matching: "").isEmpty)
         let message = NotificationContext.request(message: 2, agent: "Codex", subject: "Re: Sujet", context: nil, inbox: inbox)
         precondition(message.identifier == "cue-message-2" && message.content.body == "Sujet")
     }
@@ -206,6 +222,10 @@ struct DiscussionModelTests {
         let feedback = message(3, "Claude Code", 2)
         let final = message(4, "Codex", 3)
         let chain = [root, analysis, feedback, final]
+        precondition(TranscriptDelivery(chain).continuations.isEmpty)
+        let followUp = message(5, "Codex", 1)
+        precondition(TranscriptDelivery([root, analysis, followUp]).continuations == [5])
+        precondition(TranscriptDelivery([root, analysis, message(65, "Codex", 1)]).continuations.isEmpty)
         for count in 0...3 {
             let delivery = TranscriptDelivery(Array(chain.prefix(count + 1)))
             if count == 3 { precondition(delivery.summaries.isEmpty) }
@@ -331,6 +351,27 @@ struct DiscussionModelTests {
     @MainActor private static func verifyMessageAddressing() throws {
         let task = AddressedDraft(text: "@Codex Vérifie la compilation", agent: .claude)
         precondition(task.route.primary == .codex && task.nextDraft.agent == .codex)
+        var fallback = AddressedDraft(text: "Demande à @Claude son avis.", agent: .claude)
+        fallback.replaceRecipient(.claude, with: .gemini)
+        precondition(fallback.recipients == [.gemini] && fallback.text == "Demande à @Claude son avis.")
+        var group = AddressedDraft(
+            text: "«Bilan 🧪 @Claude» @Claude: @Codex et @claude. Consulte @Claude. `@Claude`",
+            agent: .cursor, references: [.init(location: .thread(1, "B"), title: "Bilan 🧪 @Claude", scope: .link, text: "")],
+            mentionModels: [.claude: "old", .codex: "keep"])
+        precondition(group.addressOffsets.count == 3)
+        group.replaceRecipient(.claude, with: .gemini)
+        precondition(group.text == "«Bilan 🧪 @Claude» @Gemini: @Codex et @Gemini. Consulte @Claude. `@Claude`")
+        precondition(Set(group.recipients) == [.gemini, .codex] && group.nextDraft.agent == .cursor)
+        precondition(group.mentionModels == [.codex: "keep"] && group.nextDraft.mentionModels == nil)
+        group.replaceRecipient(.gemini, with: nil)
+        precondition(group.recipients == [.codex] && group.mentionModels == [.codex: "keep"])
+        precondition(group.text.contains("«Bilan 🧪 @Claude»") && group.text.contains("Consulte @Claude"))
+        group.replaceRecipient(.codex, with: nil)
+        precondition(group.recipients == [.codex])
+        var single = AddressedDraft(text: "@Claude vérifie ceci", agent: .codex, mentionModels: [.claude: "old"])
+        single.replaceRecipient(.claude, with: .cursor)
+        precondition(single.text == "@Cursor vérifie ceci" && single.agent == .codex)
+        precondition(single.nextDraft.agent == .cursor && single.mentionModels == nil)
         // Old drafts must not silently assign a task or schedule a second opinion.
         let saved = Data(#"{"text":"@Gemini Ton avis ?","agent":"Codex","extensions":[],"assignTask":true,"secondOpinion":"Claude Code"}"#.utf8)
         let restoredDraft = try JSONDecoder().decode(AddressedDraft.self, from: saved)
@@ -351,12 +392,14 @@ struct DiscussionModelTests {
         precondition(AddressedDraft(text: "@Codex A @Claude B").route.isGroup)
         var draft = AddressedDraft(text: "@Codex confie à @Claude la vérification du lot B.", agent: .claude)
         precondition(draft.recipients == [.codex])
+        precondition(draft.addressOffsets == [0])
         precondition(draft.messageBody.contains("@Claude"))
         draft.mentionModels = [.codex: "selected-codex"]
         precondition(draft.models(over: [:])["Codex"] == "selected-codex")
         draft.agent = .codex
         draft.text = "Demande à @Claude son avis."
         precondition(draft.recipients == [.codex])
+        precondition(draft.addressOffsets.isEmpty)
         draft.text = "@Claude, demande un avis à @Codex."
         precondition(draft.recipients == [.claude])
         draft.text = "@Claude vérifie le lot A. @Codex vérifie le lot B."

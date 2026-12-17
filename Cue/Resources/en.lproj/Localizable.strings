@@ -6,7 +6,6 @@
 "%@ didn’t respond within %lld seconds." = "%@ didn’t respond within %lld seconds.";
 "%@ exited with code %d." = "%@ exited with code %d.";
 "%@ is preparing the summary" = "%@ is preparing the summary";
-"%@ is unavailable. Type @ to choose an installed agent." = "%@ is unavailable. Type @ to choose an installed agent.";
 "%@ is updating the plan…" = "%@ is updating the plan…";
 "%@ is waiting for %@" = "%@ is waiting for %@";
 "%@ is waiting for your choice" = "%@ is waiting for your choice";
@@ -276,6 +275,9 @@
 "Global mode also keeps the display awake while idle." = "Global mode also keeps the display awake while idle.";
 "Group request" = "Group request";
 "Hide Steps" = "Hide Steps";
+"Hide projects sidebar" = "Hide projects sidebar";
+"Hide session details" = "Hide session details";
+"Hide tools" = "Hide tools";
 "Home Screen" = "Home Screen";
 "IDE extension" = "IDE extension";
 "IDE extensions" = "IDE extensions";
@@ -525,6 +527,9 @@
 "Show all usage…" = "Show all usage…";
 "Show in Finder" = "Show in Finder";
 "Show onscreen keyboard" = "Show onscreen keyboard";
+"Show projects sidebar" = "Show projects sidebar";
+"Show session details" = "Show session details";
+"Show tools" = "Show tools";
 "Signal %lld" = "Signal %lld";
 "Simulator image unavailable." = "Simulator image unavailable.";
 "Skill" = "Skill";
@@ -689,7 +694,7 @@
 "Instructions read" = "Instructions read";
 "Usage unconfirmed" = "Usage unconfirmed";
 "Cue has no recorded read or invocation for this skill." = "Cue has no recorded read or invocation for this skill.";
-"Type @ in a message to choose an agent or change its model for that message." = "Type @ in a message to choose an agent or change its model for that message.";
+"Use @ to choose recipients. Model changes made with @ apply to that message only." = "Use @ to choose recipients. Model changes made with @ apply to that message only.";
 "Install one of these command-line tools, sign in, then click Refresh." = "Install one of these command-line tools, sign in, then click Refresh.";
 "Searching…" = "Searching…";
 "Not detected" = "Not detected";
@@ -719,5 +724,19 @@
 "No token measurements for this day." = "No token measurements for this day.";
 "%@, input %@, output %@, total %@, share %@" = "%@, input %@, output %@, total %@, share %@";
 "Other agents (%lld)" = "Other agents (%lld)";
+"Undo" = "Undo";
+"Search by title or project" = "Search by title or project";
+"Select an extension to see its details." = "Select an extension to see its details.";
+"How agents use skills" = "How agents use skills";
+"Mention @%@ to use this extension." = "Mention @%@ to use this extension.";
+"Tab open" = "Tab open";
+"Actions" = "Actions";
 "No activity yet" = "No activity yet";
 "Requests and agent sessions for this project will appear here." = "Requests and agent sessions for this project will appear here.";
+"%@ is unavailable." = "%@ is unavailable.";
+"Change agent" = "Change agent";
+"Model for this message" = "Model for this message";
+"Message models" = "Message models";
+"Send to %@" = "Send to %@";
+"%lld sequential sends · %@" = "%lld sequential sends · %@";
+"%@ will stay selected after sending." = "%@ will stay selected after sending.";

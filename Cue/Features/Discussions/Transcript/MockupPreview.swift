@@ -24,7 +24,7 @@ struct MockupPreview: View {
                         TablerIcon("x", size: 16).frame(width: 30, height: 30)
                     }
                     .buttonStyle(WorkspaceRowStyle()).keyboardShortcut(.cancelAction)
-                    .accessibilityLabel(String(localized: "Close Preview")).help(String(localized: "Close (Esc)"))
+                    .accessibilityLabel(String(localized: "Close Preview")).cueTooltip(String(localized: "Close (Esc)"))
                 }
                 .padding(.horizontal, 16).padding(.vertical, 8)
                 ReviewColor.rule
@@ -36,6 +36,7 @@ struct MockupPreview: View {
                 }
             }
             .foregroundStyle(ReviewColor.text).background(ReviewColor.panel)
+            .cueTooltips()
             .presentationSizing(.page)
         }
     }

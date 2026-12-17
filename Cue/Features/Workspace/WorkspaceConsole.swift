@@ -35,9 +35,9 @@ struct WorkspaceBrowser: View {
             .padding(8)
             Divider()
             if let message = session.errorMessage {
-                Text(message)
+                Label(message, tabler: "alert-circle", size: 15)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ReviewColor.saffron)
                     .textSelection(.enabled)
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,11 +61,11 @@ struct WorkspaceBrowser: View {
 
     private func navigationButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            TablerIcon(icon, size: 16).frame(width: 24, height: 24)
+            TablerIcon(icon, size: 16).frame(width: 28, height: 28)
         }
         .buttonStyle(WorkspaceRowStyle())
         .accessibilityLabel(label)
-        .help(label)
+        .cueTooltip(label)
     }
 }
 

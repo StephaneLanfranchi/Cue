@@ -298,10 +298,10 @@ struct SimulatorPreview: View {
             stage
             if usingFallback && !liveReady && !compact {
                 Text("Snapshot preview · Reconnecting to live video…")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(ReviewColor.muted)
             }
             if let inputNotice {
-                Text(inputNotice).font(.callout).foregroundStyle(.secondary)
+                Label(inputNotice, tabler: "info-circle", size: 14).font(.callout).foregroundStyle(ReviewColor.muted)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10)
             }
             if !compact { actionBar.disabled(device == nil) }
@@ -391,8 +391,8 @@ struct SimulatorPreview: View {
             } label: {
                 HStack(spacing: 5) {
                     Text(startingDeviceName ?? device?.name ?? String(localized: "Choose a device")).lineLimit(1)
-                    if let device, starting == nil { Text(device.runtime).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                    TablerIcon("chevron-down", size: 11).foregroundStyle(.secondary)
+                    if let device, starting == nil { Text(device.runtime).font(.caption).foregroundStyle(ReviewColor.muted).lineLimit(1) }
+                    TablerIcon("chevron-down", size: 11).foregroundStyle(ReviewColor.muted)
                 }
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden)
@@ -456,25 +456,25 @@ struct SimulatorPreview: View {
                     .defaultScrollAnchor(.center)
                 }
             } else if let inventoryFailure {
-                Text(inventoryFailure)
+                Label(inventoryFailure, tabler: "alert-circle", size: 16).padding(10)
             } else if let startingDeviceName {
                 ProgressView(startingDeviceName)
             } else if devices == nil {
                 ProgressView("Loading devices…")
             } else if device != nil {
-                if frameFailed { Text("Screen unavailable.") }
+                if frameFailed { Label(String(localized: "Screen unavailable."), tabler: "alert-circle") }
                 else { ProgressView("Loading screen…") }
             } else {
                 VStack(spacing: 8) {
                     TablerIcon("device-mobile", size: compact ? 24 : 34)
-                    Text("No simulators running")
+                    Text("No simulators running").font(compact ? .callout : .headline).foregroundStyle(ReviewColor.text)
                     if !compact, devices?.isEmpty == false {
                         Menu("Start a device") { deviceChoices }.fixedSize()
                     }
                 }
             }
         }
-        .controlSize(.small).foregroundStyle(.secondary)
+        .controlSize(.small).foregroundStyle(ReviewColor.muted)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
     }
@@ -491,7 +491,7 @@ struct SimulatorPreview: View {
         }
         .padding(4)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.10)) }
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(ReviewColor.border).allowsHitTesting(false) }
         .shadow(color: .black.opacity(0.13), radius: 5, y: 2)
         .padding(.top, 3).padding(.bottom, 13)
     }
@@ -500,11 +500,13 @@ struct SimulatorPreview: View {
                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             TablerIcon(icon, size: 16).frame(width: 27, height: 26)
-                .background(.primary.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 6))
+                .foregroundStyle(selected ? ReviewColor.saffron : ReviewColor.text)
+                .background(selected ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(WorkspaceRowStyle()).foregroundStyle(.primary)
-        .help(title).accessibilityLabel(title)
+        .buttonStyle(WorkspaceRowStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .cueTooltip(title).accessibilityLabel(title)
     }
 
     private var rimRatio: CGFloat { device?.isTablet == true ? 0.053 : 0.028 }
@@ -540,7 +542,7 @@ struct SimulatorPreview: View {
                         performInput(device.id) { try await reader.send(gesture, to: device.id, image: original) }
                     }
                     .id("\(device.id)/\(image.width)x\(image.height)")
-                    .help("Click or scroll the screen. Option-scroll to pan the zoomed preview.")
+                    .cueTooltip(String(localized: "Click or scroll the screen. Option-scroll to pan the zoomed preview."))
                 }
             }
             .overlay {

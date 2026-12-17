@@ -6,6 +6,7 @@ struct TranscriptCopyButton: View {
     let text: String
     var didCopy: (() -> Void)? = nil
     @State private var confirmation = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
@@ -18,14 +19,16 @@ struct TranscriptCopyButton: View {
         } label: {
             ZStack(alignment: .leading) {
                 Label(title, tabler: "copy", size: 14).opacity(confirmation == 0 ? 1 : 0)
-                if confirmation != 0 { Label(String(localized: "Copied"), tabler: "check", size: 14) }
+                Label(String(localized: "Copied"), tabler: "check", size: 14)
+                    .foregroundStyle(ReviewColor.green).opacity(confirmation == 0 ? 0 : 1)
             }
-                .padding(.horizontal, 4).frame(minHeight: 23, alignment: .leading)
+            .animation(reduceMotion ? nil : CueMotion.status, value: confirmation != 0)
+            .padding(.horizontal, 4).frame(minHeight: 23, alignment: .leading)
         }
-        .buttonStyle(WorkspaceRowStyle()).font(.caption).foregroundStyle(ReviewColor.muted)
+        .buttonStyle(WorkspaceRowStyle()).font(.callout).foregroundStyle(ReviewColor.muted)
         .disabled(text.isEmpty)
         .accessibilityLabel(confirmation == 0 ? title : String(localized: "Copied"))
-        .help(title)
+        .cueTooltip(title)
         .task(id: confirmation) {
             guard confirmation != 0 else { return }
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
@@ -41,19 +44,18 @@ extension EnvironmentValues {
 
 struct TranscriptText: NSViewRepresentable {
     enum Style: Equatable {
-        case message, heading, finding, findingTitle, code, sourceLine, cell(header: Bool)
+        case message, heading, subheading, finding, findingTitle, code, sourceLine, cell(header: Bool)
 
         var font: NSFont {
             switch self {
-            case .message:
-                let base = NSFont.preferredFont(forTextStyle: .title3)
-                return base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: base.pointSize) } ?? base
-            case .heading: return .preferredFont(forTextStyle: .headline)
+            case .message: return CueTypography.message
+            case .heading: return CueTypography.heading
+            case .subheading: return NSFontManager.shared.convert(.preferredFont(forTextStyle: .title3), toHaveTrait: .boldFontMask)
             case .finding: return .systemFont(ofSize: 15)
             case .findingTitle: return .systemFont(ofSize: 24, weight: .semibold)
             case .code: return .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
             case .sourceLine: return .monospacedSystemFont(ofSize: 12, weight: .regular)
-            case .cell(let header): return .systemFont(ofSize: NSFont.smallSystemFontSize, weight: header ? .bold : .regular)
+            case .cell(let header): return .systemFont(ofSize: NSFont.preferredFont(forTextStyle: .callout).pointSize, weight: header ? .bold : .regular)
             }
         }
 
@@ -104,14 +106,20 @@ struct TranscriptText: NSViewRepresentable {
 
     private func formatted() -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = style == .message || style == .finding ? 5 : 0
+        switch style {
+        case .message, .finding: paragraph.lineSpacing = 5
+        case .code: paragraph.lineSpacing = 3
+        default: break
+        }
         let color: NSColor = switch style {
-        case .sourceLine: NSColor(ReviewColor.codeInk)
+        case .sourceLine, .code: NSColor(ReviewColor.codeInk)
+        case .message, .heading, .subheading: NSColor(ReviewColor.text)
         case .finding: NSColor(ReviewColor.body)
         case .findingTitle: NSColor(ReviewColor.text)
         default: .labelColor
         }
-        let base: [NSAttributedString.Key: Any] = [.font: style.font, .foregroundColor: color, .paragraphStyle: paragraph]
+        let baseFont = style.font
+        let base: [NSAttributedString.Key: Any] = [.font: baseFont, .foregroundColor: color, .paragraphStyle: paragraph]
         guard !style.isCode, style != .findingTitle,
               let parsed = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))
         else { return NSAttributedString(string: text, attributes: base) }
@@ -119,7 +127,7 @@ struct TranscriptText: NSViewRepresentable {
         for run in parsed.runs {
             var attributes = base
             let intent = run.inlinePresentationIntent ?? []
-            var font = intent.contains(.code) ? NSFont.monospacedSystemFont(ofSize: style.font.pointSize, weight: .regular) : style.font
+            var font = intent.contains(.code) ? NSFont.monospacedSystemFont(ofSize: baseFont.pointSize, weight: .regular) : baseFont
             if intent.contains(.stronglyEmphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .boldFontMask) }
             if intent.contains(.emphasized) { font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask) }
             attributes[.font] = font

@@ -19,6 +19,7 @@
 		CB769BD59F254F2F9ACCB2F2 /* InlineActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1931686A1FDA401595E21CE5 /* InlineActivity.swift */; };
 		76F6BD57164C4E85A7BB1EA1 /* AgentStatusStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F6BD57164C4E85A7BB1EA2 /* AgentStatusStrip.swift */; };
 		887BCC75BBF54FC18716EE4A /* CueAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BD242420D442C492CABC34 /* CueAppearance.swift */; };
+		7005EA1C10B274A518E639AC /* CueTooltip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E38AC348AF3DF24473DF27A /* CueTooltip.swift */; };
 		89AAAC75BBF54FC18716EE4A /* ArchivedDiscussions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BD242420D442C492CACC35 /* ArchivedDiscussions.swift */; };
 		89AAAC75BBF54FC18716EE5A /* DiscussionReference.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6BD242420D442C492CACC45 /* DiscussionReference.swift */; };
 		913F5B13244DDB04A222D18A /* Agent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 347F6E13379F9A532ABFCE18 /* Agent.swift */; };
@@ -87,6 +88,7 @@
 		1931686A1FDA401595E21CE5 /* InlineActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "InlineActivity.swift"; sourceTree = "<group>"; };
 		76F6BD57164C4E85A7BB1EA2 /* AgentStatusStrip.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "AgentStatusStrip.swift"; sourceTree = "<group>"; };
 		B6BD242420D442C492CABC34 /* CueAppearance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "CueAppearance.swift"; sourceTree = "<group>"; };
+		7E38AC348AF3DF24473DF27A /* CueTooltip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CueTooltip.swift; sourceTree = "<group>"; };
 		B6BD242420D442C492CACC35 /* ArchivedDiscussions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "ArchivedDiscussions.swift"; sourceTree = "<group>"; };
 		B6BD242420D442C492CACC45 /* DiscussionReference.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = "DiscussionReference.swift"; sourceTree = "<group>"; };
 		B6A4921369334CF3B75689DA /* AppIconSource.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIconSource.png"; sourceTree = "<group>"; };
@@ -194,6 +196,7 @@
 			children = (
 				685EA075600B44DD882EF9B2 /* AgentCartouche.swift */,
 				B6BD242420D442C492CABC34 /* CueAppearance.swift */,
+				7E38AC348AF3DF24473DF27A /* CueTooltip.swift */,
 				640BC23536F54150BC67A000 /* TablerIcon.swift */,
 				3F1F1B2021B04DEC8792EEB5 /* WindowHeader.swift */,
 			);
@@ -513,6 +516,7 @@
 				CB769BD59F254F2F9ACCB2F2 /* InlineActivity.swift in Sources */,
 				76F6BD57164C4E85A7BB1EA1 /* AgentStatusStrip.swift in Sources */,
 				887BCC75BBF54FC18716EE4A /* CueAppearance.swift in Sources */,
+				7005EA1C10B274A518E639AC /* CueTooltip.swift in Sources */,
 				89AAAC75BBF54FC18716EE4A /* ArchivedDiscussions.swift in Sources */,
 				89AAAC75BBF54FC18716EE5A /* DiscussionReference.swift in Sources */,
 				70BC03376E270BBC92FF5367 /* ChatComposer.swift in Sources */,

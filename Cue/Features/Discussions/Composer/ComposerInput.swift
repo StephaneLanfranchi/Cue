@@ -31,16 +31,19 @@ struct ComposerToken: Equatable {
         """#)
 
     static func addressees(in text: String) -> [Agent] {
-        let mentions = tokens(in: text)
-        return mentions.compactMap { token in
-            guard let agent = token.mentionedAgent else { return nil }
+        addressedMentions(in: text).compactMap(\.mentionedAgent)
+    }
+
+    static func addressedMentions(in text: String) -> [Self] {
+        tokens(in: text).filter { token in
+            guard let agent = token.mentionedAgent else { return false }
             let prefix = text[..<token.range.lowerBound]
             if Agent.collaborators.contains(agent),
                peerObject.firstMatch(in: text, options: [.withTransparentBounds],
                                      range: NSRange(prefix.startIndex..<prefix.endIndex, in: text)) != nil {
-                return nil
+                return false
             }
-            return agent
+            return true
         }
     }
 
@@ -127,6 +130,7 @@ private struct MentionEditor: NSViewRepresentable {
     var focus: FocusState<Bool>.Binding
     let enabled: Bool
     let skills: [Agent: String]
+    let addressOffsets: Set<Int>
     let lookupOpen: Bool
     let onCommand: (Selector) -> Bool
 
@@ -156,19 +160,21 @@ private struct MentionEditor: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let editor = scroll.documentView as! NSTextView
         let coordinator = context.coordinator
-        let skillsChanged = coordinator.parent.skills != skills
+        let stylingChanged = coordinator.parent.skills != skills || coordinator.parent.addressOffsets != addressOffsets
         coordinator.parent = self
         editor.isEditable = enabled
         if editor.string != text && !editor.hasMarkedText() {
             coordinator.updating = true
             editor.string = text
-            if let selection, case let .selection(range) = selection.indices,
+            if let selection, case let .selection(range) = selection.indices, range.upperBound <= text.endIndex,
                let lower = range.lowerBound.samePosition(in: text), let upper = range.upperBound.samePosition(in: text) {
                 editor.setSelectedRange(NSRange(lower..<upper, in: text))
+            } else {
+                editor.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
             }
             coordinator.style(editor)
             coordinator.updating = false
-        } else if skillsChanged && !editor.hasMarkedText() {
+        } else if stylingChanged && !editor.hasMarkedText() {
             coordinator.style(editor)
         }
         if focus.wrappedValue && !lookupOpen && editor.window?.isKeyWindow == true && editor.window?.firstResponder !== editor {
@@ -205,7 +211,8 @@ private struct MentionEditor: NSViewRepresentable {
             let base: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(ReviewColor.text)]
             storage.beginEditing()
             storage.setAttributes(base, range: NSRange(location: 0, length: storage.length))
-            AgentCartoucheLayout.style(storage, allowed: Agent.allCases, skills: parent.skills, font: font)
+            AgentCartoucheLayout.style(storage, allowed: Agent.allCases, skills: parent.skills,
+                                       addressOffsets: parent.addressOffsets, font: font)
             storage.endEditing()
             editor.typingAttributes = base
         }
@@ -299,7 +306,7 @@ private struct MentionSearch: View {
                 Text(String(localized: "Mention an Agent")).font(.headline)
                 Spacer()
                 Button(action: cancel) { TablerIcon("x", size: 15).padding(5) }
-                    .buttonStyle(WorkspaceRowStyle()).accessibilityLabel(String(localized: "Close")).help(String(localized: "Close"))
+                    .buttonStyle(WorkspaceRowStyle()).accessibilityLabel(String(localized: "Close")).cueTooltip(String(localized: "Close"))
             }.padding(.horizontal, 6)
             CueSearchField(prompt: String(localized: "Search agents or models…"), text: $query, focus: $searching)
                 .onKeyPress(keys: [.upArrow, .downArrow, .return, .escape]) { key in
@@ -351,7 +358,7 @@ private struct MentionSearch: View {
                                 .buttonStyle(WorkspaceRowStyle()).id(row.id)
                                 .background(highlighted ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
                                 .accessibilityAddTraits(chosen ? .isSelected : [])
-                                .help(row.agent.rawValue + " · " + row.model.title)
+                                .cueTooltip(row.agent.rawValue + " · " + row.model.title)
                             }
                         }
                     }.frame(height: min(CGFloat(rows.count) * 47 + 48, 300))
@@ -364,7 +371,7 @@ private struct MentionSearch: View {
             }
             Divider()
             HStack {
-                if selected.isEmpty { Text(String(localized: "This message only")) }
+                if selected.isEmpty { Text(String(localized: "Model for this message")) }
                 else {
                     ViewThatFits(in: .horizontal) {
                         HStack { ForEach(selected) { AgentIdentityLabel($0, title: $0.mention, size: 12) } }
@@ -375,6 +382,7 @@ private struct MentionSearch: View {
                 Text(String(localized: "esc  Close"))
             }.font(.callout).foregroundStyle(ReviewColor.muted).padding(.horizontal, 5).padding(.vertical, 3)
         }.padding(10).frame(width: 390).background(ReviewColor.panel)
+            .cueTooltips()
             .task(id: ModelChoices.shared.installed) { autoTitles = await ModelChoices.shared.automaticTitles(in: project.directory) }
             .onAppear { searching = true }.onChange(of: query) { index = 0 }
     }
@@ -522,7 +530,9 @@ struct ComposerInput<Controls: View>: View {
                 .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
             }
             VStack(alignment: .leading, spacing: 9) {
-                MentionEditor(text: Binding(get: { draft.text }, set: { draft.editText($0) }), selection: $selection, focus: focus, enabled: !sending, skills: visibleSkills, lookupOpen: lookup != nil) { command in
+                MentionEditor(text: Binding(get: { draft.text }, set: { draft.editText($0) }),
+                              selection: $selection, focus: focus, enabled: !sending, skills: visibleSkills,
+                              addressOffsets: draft.addressOffsets, lookupOpen: lookup != nil) { command in
                     guard let current, current.trigger != "@", !rows.isEmpty else {
                         guard command == #selector(NSResponder.insertNewline(_:)) else { return false }
                         onSend()
@@ -634,7 +644,7 @@ struct ComposerInput<Controls: View>: View {
         let spacer = suffix?.isWhitespace == true ? "" : " "
         let replacement = agent.map { "@" + $0.mention + spacer } ?? ""
         let offset = updated.text.distance(from: updated.text.startIndex, to: live.range.lowerBound)
-        updated.text.replaceSubrange(live.range, with: replacement)
+        updated.editText(updated.text.replacingCharacters(in: live.range, with: replacement))
         if let agent, let model {
             var models = updated.mentionModels ?? [:]
             models[agent] = model

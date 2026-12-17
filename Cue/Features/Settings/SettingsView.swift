@@ -28,6 +28,7 @@ struct SettingsView: View {
     let inbox: Inbox
     @State private var showsArchives = false
     @State private var showsOtherAgents = false
+    @ScaledMetric(relativeTo: .largeTitle) private var titleSize = 28
     @Environment(\.openWindow) private var openWindow
     @AppStorage(AppTheme.key) private var theme: AppTheme = .automatic
     @State private var choices = ModelChoices.shared
@@ -55,31 +56,33 @@ struct SettingsView: View {
         var subtitle: String {
             switch self {
             case .general: String(localized: "Appearance, sleep, and notifications on this Mac.")
-            case .agents: String(localized: "Type @ in a message to choose an agent or change its model for that message.")
+            case .agents: String(localized: "Use @ to choose recipients. Model changes made with @ apply to that message only.")
             case .discussions: String(localized: "Find conversations removed from the sidebar.")
             }
         }
     }
 
     @State private var page: Page = .agents
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { geometry in
-            let narrow = geometry.size.width < 530
+            let narrow = geometry.size.width < 600
             let layout = narrow ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
             layout {
                 navigation(compact: narrow)
-                    .frame(width: narrow ? nil : (geometry.size.width < 700 ? 165 : 215))
+                    .frame(width: narrow ? nil : (geometry.size.width < 760 ? 190 : 215))
                     .background(colorScheme == .dark ? Color("ProjectSurface") : ReviewColor.list)
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(page.title)
-                            .font(.system(size: 28, weight: .semibold)).tracking(-0.9)
+                            .font(.system(size: titleSize, weight: .semibold)).tracking(-0.7)
                             .accessibilityAddTraits(.isHeader)
-                        Text(subtitle).font(.system(size: 14)).foregroundStyle(ReviewColor.muted)
-                            .padding(.top, 9).padding(.bottom, 31)
+                        Text(subtitle).font(.body).foregroundStyle(ReviewColor.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 6).padding(.bottom, 20)
                         VStack(alignment: .leading, spacing: 25) {
                             switch page {
                             case .agents: agents
@@ -89,14 +92,16 @@ struct SettingsView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, geometry.size.width < 700 ? 20 : 45)
-                    .padding(.top, narrow ? 22 : 56).padding(.bottom, 38)
+                    .padding(.horizontal, geometry.size.width < 760 ? 20 : 45)
+                    .padding(.top, narrow ? 22 : 48).padding(.bottom, 30)
                 }
                 .id(page)
+                .transition(.opacity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(colorScheme == .dark ? Color("DiscussionSurface") : ReviewColor.panel)
             }
         }
+        .cueTooltips()
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 420, idealWidth: 898, maxWidth: .infinity, minHeight: 420, idealHeight: 503, maxHeight: .infinity)
         .background(SettingsWindowChrome())
@@ -116,24 +121,27 @@ struct SettingsView: View {
             HStack(spacing: 9) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 30, height: 30)
                     .accessibilityHidden(true)
-                Text("Settings").font(.system(size: 15, weight: .semibold))
+                Text("Settings").font(.title3.weight(.semibold))
             }
             .padding(.leading, 18).padding(.top, compact ? 35 : 59).padding(.bottom, compact ? 10 : 22)
             let links = compact ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
             links {
                 ForEach(Page.allCases, id: \.self) { item in
                     let selected = item == page
-                    Button { page = item } label: {
+                    Button {
+                        withAnimation(reduceMotion ? nil : CueMotion.status) { page = item }
+                    } label: {
                         HStack(spacing: 10) {
                             if !compact {
                                 TablerIcon(item.icon, size: 17)
                                     .foregroundStyle(selected ? ReviewColor.saffron : ReviewColor.body)
                             }
                             Text(item.title).fontWeight(selected ? .semibold : .regular)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, compact ? 4 : 10).frame(maxWidth: .infinity, alignment: compact ? .center : .leading)
                         .padding(.vertical, 9)
-                        .background(selected ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        .background(selected ? ReviewColor.selected : .clear, in: RoundedRectangle(cornerRadius: CueMetrics.rowRadius))
                     }
                     .buttonStyle(WorkspaceRowStyle())
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -160,7 +168,7 @@ struct SettingsView: View {
                             .padding(.horizontal, 6).frame(minHeight: 26)
                     }
                     .buttonStyle(WorkspaceRowStyle()).foregroundStyle(ReviewColor.body)
-                    .disabled(choices.scanning).help(String(localized: "Refresh catalog"))
+                    .disabled(choices.scanning).cueTooltip(String(localized: "Refresh catalog"))
                 }.padding(.bottom, 6)
                 ForEach(visible) { agent in
                     ReviewColor.rule
@@ -182,7 +190,10 @@ struct SettingsView: View {
                     Text("Fable may use credits depending on your subscription.")
                         .font(.callout).foregroundStyle(ReviewColor.saffron).padding(.top, 10)
                 }
-                if let error { Text(error).font(.callout).foregroundStyle(.red).padding(.top, 8) }
+                if let error {
+                    Label(error, tabler: "alert-circle", size: 15).font(.callout)
+                        .foregroundStyle(.red).textSelection(.enabled).padding(.top, CueMetrics.rowSpacing)
+                }
             }
             Button { openWindow(id: "consumption") } label: {
                 HStack(spacing: 12) {
@@ -197,28 +208,40 @@ struct SettingsView: View {
 
     private func agentRow(_ agent: Agent) -> some View {
         let detected = choices.options[agent] != nil
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 12) {
-                AgentMark(agent: agent)
-                VStack(alignment: .leading, spacing: 2) {
+        return HStack(alignment: .top, spacing: 12) {
+            AgentMark(agent: agent)
+            VStack(alignment: .leading, spacing: 6) {
+                let identity = VStack(alignment: .leading, spacing: 2) {
                     Text(agent.rawValue).font(.system(.body, weight: .semibold))
                     Text(verbatim: detected ? "@" + agent.mention : agent.command)
                         .font(detected ? .callout : .callout.monospaced())
                         .foregroundStyle(ReviewColor.muted).textSelection(.enabled)
                 }.accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                if detected {
-                    ModelSelector(agent: agent, choices: choices) { error = $0 }
-                        .labelsHidden().frame(maxWidth: 180, alignment: .trailing)
-                } else {
-                    Text(choices.scanning ? String(localized: "Searching…") : String(localized: "Not detected"))
-                        .font(.callout).foregroundStyle(ReviewColor.muted)
+                let setting = Group {
+                    if detected {
+                        ModelSelector(agent: agent, choices: choices) { error = $0 }
+                            .labelsHidden().frame(maxWidth: 180, alignment: .trailing)
+                    } else {
+                        Text(choices.scanning ? String(localized: "Searching…") : String(localized: "Not detected"))
+                            .font(.callout).foregroundStyle(ReviewColor.muted)
+                    }
                 }
-            }
-            if let issue = choices.issues[agent] {
-                Label(issue, tabler: "alert-circle", size: 14)
-                    .font(.callout).foregroundStyle(ReviewColor.saffron)
-                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 44).textSelection(.enabled)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        identity.fixedSize()
+                        Spacer(minLength: 0)
+                        setting
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        identity
+                        setting
+                    }
+                }
+                if let issue = choices.issues[agent] {
+                    Label(issue, tabler: "alert-circle", size: 14)
+                        .font(.callout).foregroundStyle(ReviewColor.saffron)
+                        .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }
             }
         }
         .padding(.vertical, 10)
@@ -228,7 +251,7 @@ struct SettingsView: View {
         Group {
             section(String(localized: "Appearance")) {
                 HStack {
-                    Text("Cue theme")
+                    Text("Cue theme").fontWeight(.medium)
                     Spacer()
                     Picker("Cue theme", selection: $theme) {
                         ForEach(AppTheme.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -243,10 +266,10 @@ struct SettingsView: View {
                     Toggle("Caffeine Mode", isOn: $caffeine.isEnabled).labelsHidden()
                         .toggleStyle(.switch).tint(ReviewColor.saffron)
                 }.frame(minHeight: 60)
-                Divider()
+                ReviewColor.rule
                 Text("To keep one conversation awake, turn on Caffeine in its Session panel.")
                     .font(.callout).foregroundStyle(ReviewColor.muted).padding(.top, 12)
-                if let error = caffeine.error { Text(error).font(.callout).foregroundStyle(.red) }
+                if let error = caffeine.error { Label(error, tabler: "alert-circle", size: 14).font(.callout).foregroundStyle(.red) }
             }
             section(String(localized: "macOS notifications")) {
                 Button {
@@ -255,7 +278,7 @@ struct SettingsView: View {
                     }
                 } label: {
                     HStack(spacing: 10) {
-                        Text("Agent questions and replies")
+                        Text("Agent questions and replies").fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         let authorized = status == .authorized || status == .provisional
                         TablerIcon(authorized ? "circle-check" : "circle", size: 14)
@@ -264,7 +287,7 @@ struct SettingsView: View {
                             .font(.callout).foregroundStyle(ReviewColor.muted)
                         TablerIcon("external-link", size: 16)
                     }.padding(.horizontal, 4).frame(minHeight: 61)
-                }.buttonStyle(WorkspaceRowStyle()).help("Open macOS notification settings")
+                }.buttonStyle(WorkspaceRowStyle()).cueTooltip(String(localized: "Open macOS notification settings"))
             }
             .task {
                 while !Task.isCancelled {
@@ -280,7 +303,7 @@ struct SettingsView: View {
             Button { showsArchives = true } label: {
                 HStack(spacing: 12) {
                     mark("archive")
-                    Text("Archived conversations")
+                    Text("Archived conversations").fontWeight(.medium)
                     Spacer()
                     Text(inbox.conversations.filter { inbox.isArchived($0.id) }.count, format: .number)
                         .monospacedDigit().foregroundStyle(ReviewColor.muted)
@@ -294,10 +317,10 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(title).font(.headline).foregroundStyle(ReviewColor.body)
                 .accessibilityAddTraits(.isHeader).padding(.bottom, 7)
-            Divider()
+            ReviewColor.rule
             content()
         }
-        .font(.system(size: 14))
+        .font(.body)
     }
 
     private func mark(_ icon: String) -> some View {

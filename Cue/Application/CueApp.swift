@@ -65,6 +65,10 @@ struct CueApp: App {
             @Bindable var inbox = delegate.inbox
             InboxView(inbox: inbox, composition: delegate.composition, selection: $inbox.selected)
                 .environment(delegate.caffeine)
+                // Keep the native window controls on the compact toolbar axis.
+                .toolbar { ToolbarItem(placement: .principal) { Spacer() } }
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .toolbarVisibility(.visible, for: .windowToolbar)
                 .onAppear { delegate.showInbox = { openWindow(id: "inbox") } }
                 .task {
                     let center = UNUserNotificationCenter.current()
@@ -74,7 +78,7 @@ struct CueApp: App {
                 }
         }.defaultSize(width: 1040, height: 680)
         .defaultLaunchBehavior(.presented)
-        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unifiedCompact(showsTitle: false))
         Window("Usage", id: "consumption") {
             ActivityPanel(project: delegate.inbox.project)
                 .frame(minWidth: 570, minHeight: 470)

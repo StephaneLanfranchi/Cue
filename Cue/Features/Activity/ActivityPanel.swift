@@ -522,6 +522,7 @@ struct ActivityPanel: View {
                 .frame(maxWidth: 850).padding(24).frame(maxWidth: .infinity)
             }
         }.background(Color("DiscussionSurface")).foregroundStyle(ReviewColor.text)
+        .cueTooltips()
         .task(id: "\(project?.id ?? -1)-\(usageOnly)") {
             guard usageOnly else { return }
             snapshot = ActivitySnapshot()
@@ -556,46 +557,45 @@ struct ActivityPanel: View {
                                 journalUnavailable: !work.snapshot.issues.isEmpty, openQuestion: openQuestion)
                 .id(project.id)
         } else {
-            Text("Select a project to see its tasks.").foregroundStyle(.secondary)
+            Label(String(localized: "Select a project to see its tasks."), tabler: "folder").foregroundStyle(ReviewColor.muted)
         }
     }
 
     @ViewBuilder private var consumption: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Account limits").font(.headline).accessibilityAddTraits(.isHeader)
+                Text("Account limits").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text("Used").font(.caption).foregroundStyle(ReviewColor.muted)
-                Button { refresh += 1 } label: { TablerIcon("refresh", size: 15) }
-                    .buttonStyle(.borderless).disabled(checkingAccount)
-                    .help("Refresh limits").accessibilityLabel("Refresh limits")
-            }.padding(16)
-            ReviewColor.rule
+                Text("Used").font(.callout).foregroundStyle(ReviewColor.muted)
+                Button { refresh += 1 } label: { TablerIcon("refresh", size: 15).frame(width: 26, height: 26) }
+                    .buttonStyle(WorkspaceRowStyle()).disabled(checkingAccount)
+                    .cueTooltip(String(localized: "Refresh limits")).accessibilityLabel("Refresh limits")
+            }.padding(.horizontal, CueMetrics.panelInset).padding(.top, 12)
             HStack(alignment: .top, spacing: 20) {
                 VStack(alignment: .leading, spacing: 8) {
                     AgentIdentityLabel(.claude).font(.body.weight(.semibold))
                     if let usage = claudeAccount, usage.error == nil {
                         if usage.windows.isEmpty {
-                            Text(usage.available ? String(localized: "No usage windows reported.") : String(localized: "Limits don’t apply.")).font(.caption)
+                            Text(usage.available ? String(localized: "No usage windows reported.") : String(localized: "Limits don’t apply.")).font(.callout)
                         }
-                        ForEach(usage.windows) { quota($0.bucket, percent: $0.percent) }
+                        ForEach(usage.windows) { quota($0.bucket, percent: $0.percent, agent: .claude) }
                     } else if !snapshot.claudeLimits.isEmpty {
-                        Text("Last relay update").font(.caption).foregroundStyle(ReviewColor.muted)
-                        ForEach(snapshot.claudeLimits) { quota($0.title, percent: $0.percent) }
+                        Text("Last relay update").font(.callout).foregroundStyle(ReviewColor.muted)
+                        ForEach(snapshot.claudeLimits) { quota($0.title, percent: $0.percent, agent: .claude) }
                     } else {
-                        Text(claudeAccount?.error ?? String(localized: "Loading account…")).font(.caption)
+                        Text(claudeAccount?.error ?? String(localized: "Loading account…")).font(.callout)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
                     AgentIdentityLabel(.codex).font(.body.weight(.semibold))
                     if let account {
-                        if let error = account.error { Text(error).font(.caption) }
-                        else if account.windows.isEmpty { Text("No usage windows reported.").font(.caption) }
-                        ForEach(account.windows) { quota($0.title, percent: $0.percent) }
-                    } else { Text("Loading account…").font(.caption) }
+                        if let error = account.error { Text(error).font(.callout) }
+                        else if account.windows.isEmpty { Text("No usage windows reported.").font(.callout) }
+                        ForEach(account.windows) { quota($0.title, percent: $0.percent, agent: .codex) }
+                    } else { Text("Loading account…").font(.callout) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            }.padding(16)
+            }.padding(CueMetrics.panelInset)
             ReviewColor.rule
             DisclosureGroup(String(localized: "Account details")) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -611,25 +611,32 @@ struct ActivityPanel: View {
                     AgentIdentityLabel(.codex).bold()
                     CodexPlanLimits(account: account)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-            }.font(.caption).padding(.horizontal, 16).padding(.vertical, 9)
+            }.font(.callout).padding(.horizontal, 16).padding(.vertical, 9)
         }.cuePanel()
         if let project {
             UsageHistoryView(days: snapshot.days).id(project.id)
         } else {
-            Text("Select a project to view its history.").foregroundStyle(.secondary)
+            Label(String(localized: "Select a project to view its history."), tabler: "folder").foregroundStyle(ReviewColor.muted)
         }
     }
 
-    private func quota(_ title: String, percent: Double?) -> some View {
+    private func quota(_ title: String, percent: Double?, agent: Agent) -> some View {
         HStack(spacing: 8) {
-            Text(title).lineLimit(2)
-            Spacer(minLength: 3)
+            Text(title).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 2)
             if let percent {
-                ProgressView(value: min(100, max(0, percent)), total: 100)
-                    .tint(ReviewColor.muted).frame(maxWidth: 64).accessibilityHidden(true)
+                Capsule().fill(ReviewColor.border)
+                    .frame(width: 50, height: 6)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(agent.chartColor).frame(width: min(100, max(0, percent)) / 2)
+                    }
+                    .accessibilityHidden(true)
                 Text((percent / 100).formatted(.percent.precision(.fractionLength(0...1)))).monospacedDigit()
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(percent >= 100 ? ReviewColor.saffron : ReviewColor.text)
+                    .fixedSize().frame(minWidth: 44, alignment: .trailing)
             } else { Text("Unavailable").foregroundStyle(ReviewColor.muted) }
-        }.font(.caption).accessibilityElement(children: .combine)
+        }.font(.callout).accessibilityElement(children: .combine)
     }
 
     private func date(_ unix: Double) -> String {
@@ -646,15 +653,15 @@ struct ConversationTasks: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Tasks in this conversation").font(.caption.weight(.semibold)).foregroundStyle(ReviewColor.muted).accessibilityAddTraits(.isHeader)
+            Text("Tasks in this conversation").font(.callout.weight(.semibold)).foregroundStyle(ReviewColor.muted).accessibilityAddTraits(.isHeader)
             if messages.isEmpty {
-                Text("No tasks in this conversation.").foregroundStyle(.secondary)
+                Label(String(localized: "No tasks in this conversation."), tabler: "checklist", size: 14).foregroundStyle(ReviewColor.muted)
             } else if let snapshot {
                 let current = snapshot.entries.filter(\.isCurrent)
                 let history = snapshot.entries.filter { !$0.isCurrent }
                 ForEach(current) { entry in SidebarRequestRow(entry: entry) }
                 if current.isEmpty && snapshot.issues.isEmpty {
-                    Label(String(localized: "No active tasks"), tabler: "circle-check").foregroundStyle(.secondary)
+                    Label(String(localized: "No active tasks"), tabler: "circle-check").foregroundStyle(ReviewColor.muted)
                 }
                 if !history.isEmpty {
                     DisclosureGroup(isExpanded: $showsHistory) {
@@ -669,7 +676,7 @@ struct ConversationTasks: View {
                         Text(labels.compactMap { $0 }.joined(separator: " · "))
                     }
                 }
-                ForEach(snapshot.issues, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                ForEach(snapshot.issues, id: \.self) { Text($0).foregroundStyle(ReviewColor.muted) }
             } else {
                 ProgressView("Loading tasks…").controlSize(.small)
             }
@@ -696,12 +703,12 @@ struct TasksInspector: View {
             if let project {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Project tasks").font(.headline).accessibilityAddTraits(.isHeader)
-                    Text(project.name).font(.caption).foregroundStyle(ReviewColor.muted)
+                    Text(project.name).font(.callout).foregroundStyle(ReviewColor.muted)
                 }
                 if project.directory == work.directory { projectTasks }
                 else { ProgressView("Loading tasks…").controlSize(.small) }
             } else {
-                Text("Select a project.").foregroundStyle(.secondary)
+                Text("Select a project.").foregroundStyle(ReviewColor.muted)
             }
         }
         .padding(.vertical, 14).padding(.horizontal, 14)
@@ -716,12 +723,12 @@ struct TasksInspector: View {
         let issues = work.snapshot.issues + (work.sessions?.issues ?? [])
         if !current.isEmpty || !active.isEmpty {
             Text(String(localized: "Running or pending (\(current.count + active.count))"))
-                .font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                .font(.callout.weight(.semibold)).accessibilityAddTraits(.isHeader)
             ForEach(current) { entry in SidebarRequestRow(entry: entry) }
             ForEach(active) { session in sessionRow(session) }
         }
         if !recorded.isEmpty {
-            Text("At the last update").font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("At the last update").font(.callout.weight(.semibold)).accessibilityAddTraits(.isHeader)
             ForEach(recorded) { session in sessionRow(session) }
         }
         if work.loading || work.sessions == nil {
@@ -730,23 +737,23 @@ struct TasksInspector: View {
             Label(String(localized: "No active tasks"), tabler: "circle-check").font(.callout).foregroundStyle(ReviewColor.muted)
         }
         ForEach(issues, id: \.self) { issue in
-            Label(issue, tabler: "info-circle", size: 14).font(.caption).foregroundStyle(ReviewColor.muted)
+            Label(issue, tabler: "info-circle", size: 14).font(.callout).foregroundStyle(ReviewColor.muted)
         }
     }
 
     private func sessionRow(_ session: ProviderSessions.Session) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Label(session.title, tabler: activityIcon(session.status)).lineLimit(2).help(session.title)
+            Label(session.title, tabler: activityIcon(session.status)).lineLimit(2).cueTooltip(session.title)
             if session.status == "recordedRunning" {
                 let observed = Date(timeIntervalSince1970: session.time)
                 AgentIdentityLabel(source: session.agent, title: String(localized: "\(session.agent) · Running at \(observed.formatted(date: .omitted, time: .shortened))"))
-                    .font(.caption).foregroundStyle(ReviewColor.muted)
-                    .help(observed.formatted(date: .complete, time: .standard))
+                    .font(.callout).foregroundStyle(ReviewColor.muted)
+                    .cueTooltip(observed.formatted(date: .complete, time: .standard))
             } else {
-                AgentIdentityLabel(source: session.agent, title: "\(session.agent) · \(activityStatus(session.status))").font(.caption).foregroundStyle(statusColor(session.status))
+                AgentIdentityLabel(source: session.agent, title: "\(session.agent) · \(activityStatus(session.status))").font(.callout).foregroundStyle(statusColor(session.status))
             }
             ForEach(session.tasks ?? []) { task in
-                Label(task.title, tabler: activityIcon(task.status)).font(.caption)
+                Label(task.title, tabler: activityIcon(task.status)).font(.callout)
                     .accessibilityValue(activityStatus(session.status == "recordedRunning" ? session.status : task.status))
             }
         }
@@ -778,7 +785,7 @@ private struct SidebarRequestRow: View {
                                     .foregroundStyle(phase.status == "running" ? statusColor(phase.status) : ReviewColor.muted)
                                 Text(phase.title).fontWeight(phase.status == "running" ? .semibold : .regular)
                                 Spacer()
-                                AgentIdentityLabel(source: phase.agent).font(.caption).foregroundStyle(ReviewColor.muted)
+                                AgentIdentityLabel(source: phase.agent).font(.callout).foregroundStyle(ReviewColor.muted)
                             }
                             .accessibilityElement(children: .combine).accessibilityValue(activityStatus(phase.status))
                             if phase.status != "completed" { taskList(phase).padding(.leading, 20) }
@@ -797,12 +804,12 @@ private struct SidebarRequestRow: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(entry.title.replacingOccurrences(of: Self.addressPrefix, with: "", options: .regularExpression))
-                .font(.body.weight(.semibold)).lineLimit(2).help(entry.title)
+                .font(.body.weight(.semibold)).lineLimit(2).cueTooltip(entry.title)
             HStack(spacing: 5) {
                 AgentIdentityLabel(source: entry.agent)
                 Text("·")
                 Text(activityStatus(entry.status)).foregroundStyle(statusColor(entry.status))
-            }.font(.caption).foregroundStyle(ReviewColor.muted)
+            }.font(.callout).foregroundStyle(ReviewColor.muted)
         }.accessibilityElement(children: .combine)
     }
 
@@ -815,17 +822,17 @@ private struct SidebarRequestRow: View {
         ForEach(tasks) { task in
             VStack(alignment: .leading, spacing: 2) {
                 Label(task.title, tabler: activityIcon(task.status))
-                    .lineLimit(3).help(task.title)
+                    .lineLimit(3).cueTooltip(task.title)
                 Text("\(taskKind(task.kind)) · \(activityStatus(task.status))")
                     .foregroundStyle(statusColor(task.status))
-            }.font(.caption).accessibilityElement(children: .combine)
+            }.font(.callout).accessibilityElement(children: .combine)
         }
         if phase.status == "running", !tasks.contains(where: { $0.status == "running" }),
            let last = phase.tasks.last(where: { $0.status == "completed" }) {
-            Text(String(localized: "Last action · \(last.title)")).font(.caption).foregroundStyle(ReviewColor.muted).lineLimit(2)
+            Text(String(localized: "Last action · \(last.title)")).font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(2)
         }
         if let detail = phase.detail, !detail.isEmpty {
-            Text(detail).font(.caption).foregroundStyle(ReviewColor.muted).lineLimit(3).help(detail)
+            Text(detail).font(.callout).foregroundStyle(ReviewColor.muted).lineLimit(3).cueTooltip(detail)
         }
     }
 
@@ -899,7 +906,7 @@ private struct ProjectActivityView: View {
     private func entryList(_ items: [ActivityEntry]) -> some View {
         VStack(spacing: 0) {
             ForEach(items) { entry in
-                if entry.id != items.first?.id { ReviewColor.rule.padding(.leading, 18) }
+                if entry.id != items.first?.id { ReviewColor.rule.padding(.horizontal, CueMetrics.panelInset) }
                 ActivityEntryView(entry: entry, openQuestion: openQuestion)
             }
         }.activityGroup()
@@ -915,14 +922,14 @@ private struct ProjectActivityView: View {
                         HStack(spacing: 10) {
                             if let agent = Agent(displayName: session.agent) { AgentMark(agent: agent) }
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(session.title).fontWeight(.medium).lineLimit(2).help(session.title)
+                                Text(session.title).fontWeight(.medium).lineLimit(2).cueTooltip(session.title)
                                 Text(session.agent).font(.callout).foregroundStyle(ReviewColor.muted)
                             }
                             Spacer()
                             Label(activityStatus(session.status), tabler: activityIcon(session.status), size: 14)
                                 .font(.callout).foregroundStyle(statusColor(session.status))
                         }.padding(.horizontal, 18).padding(.vertical, 12).accessibilityElement(children: .combine)
-                        .help(Date(timeIntervalSince1970: session.time).formatted(date: .abbreviated, time: .shortened))
+                        .cueTooltip(Date(timeIntervalSince1970: session.time).formatted(date: .abbreviated, time: .shortened))
                     }
                 }.activityGroup()
             }
@@ -964,7 +971,7 @@ private struct ActivityEntryView: View {
                         }
                         ForEach(entry.tasks) { task in
                             Label(task.title, tabler: activityIcon(task.status))
-                                .help("\(taskKind(task.kind)) · \(activityStatus(task.status))")
+                                .cueTooltip("\(taskKind(task.kind)) · \(activityStatus(task.status))")
                                 .accessibilityLabel("\(task.title), \(activityStatus(task.status))")
                         }
                         if let detail = entry.detail { Text(detail).foregroundStyle(ReviewColor.muted).textSelection(.enabled) }
@@ -978,21 +985,27 @@ private struct ActivityEntryView: View {
                     HStack(spacing: 5) {
                         Text("Open question")
                         TablerIcon("arrow-right", size: 14)
-                    }.font(.callout.weight(.medium)).padding(.horizontal, 6).frame(minHeight: 26)
+                    }.font(.body.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 28)
                 }
                 .buttonStyle(WorkspaceRowStyle()).foregroundStyle(ReviewColor.saffron)
                 .padding(.leading, 10).padding(.top, 4)
             }
-        }.padding(.horizontal, 16).padding(.vertical, 12)
+        }.padding(.horizontal, CueMetrics.panelInset).padding(.vertical, 12)
     }
 
     private var label: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(entry.title).font(.body.weight(.semibold)).lineLimit(2).help(entry.title)
+                Text(entry.title).font(.body.weight(.semibold)).lineLimit(2).cueTooltip(entry.title)
                 Spacer(minLength: 4)
-                Label(entry.status == "blocked" ? String(localized: "Decision needed") : activityStatus(entry.status), tabler: activityIcon(entry.status), size: 13)
-                    .font(.callout).foregroundStyle(statusColor(entry.status)).fixedSize()
+                if entry.status == "completed" {
+                    TablerIcon("circle-check", size: 15).foregroundStyle(ReviewColor.green)
+                        .accessibilityLabel(activityStatus(entry.status))
+                } else {
+                    Label(entry.status == "blocked" ? String(localized: "Decision needed") : activityStatus(entry.status),
+                          tabler: activityIcon(entry.status), size: 14)
+                        .font(.callout).foregroundStyle(statusColor(entry.status)).fixedSize()
+                }
             }
             AgentIdentityLabel(source: entry.agent, title: subtitle).font(.callout).foregroundStyle(ReviewColor.muted)
                 .contentTransition(reduceMotion ? .identity : .opacity)
@@ -1012,9 +1025,9 @@ private struct ActivityEntryView: View {
     }
 
     @ViewBuilder private var historyMetadata: some View {
-        if let discussion = entry.discussion { Text(discussion).lineLimit(2).help(discussion) }
+        if let discussion = entry.discussion { Text(discussion).lineLimit(2).cueTooltip(discussion) }
         Text(entry.time, format: .dateTime.day().month(.abbreviated).hour().minute())
-            .monospacedDigit().help(entry.time.formatted(date: .complete, time: .standard))
+            .monospacedDigit().cueTooltip(entry.time.formatted(date: .complete, time: .standard))
         if let id = entry.requestID, entry.status != "completed" {
             Text(String(localized: "Request #\(id)")).monospacedDigit()
         }
@@ -1127,7 +1140,7 @@ private func taskKind(_ kind: String) -> String {
 private extension View {
     func activityGroup() -> some View {
         frame(maxWidth: .infinity, alignment: .leading)
-            .cuePanel()
+            .background(ReviewColor.panel, in: RoundedRectangle(cornerRadius: CueMetrics.panelRadius))
     }
 
 }
@@ -1192,18 +1205,29 @@ private struct UsageHistoryView: View {
                 }.font(.callout).foregroundStyle(ReviewColor.muted)
                 graph(visible, selected: selected)
                 ReviewColor.rule
-                HStack {
-                    Text(selected?.date.formatted(.dateTime.weekday(.wide).day().month(.wide))
-                         ?? (period == 1 ? String(localized: "Today") : String(localized: "Period total")))
-                        .font(.headline)
-                    Spacer()
-                    if selected != nil {
+                let range = HStack(spacing: CueMetrics.rowSpacing) {
+                    if let selected {
+                        Text(selected.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                         Button("Entire period") { selection = nil }
-                            .buttonStyle(.link).foregroundStyle(ReviewColor.saffron).fixedSize()
+                            .buttonStyle(.link).foregroundStyle(ReviewColor.saffron)
+                    } else if let start = visible.first, let end = visible.last, start.date != end.date {
+                        Text(start.date.formatted(.dateTime.day().month(.abbreviated)) + " – "
+                            + end.date.formatted(.dateTime.day().month(.abbreviated)))
+                    } else {
+                        Text("Today")
                     }
-                    if total.measured > 0 {
-                        Text(String(localized: "\(total.total.formatted()) tokens"))
-                            .font(.title2.weight(.semibold)).monospacedDigit()
+                }.font(.headline)
+                let amount = Text(String(localized: "\(total.total.formatted()) tokens"))
+                    .font(.title2.weight(.semibold)).monospacedDigit()
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        range
+                        Spacer()
+                        if total.measured > 0 { amount }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        range
+                        if total.measured > 0 { amount }
                     }
                 }
                 ViewThatFits(in: .horizontal) {
@@ -1220,7 +1244,9 @@ private struct UsageHistoryView: View {
                 Label(String(localized: "No token measurements for this period."), tabler: "chart-bar", size: 15)
                     .font(.callout).foregroundStyle(ReviewColor.muted).padding(.vertical, 10)
             }
-        }.padding(18).cuePanel().onChange(of: period) { selection = nil }
+        }.padding(CueMetrics.panelInset)
+            .background(ReviewColor.panel, in: RoundedRectangle(cornerRadius: CueMetrics.panelRadius))
+            .onChange(of: period) { selection = nil }
     }
 
     private var heading: some View {
@@ -1231,7 +1257,7 @@ private struct UsageHistoryView: View {
         Picker("Period", selection: $period) {
             Text("Today").tag(1)
             ForEach([7, 15, 30], id: \.self) { Text(String(localized: "\($0) d")).tag($0) }
-        }.pickerStyle(.segmented).controlSize(.small).fixedSize().labelsHidden().accessibilityLabel("Period")
+        }.pickerStyle(.segmented).fixedSize().labelsHidden().accessibilityLabel("Period")
     }
 
     private func breakdown(_ counts: [Agent: TokenCount], total: Int, compact: Bool) -> some View {
@@ -1308,7 +1334,7 @@ private struct UsageHistoryView: View {
                     .accessibilityLabel(label)
                     .accessibilityValue(measures)
                     .accessibilityAddTraits(active ? .isSelected : [])
-                    .help(label + " · " + measures)
+                    .cueTooltip(label + " · " + measures)
                 }
             }.overlay(alignment: .bottom) { Divider().allowsHitTesting(false) }
             HStack {

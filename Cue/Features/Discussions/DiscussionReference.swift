@@ -128,10 +128,10 @@ struct ReferencePreview: View {
             switch scope {
             case .link: Text(String(localized: "The recipient will receive the conversation title.")).foregroundStyle(ReviewColor.body)
             case .passage:
-                TextEditor(text: $passage).font(.body).scrollContentBackground(.hidden).padding(6)
+                TextEditor(text: $passage).font(Font(CueTypography.message)).scrollContentBackground(.hidden).padding(6)
                     .frame(height: 150).cuePanel().accessibilityLabel(String(localized: "Excerpt to share"))
             case .conversation:
-                ScrollView { Text(verbatim: text).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(10) }
+                ScrollView { Text(verbatim: text).font(Font(CueTypography.message)).lineSpacing(5).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(10) }
                     .frame(height: 150).cuePanel()
             }
             Divider()
@@ -151,7 +151,7 @@ struct ReferencePreview: View {
             HStack {
                 ViewThatFits(in: .horizontal) {
                     HStack { ForEach(recipients) { AgentIdentityLabel($0).font(.callout) } }
-                    Text(String(localized: "\(recipients.count) recipients")).help(recipients.map(\.rawValue).joined(separator: ", "))
+                    Text(String(localized: "\(recipients.count) recipients")).cueTooltip(recipients.map(\.rawValue).joined(separator: ", "))
                 }.foregroundStyle(ReviewColor.muted)
                 Spacer()
                 Button(String(localized: "Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -163,5 +163,6 @@ struct ReferencePreview: View {
                 }.buttonStyle(CuePrimaryAction()).keyboardShortcut(.defaultAction).disabled(tooLong || (requestReply && !ModelChoices.shared.installed.contains(replyAgent)) || (scope == .passage && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
             }
         }.padding(20).frame(width: 475).background(ReviewColor.panel).foregroundStyle(ReviewColor.text)
+        .cueTooltips()
     }
 }

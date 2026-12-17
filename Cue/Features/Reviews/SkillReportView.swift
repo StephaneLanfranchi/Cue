@@ -209,14 +209,14 @@ struct SkillReportView: View {
                     findingsTable(report.findings)
                 }
             } else if run.expectsReport && run.status == "completed" {
-                Text("The agent finished without publishing a table.").foregroundStyle(.secondary)
+                Label(String(localized: "The agent finished without publishing a table."), tabler: "info-circle", size: 14).foregroundStyle(ReviewColor.muted)
             }
             if run.status == "running", let current = run.phases.last?.tasks.last(where: { $0.status == "running" }) {
                 Text(current.title).font(.callout).lineLimit(2)
             }
             SkillHistory(run: run)
             if let detail = run.detail, ["failed", "interrupted", "cancelled"].contains(run.status) {
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Label(detail, tabler: "alert-circle", size: 14).font(.callout).foregroundStyle(ReviewColor.saffron)
             }
         }
         .padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading)
@@ -228,7 +228,7 @@ struct SkillReportView: View {
                 Text("Finding")
                 Text("Location")
                 Text("Status")
-            }.font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            }.font(.caption.weight(.medium)).foregroundStyle(ReviewColor.muted)
             ForEach(findings.indices, id: \.self) { index in
                 let item = findings[index]
                 Divider().gridCellUnsizedAxes(.horizontal)
@@ -242,15 +242,15 @@ struct SkillReportView: View {
                         }
                     }.buttonStyle(WorkspaceRowStyle()).accessibilityValue(expandedRow == index ? String(localized: "Expanded") : String(localized: "Collapsed"))
                     Text("\((item.file as NSString).lastPathComponent):\(item.line)")
-                        .lineLimit(2).truncationMode(.middle).help(item.file)
+                        .lineLimit(2).truncationMode(.middle).cueTooltip(item.file)
                     Text(item.status)
                 }.font(.callout)
                 if expandedRow == index {
                     VStack(alignment: .leading, spacing: 5) {
                         Text("\(item.file):\(item.line) · \(item.category) · \(item.verdictLabel)")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.caption).foregroundStyle(ReviewColor.muted)
                         Text(item.summary)
-                        if !item.failureScenario.isEmpty { Text(item.failureScenario).foregroundStyle(.secondary) }
+                        if !item.failureScenario.isEmpty { Text(item.failureScenario).foregroundStyle(ReviewColor.muted) }
                     }.textSelection(.enabled).font(.callout).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -317,7 +317,7 @@ private struct ReviewButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13)).padding(.horizontal, 10).frame(minHeight: 30)
+            .font(.body).padding(.horizontal, 10).frame(minHeight: 30)
             .foregroundStyle(ReviewColor.text)
             .background(configuration.isPressed ? ReviewColor.selected : ReviewColor.button,
                         in: RoundedRectangle(cornerRadius: 6))
@@ -405,10 +405,10 @@ private struct FindingWalkthrough: View {
                 HStack(alignment: .firstTextBaseline) {
                     Label(String(localized: "Line \(item.line)"), tabler: "code", size: 15)
                         .font(.system(size: 12, design: .monospaced))
-                        .help("\(item.file):\(item.line)").accessibilityLabel(String(localized: "\(item.file), line \(item.line)"))
+                        .cueTooltip("\(item.file):\(item.line)").accessibilityLabel(String(localized: "\(item.file), line \(item.line)"))
                     Spacer(minLength: 6)
                     Text(item.category)
-                        .font(.system(size: 12)).help("\(item.verdictLabel) · \(item.status)")
+                        .font(.system(size: 12)).cueTooltip("\(item.verdictLabel) · \(item.status)")
                 }.foregroundStyle(ReviewColor.muted)
                 TranscriptText(item.shortSummary, style: .findingTitle, accessibilityName: String(localized: "Finding"))
                     .padding(.top, 14)
@@ -448,13 +448,13 @@ private struct FindingWalkthrough: View {
                 let readCount = findings.filter { marks.contains($0.readingKey) }.count
                 Text(String(localized: "Read: \(readCount) / \(findings.count)"))
                     .contentTransition(reduceMotion ? .identity : .numericText(value: Double(readCount)))
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: readCount)
+                    .animation(reduceMotion ? nil : CueMotion.reveal, value: readCount)
                 Spacer(minLength: 4)
                 Text(String(localized: "\(index + 1) of \(findings.count)")).padding(.trailing, 5)
                 Button { selected = findings[index - 1].readingKey } label: { TablerIcon("arrow-left", size: 13) }
-                    .disabled(index == 0).accessibilityLabel("Previous finding").help("Previous finding")
+                    .disabled(index == 0).accessibilityLabel("Previous finding").cueTooltip(String(localized: "Previous finding"))
                 Button { selected = findings[index + 1].readingKey } label: { TablerIcon("arrow-right", size: 13) }
-                    .disabled(index == findings.count - 1).accessibilityLabel("Next finding").help("Next finding")
+                    .disabled(index == findings.count - 1).accessibilityLabel("Next finding").cueTooltip(String(localized: "Next finding"))
             }
             .font(.system(size: 12)).monospacedDigit().foregroundStyle(ReviewColor.muted)
             .padding(.horizontal, compact ? 10 : 20).padding(.vertical, 11)
@@ -490,7 +490,7 @@ private struct FindingWalkthrough: View {
                         .buttonStyle(WorkspaceRowStyle())
                         .accessibilityLabel(entry.shortSummary).accessibilityValue(seen ? String(localized: "Read") : String(localized: "Unread"))
                         .accessibilityAddTraits(position == index ? .isSelected : [])
-                        .help(entry.shortSummary).id(position)
+                        .cueTooltip(entry.shortSummary).id(position)
                     }
                 }.padding(10)
             }
@@ -515,9 +515,9 @@ private struct FindingSource: View {
                 }
                 .scrollBounceBehavior(.basedOnSize).background(ReviewColor.code)
                 .overlay(alignment: .leading) { Rectangle().fill(ReviewColor.codeEdge).frame(width: 2) }
-                .help("Line in the current file")
+                .cueTooltip(String(localized: "Line in the current file"))
             } else {
-                Text("Line preview unavailable").font(.caption).foregroundStyle(.secondary)
+                Text("Line preview unavailable").font(.caption).foregroundStyle(ReviewColor.muted)
             }
         }
         .task {
