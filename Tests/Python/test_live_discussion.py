@@ -125,6 +125,69 @@ class LiveDiscussionTests(LiveDiscussionCase):
                 self.assertNotIn(b"Friday", channel.outgoing)
                 self.assertIn(b"Local request", channel.outgoing)
 
+    def codex_after_read(self, *, edits=False):
+        turn = runtime.Turn(self.activity, "Codex")
+        turn.start(self.root, None, "", False, "Read")
+        live = turn.live = self.live()
+        self.enterContext(live.channel(turn))
+        channel = runtime.CodexInput(turn, self.root, "", None, edits, {}, None, None)
+        channel.active, channel.thread = "turn", "thread"
+        channel.receive({"method": "item/completed", "params": {
+            "threadId": "thread", "turnId": "turn",
+            "item": {"id": "read", "type": "commandExecution", "status": "completed"}}})
+        live.read_references = lambda: [dict(kind="reference", title="Board", text="Friday")]
+        return channel
+
+    def test_codex_delivers_reference_at_next_command_or_answer(self):
+        for kind in ("commandExecution", "agentMessage"):
+            with self.subTest(kind=kind):
+                channel = self.codex_after_read()
+                channel.live.refresh(force=True)
+                channel.push()
+                self.assertFalse(channel.outgoing)
+                channel.receive({"method": "item/started", "params": {
+                    "threadId": "thread", "turnId": "turn", "item": {"id": "next", "type": kind}}})
+                channel.push()
+                packet = json.loads(channel.outgoing)
+                self.assertEqual(packet["method"], "turn/steer")
+                self.assertIn("Friday", str(packet))
+                channel.receive({"id": packet["id"], "result": {"turnId": "turn"}})
+                self.assertFalse(channel.live.unread)
+
+    def test_codex_reference_wait_is_bounded_even_with_overlapping_reads(self):
+        with patch("time.monotonic", return_value=10) as clock:
+            channel = self.codex_after_read()
+            clock.return_value = 11
+            channel.live.refresh(force=True)
+            channel.push()
+            clock.return_value = 13.2
+            channel.push()
+            self.assertFalse(channel.outgoing)
+            channel.receive({"method": "item/completed", "params": {
+                "threadId": "thread", "turnId": "turn",
+                "item": {"id": "other", "type": "commandExecution", "status": "completed"}}})
+            clock.return_value = 14
+            channel.push()
+            self.assertIn("Friday", str(json.loads(channel.outgoing)))
+
+    def test_local_message_releases_pending_codex_reference_immediately(self):
+        channel = self.codex_after_read()
+        channel.live.refresh(force=True)
+        channel.push()
+        self.assertFalse(channel.outgoing)
+        self.send("Stop immediately", agent="codex")
+        channel.live.refresh(force=True)
+        channel.push()
+        packet = json.loads(channel.outgoing)
+        self.assertIn("Stop immediately", str(packet))
+        self.assertIn("Friday", str(packet))
+
+    def test_codex_never_holds_a_reference_when_edits_are_allowed(self):
+        channel = self.codex_after_read(edits=True)
+        channel.live.refresh(force=True)
+        channel.push()
+        self.assertIn("Friday", str(json.loads(channel.outgoing)))
+
     def test_acp_late_receipt_for_local_update_does_not_restart_for_a_reference(self):
         channel = self.open_acp("Gemini", steer=True)
         self.send("Local decision")

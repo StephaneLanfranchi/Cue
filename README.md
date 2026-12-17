@@ -106,6 +106,8 @@ Each new message in Cue is part of the shared thread. Choose an agent in the com
 
 While a client works, Cue monitors the same thread for new messages, questions and decisions roughly every 250 ms. It sends changes automatically to Claude Code via streaming input and to the active Codex turn via `turn/steer`. Agents can adjust upcoming steps without reading the thread. An operation already running can finish before the model acts on a correction. Idle agents receive context on their next turn.
 
+In a read-only Codex session, Cue can hold a live reference detected between commands for up to three seconds. It sends the update as soon as the next command or response starts, or when the wait expires. This reduces interrupted model calls and repeated processing of the same context. Messages in the active conversation and turns with editing access bypass this delay.
+
 Cue can ask Claude Code to interrupt a draft once per assignment for a live reference or a user message addressed to Claude. The same session continues with the update. Cue uses normal delivery while a tool or background task is running, while a previous update awaits confirmation, or once Claude has submitted a structured response. The activity log distinguishes sending an update from confirmed receipt. Usage includes both the interrupted draft and the corrected answer.
 
 Gemini CLI, Cursor Agent and OpenCode use one Agent Client Protocol (ACP v1) session per active assignment. When a client advertises [session steering](https://github.com/agentclientprotocol/codex-acp/blob/main/docs/steering.md), Cue immediately sends new guidance to the running prompt. Only an explicit `injected` reply confirms delivery.

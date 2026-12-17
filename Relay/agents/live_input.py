@@ -109,6 +109,8 @@ class CodexInput(LiveInput):
         self.answer = ""
         self.pending = {}
         self.sequence = 4
+        self.between_commands = False
+        self.reference_deadline = None
 
     def request(self, number, method, params):
         self.queue({"id": number, "method": method, "params": params})
@@ -134,8 +136,18 @@ class CodexInput(LiveInput):
         self.request(3, "thread/resume" if self.thread else "thread/start", params)
 
     def push(self):
-        if self.active and not self.pending:
-            super().push()
+        if not self.active or self.pending:
+            return
+        # Steering during generation can discard a model call. For linked context
+        # only, prefer the next tool start, without holding up local decisions.
+        if self.between_commands and self.live.unread and not self.live.needs_review:
+            now = time.monotonic()
+            if self.reference_deadline is None:
+                self.reference_deadline = now + 3
+            if now < self.reference_deadline:
+                return
+        self.reference_deadline = None
+        super().push()
 
     def send_update(self, text):
         self.sequence += 1
@@ -204,6 +216,13 @@ class CodexInput(LiveInput):
                               for step in params.get("plan", [])]}})
             elif method in ("item/started", "item/completed"):
                 item = params["item"]
+                if self.sandbox == "read-only":
+                    if method == "item/completed" and item["type"] == "commandExecution":
+                        self.between_commands = True
+                    elif method == "item/started" and item["type"] in ("commandExecution", "agentMessage"):
+                        self.between_commands = False
+                        # The start and completion can arrive in the same read.
+                        self.push()
                 if item["type"] == "agentMessage" and method == "item/completed":
                     self.answer = item.get("text", "").strip()
                 else:
