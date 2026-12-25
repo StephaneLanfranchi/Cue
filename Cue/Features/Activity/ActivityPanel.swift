@@ -606,6 +606,7 @@ struct ActivityPanel: View {
                             QuotaRow(window: window, source: window.recorded.map { String(localized: "Claude Code event · \(date($0))") })
                         }
                     }
+                    // swift-format-ignore: NeverForceUnwrap
                     Link(String(localized: "View limits on Claude"), destination: URL(string: "https://claude.ai/settings/usage")!)
                     Divider()
                     AgentIdentityLabel(.codex).bold()

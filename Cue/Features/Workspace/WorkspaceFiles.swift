@@ -225,6 +225,7 @@ struct ArtifactReference: Identifiable {
     var id: URL { url }
 
     // Markdown destinations, inline code, then bare path-like words. Only existing project files qualify.
+    // swift-format-ignore: NeverUseForceTry
     private static let references = try! NSRegularExpression(pattern:
         #"\]\(\s*(?:<([^>\n]+)>|([^\s)]+))(?:\s+"[^"\n]*")?\s*\)|`([^`\n]+)`|([^\s<>()\[\]{}`"'|]+)"#)
 

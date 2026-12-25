@@ -59,6 +59,7 @@ struct ChatMode: RawRepresentable, Hashable {
     }
 
     init(addressing agent: Agent) {
+        // swift-format-ignore: NeverForceUnwrap
         self.init(rawValue: "address-" + agent.address)!
     }
 

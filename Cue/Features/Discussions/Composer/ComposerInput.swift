@@ -6,6 +6,7 @@ struct ComposerToken: Equatable {
     let trigger: Character
     let name: String
 
+    // swift-format-ignore: NeverUseForceTry
     private static let pattern = try! NSRegularExpression(
         pattern: #"(?s:\x60{3}.*?(?:\x60{3}|\z))|\x60[^\x60\n]*(?:\x60|(?=\n|\z))|(?<![\w.%+/@-])([/@])([\w.:-]*)(?![/\w-])"#)
 
@@ -19,6 +20,7 @@ struct ComposerToken: Equatable {
 
     // In “@Codex demande à @Claude…”, the second name belongs to the instruction
     // for Codex. The agent can send its own message to Claude from that turn.
+    // swift-format-ignore: NeverUseForceTry
     private static let peerObject = try! NSRegularExpression(
         pattern: #"""
         (?ix) \b (?:
@@ -47,6 +49,7 @@ struct ComposerToken: Equatable {
         }
     }
 
+    // swift-format-ignore: NeverUseForceTry
     private static let referencePattern = try! NSRegularExpression(
         pattern: #"(?is:\x60{3}.*?(?:\x60{3}|\z))|\x60[^\x60\n]*(?:\x60|(?=\n|\z))|(?i:(?<![\w/])(?:#|(?:la|une|the|a)\s+(?:discussion|conversation)\s+[«“"]?))([^\n#@/\x60»”"]*)[»”"]?\z"#)
 
@@ -138,6 +141,7 @@ private struct MentionEditor: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
+        // swift-format-ignore: NeverForceUnwrap
         let editor = scroll.documentView as! NSTextView
         AgentCartoucheLayout.install(in: editor)
         scroll.drawsBackground = false
@@ -158,6 +162,7 @@ private struct MentionEditor: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        // swift-format-ignore: NeverForceUnwrap
         let editor = scroll.documentView as! NSTextView
         let coordinator = context.coordinator
         let stylingChanged = coordinator.parent.skills != skills || coordinator.parent.addressOffsets != addressOffsets

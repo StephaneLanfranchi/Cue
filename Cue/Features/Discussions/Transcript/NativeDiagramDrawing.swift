@@ -19,7 +19,9 @@ enum NativeDiagramDrawing {
                   fits(node.label), node.members.allSatisfy(fits) else { return nil }
         }
         guard diagram.edges.allSatisfy({ fits($0.label) }) else { return nil }
+        // swift-format-ignore: NeverForceUnwrap
         let titleFont = CTFontCreateUIFontForLanguage(.emphasizedSystem, 14, nil)!
+        // swift-format-ignore: NeverForceUnwrap
         let detailFont = CTFontCreateUIFontForLanguage(.system, 13, nil)!
         var scene = Scene(boxes: diagram.nodes.map { Box(node: $0, titleFont: titleFont, detailFont: detailFont) })
         var links: [Link] = []
@@ -207,6 +209,7 @@ private struct Scene {
             let deficit = required - (centers[target] - centers[left])
             if deficit > 0 { for i in target..<centers.count { centers[i] += deficit } }
         }
+        // swift-format-ignore: NeverForceUnwrap
         let headHeight = boxes.map(\.rect.height).max()!
         for i in boxes.indices {
             boxes[i].rect.origin = CGPoint(x: centers[i] - boxes[i].rect.width / 2, y: 0)
@@ -280,7 +283,9 @@ private struct Scene {
         var minors = majors
         var layerLengths: [CGFloat] = []
         var depth: CGFloat = 0
-        for r in 0...rank.max()! {
+        // swift-format-ignore: NeverForceUnwrap
+        let lastRank = rank.max()!
+        for r in 0...lastRank {
             guard let indices = layers[r] else { continue }
             // Place siblings near their parents even when declarations list them in a different order.
             let layer = indices.sorted { lhs, rhs in
@@ -291,6 +296,7 @@ private struct Scene {
                 let a = predecessorCenter(lhs), b = predecessorCenter(rhs)
                 return a == b ? lhs < rhs : a < b
             }
+            // swift-format-ignore: NeverForceUnwrap
             let length = layer.map { majorSizes[$0] }.max()!
             layerLengths.append(length)
             let breadth = layer.reduce(0) { $0 + minorSizes[$1] } + CGFloat(layer.count - 1) * siblingGap
@@ -305,6 +311,7 @@ private struct Scene {
             }
             depth += length + gap
         }
+        // swift-format-ignore: NeverForceUnwrap
         var rail = boxes.indices.map { minors[$0] + minorSizes[$0] / 2 }.max()! + 22
         var drawn = Set<[Int]>()
         for link in links {

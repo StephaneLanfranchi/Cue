@@ -2,6 +2,7 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+Scripts/lint.sh
 PYTHONPATH="Relay:Cue/Resources/Helpers" python3 -B -m unittest discover -s Tests/Python
 
 work=$(mktemp -d)

@@ -56,6 +56,7 @@ private struct MockupWebView: NSViewRepresentable {
 // Serve only this reply. A response header applies the policy before WebKit parses any agent HTML.
 @MainActor
 final class MockupDocument: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
+    // swift-format-ignore: NeverForceUnwrap
     private static let url = URL(string: "cue-mockup://preview/index.html")!
     private let html: String
     private let onFailure: () -> Void

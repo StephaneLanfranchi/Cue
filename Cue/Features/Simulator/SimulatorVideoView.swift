@@ -31,6 +31,7 @@ private final class SurfaceRenderer {
     let layer = CAMetalLayer()
     private let commands: MTLCommandQueue
     private let context: CIContext
+    // swift-format-ignore: NeverForceUnwrap
     private let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
 
     init?() {
